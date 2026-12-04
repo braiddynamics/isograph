@@ -1,9 +1,11 @@
 import numpy as np
 import pytest
+from scipy.sparse.csgraph import connected_components
 
 from isograph import GolayRSCodec, RMRSCodec, decrypt_gf2, encrypt_gf2, keygen_gf2
 from isograph.audit.bp_frontier import _linear_candidate
 from isograph.coding_gf2 import encode_payload
+from isograph.graphs import build_biadjacency
 from isograph.pke_gf2 import expand_R, gf2_inv, public_injection_gf2
 
 
@@ -64,6 +66,56 @@ def test_paired_dense_and_compressed_raw_noise_agree():
     assert outcomes[0] == outcomes[1]
     assert outcomes[0][0] == payload
     assert outcomes[0][2] > 0
+
+
+@pytest.mark.parametrize(("n", "k", "L"), ((600, 24, 40), (1200, 32, 60)))
+@pytest.mark.parametrize("mode", ("bethe_gf2", "matched_bethe_gf2"))
+def test_planted_hosts_are_connected_and_have_no_signed_kernel(n, k, L, mode):
+    pk, sk = keygen_gf2(n, 4 * n, 3, k, L, mode=mode, min_host_girth=6,
+                       seed=1601, batch_host_sampling=True)
+    for rows in sk["V_rows"]:
+        support = build_biadjacency(pk["H_cols"][rows], n)
+        gram = support @ support.T
+        assert connected_components(gram, directed=False, return_labels=False) == 1
+        # The incidence matrix has full row rank over the reals precisely when the
+        # connected host contains an odd cycle.
+        assert np.linalg.eigvalsh(gram.toarray())[0] > 1e-8
+
+
+def test_host_guard_stops_after_sixteen_rejected_hosts(monkeypatch):
+    sampled = 0
+
+    def always_bipartite(k, d, rng, *, tries, batch_proposals):
+        nonlocal sampled
+        sampled += 1
+        return [(u, v) for u in range(3) for v in range(3, 6)]
+
+    monkeypatch.setattr("isograph.pke_gf2.sample_d_regular_host", always_bipartite)
+    with pytest.raises(RuntimeError, match="Block 0: .* after 16 attempts"):
+        keygen_gf2(36, 144, 3, 6, 1, mode="bethe_gf2")
+    assert sampled == 16
+
+
+def test_matching_cannot_bypass_host_guard(monkeypatch):
+    samples = 0
+    matches = 0
+    prism = [(0, 1), (1, 2), (0, 2), (3, 4), (4, 5), (3, 5), (0, 3), (1, 4), (2, 5)]
+
+    def sample(k, d, rng, *, tries, batch_proposals):
+        nonlocal samples
+        samples += 1
+        return prism.copy()
+
+    def match(edges, k, target_doubles, rng):
+        nonlocal matches
+        matches += 1
+        return [(u, v) for u in range(3) for v in range(3, 6)] if matches == 1 else edges
+
+    monkeypatch.setattr("isograph.pke_gf2.sample_d_regular_host", sample)
+    monkeypatch.setattr("isograph.pke_gf2.inject_matched_double_edges", match)
+    keygen_gf2(64, 256, 3, 6, 24, mode="matched_bethe_gf2")
+    assert matches >= 1
+    assert samples == 25
 
 
 def test_odd_column_parity_guard_in_keygen_and_frontier():

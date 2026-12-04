@@ -104,6 +104,36 @@ For the simple lift that adds one independent, uncancelled nonlinear term per ch
 
 Pairwise cancellation of monomials has a different issue. Repeated monomials can become a public signal if the background rarely repeats them. With one quadratic term per row, linearizing the terms that appear introduces at most $m$ auxiliary coordinates. These observations constrain the proposed lifts. A general impossibility result for nonlinear planted covers would require a broader argument. [Bogdanov, Kothari and Rosen, IACR ePrint 2023/1049](https://eprint.iacr.org/2023/1049) · [Open Cryptology mirror](https://opencryptology.org/2023/1049) · [Błasiok, Lou, Rosen and Sudan on easy noisy XOR instances](https://arxiv.org/abs/2604.04188)
 
+## Noise and aspect-ratio sweep
+
+The $2^{-40}$ failure sweep compared a BSC sphere-packing lower bound, Gallager random-coding achievability, and the modeled failure of repetition–RM–RS at 128-, 256-, and 512-bit work targets. The lowest modeled public-key × ciphertext products for RM–RS occurred at 15–18% projected BER, with no repetition. At $m/n=4$, freezing the raw noise rate at 0.00246 raised that product by 1.20×, 15.67×, and 521.95×, respectively. The best 512-bit work point with a fixed 256-bit payload used $m/n=10/3$ and required about 603 MiB of SHAKE output per encryption. These results describe a finite grid under the existing work-factor model.
+
+The padded Elias–Fano budget for sorted combinadic rows gives 572.22 KiB for the baseline public key, including seeded injection, versus 820.32 KiB with flat packing. The estimate covers storage. Canonical ordering and the resulting seeded-key distribution still need validation. At $k=64$, the RS(40,22) modeled failure cutoff is about 0.0024575443 raw BER. The Quick Start uses 0.002457. [Sweep runner](../python/experiments/noise_scaling_sweep.py) · [Packing model](../python/src/isograph/audit/sizing.py)
+
+## Period-two hosts and the post-matching guard
+
+Before the guard, the census found 0 bipartite hosts among 1,280 repaired $k=64$ hosts sampled before motif matching. A separate realized $k=24$ key contained one bipartite block out of 40. Its known two-coloring gave exact signed cancellation over the reals. The measured top and bottom normalized spectral scores were close to those of the degree-matched controls. Recovery from the public key was outside that diagnostic.
+
+Key generation now checks connectedness and non-bipartiteness after motif matching and caps retries at 16 attempts per block. In a connected host, real cancellation on its edges forces adjacent coefficients to have opposite signs and equal magnitudes. An odd cycle forces those coefficients to zero. Connectedness also rules out a proper nonempty subset of the host rows forming an even cover by itself. These statements concern relations supported within one planted block. [Host audit](../python/experiments/real_kernel_audit.py) · [Graph predicate](../python/src/isograph/graphs.py) · [Key generation](../python/src/isograph/pke_gf2.py)
+
+## Mod-257 triple-cover probe
+
+The sampled signed triple-covers canceled modulo 257 and had nonzero signed integer residuals. Projected ternary noise tracked the predicted standard deviation $\sqrt{2k/3}$. At $k=96$, exact convolution gave a bit-error probability of $4.01\times10^{-17}$. At fixed modulus the projected noise eventually approaches uniform as $k$ grows. The support diagnostics had modest 6-cycle separation at some ratios. The probe used the existing four-cycle-tuned sampler and did not enforce girth eight. Its storage table is a payload-scaled toy layout, and sparse-LWE hardness and the asymptotic size exponent remain unestimated. [Mod-257 probe](../python/experiments/bethe_lwe_probe.py)
+
+## Sparse-factored frontier and girth repair
+
+The analytical 2-core model gives 106.04 log₂ bit operations on the earlier $k=64$ preset before extra equations, 105.31 with 128 extra equations, and 99.45 with 1,280. These estimates combine expected core sizes with an optimistic residual solve and a multi-target survival approximation. The state count used for the non-commuting Kikuchi proxy is the size of a particular search space. Its relevance to concrete security and the bulk branching coefficient at $c=10$ remain open. The finite noise sweep and these additional checks characterize the tested models. [Sizing proxies](../python/src/isograph/audit/peeling_isd.py)
+
+The smallest row count returned by the bounded $2^{-40}$ search used $(n,m,k,L)=(38\,169,127\,230,90,1\,280)$. The model gives 162.61 log₂ key ISD bit operations, 128.06 ciphertext ISD, 128.14 peeling, and 128.17 log₂ Kikuchi states. Refining the kept-column grid from steps of 0.01 to 0.001 brought the peeling result to 128.04. The small margin is sensitive to the model and grid. Live recovery work and sparse-factor security remain unverified. The $2^{-64}$ search returned a smaller row count at $(42\,048,140\,160,90,1\,536)$ than the other $2^{-64}$ candidates in its bounds. That point is a sizing result. [Frontier runner](../python/experiments/hardened_frontier_audit.py)
+
+The initial $c=10$, $k=90$, girth-seven key took 20.49 seconds to generate in run `20261204T135724Z_29153f`. The audit verified connectedness, non-bipartiteness, and the $VH=0$ and $V(R_1\tilde P)=G_{\mathrm{ECC}}$ identities across that key. Of 32 sampled matched hosts, 31 retained girth seven. Sampled NB6/8/10 AUROCs were 0.499/0.502/0.488, and the top/bottom normalized spectral scores were 0.495/0.496. These are single-key diagnostics. [Host repair](../python/src/isograph/graphs.py)
+
+The selected research preset uses $c=12$, $k=88$, girth-eight repair, and $(n,m,k,L)=(38\,510,154\,040,88,1\,280)$. At 73.12% planting, it leaves more background rows than the 90.54%-planted $c=10$ point. Its estimated peeling work rises from 128.14 to 143.16 bits on the same grid, a gain of about 15 bits within that model. At the exported noise rate of 0.0017885, the modeled DFR is $9.09306\times10^{-13}$ and the ciphertext ISD proxy gives 128.22 bits. The current preset costs 942.61 KiB under flat packing, projects to 566.55 KiB with Elias–Fano, and has an 18.80 KiB packed ciphertext. [Injection implementation](../python/src/isograph/pke_gf2.py)
+
+At $k=88$, the 12-host pilots projected 32.3 seconds of host generation for girth seven and 44.0 seconds for girth eight. With girth-eight repair, the pilot observed zero host 6- and 7-cycles after matching, zeroing their direct contributions to the public 12- and 14-cycle trace proxies. One matched pilot host still fell below girth eight. The full seed-101 key took 34.59 seconds and all 1,280 blocks passed the connectivity and non-bipartiteness checks. The runner also verified canonical row order and both projection identities. All 32 sampled matched hosts retained girth eight, with 0/0/785 host 6/7/8-cycles. Sampled NB6/8/10 AUROCs were 0.501/0.512/0.532, and top/bottom spectral AUROCs were 0.500/0.499. [Frontier runner](../python/experiments/hardened_frontier_audit.py)
+
+The same run consumed 1,850.42 KiB of SHAKE output on a cold start and generated 1,865.50 KiB including unused buffer output. A compiled sender cache took 0.422 seconds and skipped fresh SHAKE output per subsequent encryption. Median cold encryption, cached encryption, and decryption were 425.13, 30.15, and 1.44 ms. The one noiseless and 20 noisy trials all decoded, with byte-identical cold and cached ciphertexts.
+
 ## Repository layout
 
 - `python/` contains the installable reference package, graph and coding audits, experiment runners, and fast pytest suite. Historical GF(256) and product-graph designs live under `isograph.legacy`.
@@ -122,6 +152,10 @@ python python/experiments/gf2_lab.py
 python python/experiments/gf256_lab.py
 python -m isograph.audit.dual_lpn_sizing
 python python/experiments/frontier_audit.py
+python python/experiments/noise_scaling_sweep.py
+python python/experiments/real_kernel_audit.py
+python python/experiments/bethe_lwe_probe.py
+python python/experiments/hardened_frontier_audit.py
 ```
 
 The [checked-in snapshot](../results/experiments.jsonl) preserves the historical runs. Those runs reflect the sampler and runner in use at the time. The current frontier runner performs live g6 decoding on each seed. The completed run cited below performed live decoding on seed 101. Use the run IDs to locate the corresponding measurements.
@@ -138,3 +172,14 @@ The [checked-in snapshot](../results/experiments.jsonl) preserves the historical
 | Sparse product-graph comparison | `20261204T071047Z_ae468c` |
 | Erasure and parity-constrained sizing | `20261204T075025Z_6d5838` |
 | Completed three-seed frontier audit | `20261204T081227Z_b73f66` |
+
+The following later runs were recorded in local telemetry.
+
+| Experiment | Run ID |
+| --- | --- |
+| Noise and aspect-ratio sweep | `20261204T120056Z_672cec` |
+| Period-two audit before the guard | `20261204T123347Z_5f3680` |
+| Mod-257 triple-cover probe | `20261204T123347Z_d53256` |
+| Period-two audit with the guard | `20261204T124217Z_b90ad3` |
+| Initial sparse-factored girth-seven frontier | `20261204T135724Z_29153f` |
+| Selected sparse-factored girth-eight preset and full-key correctness | `20261204T141416Z_8ac30a` |

@@ -176,6 +176,10 @@ class RMRSCodec:
         rs_encoded = rs_encode(symbols.tobytes(), self.nsym, c_exp=6, prim=0x43)
         return _RM_CODEBOOK[np.frombuffer(rs_encoded, dtype=np.uint8)].ravel()
 
+    def generator_matrix(self) -> np.ndarray:
+        """Return the cached, read-only binary payload-to-codeword map."""
+        return _rmrs_generator(self.n_out)
+
     def decode(self, bits: np.ndarray) -> tuple[bytes | None, int]:
         if np.asarray(bits).size != self.block_bits:
             raise ValueError("Unexpected RM–RS block length")
@@ -203,6 +207,37 @@ class RMRSCodec:
             for a in range(n + 1)
             for b in range(max(0, self.nsym + 1 - 2 * a), n - a + 1)
         )
+
+
+@lru_cache
+def _rmrs_generator(n_out: int) -> np.ndarray:
+    codec = RMRSCodec(n_out)
+    basis = np.packbits(np.eye(8 * PAYLOAD_BYTES, dtype=np.uint8), axis=1)
+    assert not np.any(codec.encode(bytes(PAYLOAD_BYTES)))
+    matrix = np.column_stack([codec.encode(row.tobytes()) for row in basis])
+    return np.frombuffer(matrix.tobytes(), dtype=np.uint8).reshape(matrix.shape)
+
+
+def majority_ber(p: float, rep: int) -> float:
+    """Exact crossover probability after odd-repetition majority decoding."""
+    if not 0.0 <= p <= 1.0 or rep < 1 or rep % 2 == 0:
+        raise ValueError("Expected a probability and a positive odd repetition count")
+    return math.fsum(
+        math.comb(rep, j) * p**j * (1 - p)**(rep - j)
+        for j in range(rep // 2 + 1, rep + 1)
+    )
+
+
+def rep_rm_rs_failure(
+    ber: float, rep: int, n_out: int, radius: int = 7, payload_bits: int = 128,
+) -> float:
+    """Model failure of independent 128-bit RM–RS blocks after majority decoding."""
+    if payload_bits not in (128, 256, 512):
+        raise ValueError("Expected a 128-, 256-, or 512-bit payload")
+    single = RMRSCodec(n_out, erasure_radius=radius).failure_probability(majority_ber(ber, rep))
+    # Expand 1 - (1 - single)**blocks without cancellation in the 2^-40 tail.
+    blocks = payload_bits // 128
+    return single * math.fsum((1 - single)**j for j in range(blocks))
 
 
 def ber_at_dfr(codec: GolayRSCodec | RMRSCodec, dfr_bits: int) -> float:

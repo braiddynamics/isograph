@@ -1,6 +1,6 @@
 """Shared graph builders, degree-balanced stub pairing, and regular host samplers."""
 
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 import numpy as np
 from scipy.sparse import csr_matrix
 
@@ -66,6 +66,43 @@ def minimum_background_rows(n: int, m: int, d: int) -> int:
     degree, extra = divmod(m * d, n)
     odd_columns = n - extra if degree % 2 else extra
     return max(3, (odd_columns + d - 1) // d)
+
+
+def is_connected_nonbipartite(edges: list[tuple[int, int]], k: int) -> bool:
+    """Check that one component spans the host and contains an odd cycle."""
+    if k == 0:
+        return False
+    neighbors = [[] for _ in range(k)]
+    for u, v in edges:
+        neighbors[u].append(v)
+        neighbors[v].append(u)
+
+    colors = [-1] * k
+    colors[0] = 0
+    pending = [0]
+    odd_cycle = False
+    for u in pending:
+        for v in neighbors[u]:
+            if colors[v] == -1:
+                colors[v] = 1 - colors[u]
+                pending.append(v)
+            elif colors[v] == colors[u]:
+                odd_cycle = True
+    return len(pending) == k and odd_cycle
+
+
+def labeled_host(columns: np.ndarray) -> list[tuple[int, int]]:
+    """Reconstruct host edges from the column indices of one labeled block."""
+    endpoints = defaultdict(list)
+    for row, neighbors in enumerate(columns):
+        for col in neighbors:
+            endpoints[int(col)].append(row)
+    edges = []
+    for pair in endpoints.values():
+        if len(pair) != 2 or pair[0] == pair[1]:
+            raise ValueError("Each column touched by a planted block must have two distinct row endpoints")
+        edges.append((pair[0], pair[1]))
+    return edges
 
 
 def fill_background_stubs(
@@ -197,12 +234,30 @@ def _edge_has_short_cycle(adj: list[set[int]], u: int, v: int) -> bool:
     return any(not left.isdisjoint(adj[w] - {v}) for w in v1)
 
 
-def repair_host_girth6(
-    edges: list[tuple[int, int]], k: int, rng: np.random.Generator, max_steps: int = 800,
+def _host_ball(adj: list[set[int]], start: int, exclude: int, radius: int) -> set[int]:
+    reached = {start}
+    frontier = {start}
+    for _ in range(radius):
+        frontier = {other for node in frontier for other in adj[node]} - reached - {exclude}
+        reached.update(frontier)
+    return reached
+
+
+def repair_host_girth(
+    edges: list[tuple[int, int]], k: int, target_girth: int, rng: np.random.Generator,
+    max_steps: int = 1600,
 ) -> list[tuple[int, int]]:
-    """Preserve degrees and return a simple host containing no 3-, 4-, or 5-cycles."""
+    """Preserve degrees and repair a simple host to girth six, seven, or eight."""
+    if target_girth not in (6, 7, 8):
+        raise ValueError("Expected target girth 6, 7, or 8")
+    left_radius, right_radius = (target_girth - 2) // 2, (target_girth - 1) // 2
     current = [tuple(sorted((u, v))) for u, v in edges]
     adj: list[set[int]] = [set() for _ in range(k)]
+
+    def short(u: int, v: int) -> bool:
+        if target_girth == 6:
+            return _edge_has_short_cycle(adj, u, v)
+        return not _host_ball(adj, u, v, left_radius).isdisjoint(_host_ball(adj, v, u, right_radius))
 
     def insert(u: int, v: int) -> None:
         adj[u].add(v)
@@ -218,7 +273,7 @@ def repair_host_girth6(
         insert(u, v)
 
     for step in range(max_steps + 1):
-        bad = [i for i, (u, v) in enumerate(current) if _edge_has_short_cycle(adj, u, v)]
+        bad = [i for i, (u, v) in enumerate(current) if short(u, v)]
         if not bad:
             return current
         if step == max_steps:
@@ -234,9 +289,14 @@ def repair_host_girth6(
                 continue
             remove(u, v)
             remove(x, y)
+            if target_girth > 6 and (short(u, y) or short(x, v)):
+                insert(u, v)
+                insert(x, y)
+                escape = (j, x, y)
+                continue
             insert(u, y)
             insert(x, v)
-            if not (_edge_has_short_cycle(adj, u, y) or _edge_has_short_cycle(adj, x, v)):
+            if not (short(u, y) or short(x, v)):
                 current[i], current[j] = tuple(sorted((u, y))), tuple(sorted((x, v)))
                 break
             remove(u, y)
@@ -252,7 +312,14 @@ def repair_host_girth6(
                 insert(u, y)
                 insert(x, v)
                 current[i], current[j] = tuple(sorted((u, y))), tuple(sorted((x, v)))
-    raise RuntimeError(f"Host girth-six repair exhausted {max_steps} switches at k={k}")
+    raise RuntimeError(f"Host girth-{target_girth} repair exhausted {max_steps} switches at k={k}")
+
+
+def repair_host_girth6(
+    edges: list[tuple[int, int]], k: int, rng: np.random.Generator, max_steps: int = 800,
+) -> list[tuple[int, int]]:
+    """Preserve degrees and return a simple host containing no 3-, 4-, or 5-cycles."""
+    return repair_host_girth(edges, k, 6, rng, max_steps)
 
 
 def inject_matched_double_edges(

@@ -4,13 +4,15 @@ import math
 from time import perf_counter
 
 import numpy as np
-from scipy.stats import beta, binom
+from scipy.stats import beta
 
 from isograph.coding_highnoise import GolayRSCodec, PolarSCLCodec, RMRSCodec, ber_at_dfr, rm_leader_histogram
 from isograph.graphs import build_biadjacency
 from isograph.pke_gf2 import decrypt_gf2, encrypt_gf2, exercise_pke_gf2, expand_R, keygen_gf2
 from isograph.audit.bp_frontier import _linear_candidate
-from isograph.audit.dumer_isd import calibrate_dumer_isd, dumer_isd_bitops, gallager_max_ber
+from isograph.audit.dumer_isd import (
+    bsc_sphere_packing_failure, calibrate_dumer_isd, dumer_isd_bitops, gallager_max_ber,
+)
 from isograph.audit.metrics import folded_auroc, tail_precision
 from isograph.audit.sizing import packed_sizes
 from isograph.audit.spectral import joint_spectral_audit, laplacian_phi_attack
@@ -103,19 +105,6 @@ def _polar_sweep(run_id: str) -> dict | None:
     return None
 
 
-def _packing_converse(length: int, payload_bits: int, p: float) -> float:
-    """Sphere-counting lower bound on average BSC error for equiprobable payloads."""
-    budget = 1 << (length - payload_bits)
-    count = 0
-    for weight in range(length + 1):
-        shell = math.comb(length, weight)
-        if count + shell > budget:
-            omitted = (count + shell - budget) / shell
-            return float(binom.sf(weight, length, p) + omitted * binom.pmf(weight, length, p))
-        count += shell
-    raise AssertionError("Invalid sphere-counting budget")
-
-
 def _gallager(run_id: str) -> None:
     print("\nGallager random-coding achievability (independent of the measured codecs)")
     print(f"{'L':>5} {'BER @ 2^-40':>14} {'BER @ 2^-64':>14} {'BER @ 2^-128':>14}")
@@ -124,7 +113,7 @@ def _gallager(run_id: str) -> None:
         rates = {t: gallager_max_ber(L, 128, t) for t in (40, 64, 128)}
         rows.append({"L": L, "ber_by_dfr_bits": rates})
         print(f"{L:5} " + " ".join(f"{rate:14.6f}" for rate in rates.values()))
-    converse = _packing_converse(1024, 128, 0.19)
+    converse = bsc_sphere_packing_failure(1024, 128, 0.19)
     print(f"BSC sphere-counting converse at L=1024, p=0.190: DFR >= 2^-{-math.log2(converse):.2f}")
     log_experiment({"run_id": run_id, "regime": "Gallager and BSC converse", "rows": rows,
                     "L1024_p019_sphere_dfr_lower": converse})

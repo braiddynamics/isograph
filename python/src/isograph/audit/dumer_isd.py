@@ -2,6 +2,8 @@
 
 import math
 
+from scipy.stats import binom
+
 
 def _log_comb(n: int, k: int) -> float:
     if not 0 <= k <= n:
@@ -94,30 +96,45 @@ def calibrate_dumer_isd(gauss_model: str = "amortized") -> list[dict]:
     return results
 
 
+def bsc_sphere_packing_failure(length: int, payload_bits: int, p: float) -> float:
+    """Lower-bound average error using the most likely BSC error vectors."""
+    if not (0 < payload_bits <= length and 0 <= p <= 0.5):
+        raise ValueError("Invalid BSC block size, payload, or probability")
+    budget = 1 << (length - payload_bits)
+    shell = 1
+    for weight in range(length + 1):
+        if shell > budget:
+            omitted = (shell - budget) / shell
+            return float(binom.sf(weight, length, p) + omitted * binom.pmf(weight, length, p))
+        budget -= shell
+        shell = shell * (length - weight) // (weight + 1)
+    raise AssertionError("Invalid sphere-counting budget")
+
+
+def gallager_exponent(rate: float, p: float) -> float:
+    """Optimize the IID random-coding exponent over Gallager's rho in [0, 1]."""
+    def value(rho: float) -> float:
+        power = 1 / (1 + rho)
+        return rho * (1 - rate) - (1 + rho) * math.log2(p**power + (1 - p)**power)
+
+    lo, hi = 0.0, 1.0
+    for _ in range(50):
+        a, b = (2 * lo + hi) / 3, (lo + 2 * hi) / 3
+        if value(a) < value(b):
+            lo = a
+        else:
+            hi = b
+    return max(value(0), value(1), value((lo + hi) / 2))
+
+
 def gallager_max_ber(L: int, k_payload: int, dfr_bits: int) -> float:
     """Largest BER certified by the IID random-coding exponent, an achievability bound."""
     if not (0 < k_payload < L and 0 < dfr_bits <= L - k_payload):
         raise ValueError("Invalid BSC block size, payload, or failure exponent")
-    rate = k_payload / L
-
-    def exponent(p: float) -> float:
-        def value(rho: float) -> float:
-            power = 1 / (1 + rho)
-            return rho * (1 - rate) - (1 + rho) * math.log2(p**power + (1 - p)**power)
-
-        lo, hi = 0.0, 1.0
-        for _ in range(50):
-            a, b = (2 * lo + hi) / 3, (lo + 2 * hi) / 3
-            if value(a) < value(b):
-                lo = a
-            else:
-                hi = b
-        return max(value(0), value(1), value((lo + hi) / 2))
-
     lo, hi = 0.0, 0.5
     for _ in range(50):
         mid = (lo + hi) / 2
-        if L * exponent(mid) >= dfr_bits:
+        if L * gallager_exponent(k_payload / L, mid) >= dfr_bits:
             lo = mid
         else:
             hi = mid

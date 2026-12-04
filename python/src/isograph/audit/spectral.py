@@ -8,6 +8,32 @@ from scipy.sparse.linalg import LinearOperator, eigs, svds
 from .metrics import compute_auroc, ipr_ratio, max_eigvec_auroc, tail_precision
 
 
+def normalized_spectral_edges(A: csr_matrix, planted_mask: np.ndarray, modes: int = 16) -> dict:
+    """Compare labeled row energies at both nontrivial edges of the normalized walk."""
+    row_degree = np.asarray(A.sum(axis=1), dtype=float).ravel()
+    col_degree = np.asarray(A.sum(axis=0), dtype=float).ravel()
+    if min(row_degree.min(), col_degree.min()) <= 0 or not 0 < modes < min(A.shape) - 1:
+        raise ValueError("Expected positive degrees and enough dimensions for the requested modes")
+    normalized = diags(row_degree**-0.5) @ A @ diags(col_degree**-0.5)
+    start = np.random.default_rng(0).standard_normal(min(A.shape))
+    results = {}
+    for name, which in (("top", "LM"), ("bottom", "SM")):
+        rows, sigma, _ = svds(normalized, k=modes + 1, which=which, v0=start, tol=1e-8)
+        order = np.argsort(sigma)
+        if which == "LM":
+            order = order[::-1]
+        keep = order[(sigma[order] > 1e-8) & (sigma[order] < 1 - 1e-8)][:modes]
+        if keep.size != modes:
+            raise ValueError("Insufficient nontrivial singular modes at the requested edge")
+        energy = np.sum(rows[:, keep]**2, axis=1)
+        results[name] = {
+            "auroc": compute_auroc(energy, planted_mask),
+            "singular_values": sigma[keep].tolist(),
+            "lazy_walk_eigenvalues": ((1 - sigma[keep]) / 2).tolist(),
+        }
+    return results
+
+
 def laplacian_phi_attack(
     A: csr_matrix,
     planted_mask: np.ndarray,

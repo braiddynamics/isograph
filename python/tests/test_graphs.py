@@ -1,10 +1,14 @@
+import ast
 from collections import Counter, deque
+from itertools import combinations, product
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from isograph.graphs import (
-    init_column_budget, inject_matched_double_edges, minimum_background_rows, repair_host_girth6,
+    init_column_budget, inject_matched_double_edges, is_connected_nonbipartite, labeled_host,
+    minimum_background_rows, repair_host_girth6,
     sample_d_regular_host, sample_degree_matched_biadjacency,
 )
 
@@ -67,3 +71,42 @@ def test_double_edge_matching_preserves_degrees():
     counts = Counter(matched)
     assert max(counts.values()) == 2
     assert sum(count == 2 for count in counts.values()) == 3
+
+
+def test_host_guard_checks_both_odd_cycles_and_connectivity():
+    tetrahedron = list(combinations(range(4), 2))
+    assert is_connected_nonbipartite(tetrahedron, 4)
+    assert not is_connected_nonbipartite(list(product(range(3), range(3, 6))), 6)
+    assert not is_connected_nonbipartite(tetrahedron + [(u + 4, v + 4) for u, v in tetrahedron], 8)
+
+
+def test_labeled_host_preserves_parallel_edges_and_checks_endpoints():
+    for malformed in (np.array([[0]]), np.array([[0, 0]])):
+        with pytest.raises(ValueError, match="two distinct row endpoints"):
+            labeled_host(malformed)
+    assert labeled_host(np.array([[8, 2], [8, 2]])) == [(0, 1), (0, 1)]
+    tetrahedron = np.array([[0, 1, 2], [0, 3, 4], [1, 3, 5], [2, 4, 5]])
+    assert labeled_host(tetrahedron) == list(combinations(range(4), 2))
+
+
+def test_experiment_scripts_do_not_import_siblings():
+    scripts = sorted((Path(__file__).resolve().parents[1] / "experiments").glob("*.py"))
+    assert scripts
+    stems = {script.stem for script in scripts}
+    for script in scripts:
+        tree = ast.parse(script.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                module = node.module or ""
+                modules = [module]
+                if node.level or module.rsplit(".", 1)[-1] == "experiments":
+                    modules.extend(alias.name for alias in node.names)
+            else:
+                continue
+            for module in modules:
+                parts = module.split(".")
+                assert parts[0] not in stems and not (
+                    "experiments" in parts[:-1] and parts[-1] in stems
+                ), f"{script.name}:{node.lineno} imports sibling {module}"

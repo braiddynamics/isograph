@@ -1,6 +1,8 @@
 """Experimental binary (GF(2)) Bethe-style combinatorial PKE."""
 
 from hashlib import shake_256
+import math
+from struct import iter_unpack
 from time import perf_counter
 from typing import Protocol
 
@@ -11,12 +13,18 @@ from .graphs import (
     fill_background_stubs,
     init_column_budget,
     inject_matched_double_edges,
+    is_connected_nonbipartite,
     minimum_background_rows,
+    repair_host_girth,
     repair_host_girth6,
     sample_d_regular_host,
 )
 
 FRONTIER_DIMENSIONS = (28_230, 112_920, 3, 64, 1280)
+HARDENED_DIMENSIONS = (38_510, 154_040, 3, 88, 1280)
+# Rounded down from the RM–RS radius-seven cutoff of 0.0017885054007836206.
+HARDENED_NOISE_RATE = 0.0017885
+HARDENED_HOST_GIRTH = 8
 
 
 class PayloadCodec(Protocol):
@@ -95,23 +103,48 @@ def gf2_inv(M: np.ndarray) -> np.ndarray | None:
     if M.ndim != 2 or M.shape[0] != M.shape[1]:
         raise ValueError("Expected a square matrix")
     size = M.shape[0]
-    augmented = np.column_stack((M.astype(np.uint8) & 1, np.eye(size, dtype=np.uint8)))
+    reduced, pivots = _gf2_rref(M, np.eye(size, dtype=np.uint8))
+    return reduced[:, size:] if len(pivots) == size else None
+
+
+def _gf2_rref(M: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, list[int]]:
+    rows, cols = M.shape
+    augmented = np.column_stack((M, target)).astype(np.uint8) & 1
     packed = np.packbits(augmented, axis=1, bitorder="little")
     packed = np.pad(packed, ((0, 0), (0, -packed.shape[1] % 8)))
     words = packed.view("<u8")
-    for col in range(size):
+    pivots = []
+    for col in range(cols):
+        row = len(pivots)
+        if row == rows:
+            break
         word, offset = divmod(col, 64)
         mask = np.uint64(1) << np.uint64(offset)
-        pivots = np.flatnonzero(words[col:, word] & mask)
-        if not pivots.size:
-            return None
-        pivot = col + pivots[0]
-        words[[col, pivot]] = words[[pivot, col]]
-        rows = np.flatnonzero(words[:, word] & mask)
-        rows = rows[rows != col]
-        words[rows, word:] ^= words[col, word:]
-    unpacked = np.unpackbits(packed, axis=1, bitorder="little", count=2 * size)
-    return unpacked[:, size:].copy()
+        candidates = np.flatnonzero(words[row:, word] & mask)
+        if not candidates.size:
+            continue
+        pivot = row + candidates[0]
+        words[[row, pivot]] = words[[pivot, row]]
+        affected = np.flatnonzero(words[:, word] & mask)
+        words[affected[affected != row], word:] ^= words[row, word:]
+        pivots.append(col)
+    return np.unpackbits(packed, axis=1, bitorder="little", count=augmented.shape[1]), pivots
+
+
+def solve_underdetermined_gf2(M: np.ndarray, target: np.ndarray, rng: np.random.Generator) -> np.ndarray | None:
+    """Sample uniformly from the solutions of a full-row-rank binary system."""
+    if M.ndim != 2 or target.ndim != 2 or M.shape[0] != target.shape[0] or M.shape[0] >= M.shape[1]:
+        raise ValueError("Expected an underdetermined matrix and compatible right-hand sides")
+    reduced, pivots = _gf2_rref(M, target)
+    rows, cols = M.shape
+    if len(pivots) != rows:
+        return None
+    free = np.setdiff1d(np.arange(cols), pivots)
+    solution = np.empty((cols, target.shape[1]), dtype=np.uint8)
+    solution[free] = rng.integers(0, 2, size=(len(free), target.shape[1]), dtype=np.uint8)
+    solution[pivots] = ((reduced[:, free].astype(float) @ solution[free]).astype(np.int64) & 1) ^ reduced[:, cols:]
+    assert np.array_equal((M.astype(float) @ solution).astype(np.int64) & 1, target)
+    return solution
 
 
 def expand_R(seed_bytes: bytes, m: int, L: int) -> np.ndarray:
@@ -125,9 +158,59 @@ def expand_R(seed_bytes: bytes, m: int, L: int) -> np.ndarray:
 
 def public_injection_gf2(pk: dict) -> np.ndarray:
     """Materialize the effective injection matrix for public-key analysis."""
+    if pk.get("injection_mode") == "sparse_factored":
+        return compile_sender_cache(pk)
     if pk["U"] is not None:
         return pk["U"]
     return (expand_R(pk["r_seed"], pk["m"], pk["L"]) @ pk["W_inv"]) & 1
+
+
+def expand_R1_sparse(seed_bytes: bytes, m: int, t: int, d1: int = 6) -> np.ndarray:
+    """Expand row supports with unbiased little-endian 16-bit rejection sampling."""
+    return _expand_R1_with_sizes(seed_bytes, m, t, d1)[0]
+
+
+def _expand_R1_with_sizes(seed_bytes: bytes, m: int, t: int, d1: int) -> tuple[np.ndarray, int, int]:
+    if len(seed_bytes) != 32 or not (m >= 0 and 1 <= d1 <= t <= 65536):
+        raise ValueError("Expected a 32-byte seed and 1 <= d1 <= t <= 65536")
+    stream = shake_256(b"Isograph GF2 R1 v1\x00" + seed_bytes)
+    limit = 65536 // t * t
+    expected = m * math.fsum(65536 * t / (limit * (t - slot)) for slot in range(d1))
+    stop = max(2, 2 * math.ceil(expected + 8 * math.sqrt(expected)))
+    generated = stop
+    consumed = 0
+    draws = iter_unpack("<H", stream.digest(stop))
+    supports = np.empty((m, d1), dtype=np.uint16)
+    for row in supports:
+        seen = set()
+        for slot in range(d1):
+            while True:
+                draw = next(draws, None)
+                if draw is None:
+                    draws = iter_unpack("<H", stream.digest(2 * stop)[stop:])
+                    stop *= 2
+                    generated += stop
+                    draw = next(draws)
+                consumed += 2
+                value = draw[0]
+                col = value % t
+                if value < limit and col not in seen:
+                    seen.add(col)
+                    row[slot] = col
+                    break
+    return supports, consumed, generated
+
+
+def compile_sender_cache(pk: dict) -> np.ndarray:
+    """Build the payload injection matrix for a trusted cache of this public key."""
+    if pk.get("injection_mode") != "sparse_factored":
+        raise ValueError("Sender caching requires a sparse-factored key")
+    factor = pk["P_tilde"]
+    cols = expand_R1_sparse(pk["r_seed"], pk["m"], factor.shape[0], pk["d1"])
+    result = factor[cols[:, 0]]
+    for support in cols.T[1:]:
+        result ^= factor[support]
+    return result
 
 
 def keygen_gf2(
@@ -140,10 +223,19 @@ def keygen_gf2(
     min_host_girth: int = 3,
     seed: int = 42,
     compress_u: bool = True,
-    *, batch_host_sampling: bool = False,
+    *, batch_host_sampling: bool = False, injection_mode: str | None = None,
+    G_ecc: np.ndarray | None = None, canonical_sort_h: bool = False, d1: int = 6,
 ) -> tuple[dict, dict]:
     """Generate binary GF(2) public/secret keypair with L planted vantage points."""
     assert L * k < m, "Need room for background rows."
+    injection = ("compressed" if compress_u else "dense") if injection_mode is None else injection_mode
+    if injection not in ("dense", "compressed", "sparse_factored"):
+        raise ValueError("Unknown injection mode")
+    if injection == "sparse_factored" and (
+        mode == "null_control" or G_ecc is None or G_ecc.shape != (L, 128)
+        or np.any((G_ecc != 0) & (G_ecc != 1)) or not 1 <= d1 <= 2 * L <= 65536
+    ):
+        raise ValueError("Sparse-factored injection requires planted checks, a binary L-by-128 generator, and valid d1")
     if mode in ("bethe_gf2", "matched_bethe_gf2") and m - L * k < minimum_background_rows(n, m, d):
         raise ValueError("Not enough background rows to absorb odd column degrees and repair stubs")
     rng = np.random.default_rng(seed)
@@ -162,6 +254,8 @@ def keygen_gf2(
         c_avg = (m * d) / n
         lam_doubles = k * (d - 1)**2 * (2.0 * c_avg - 3.0) / (4 * m)
         p = (k * d) // 2
+        # At k=6, preferring the fewest triangles strongly favors bipartite K(3,3).
+        host_tries = 1 if k == 6 and d == 3 else 8
 
         for i in range(L):
             S = V_rows[i]
@@ -173,15 +267,25 @@ def keygen_gf2(
             chosen_cols = rng.choice(eligible, size=p, replace=False, p=probs)
             rem_deg[chosen_cols] -= 2
 
-            reg_edges = sample_d_regular_host(k, d, rng, batch_proposals=batch_host_sampling)
-            if min_host_girth == 6:
-                reg_edges = repair_host_girth6(reg_edges, k, rng)
-            elif min_host_girth >= 5:
-                reg_edges = _minimize_host_cycles(reg_edges, k, rng)
-            if mode == "matched_bethe_gf2":
-                t_dbl = int(rng.poisson(max(0.0, lam_doubles)))
-                if t_dbl > 0:
-                    reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng)
+            for _ in range(16):
+                reg_edges = sample_d_regular_host(k, d, rng, tries=host_tries, batch_proposals=batch_host_sampling)
+                if min_host_girth == 6:
+                    reg_edges = repair_host_girth6(reg_edges, k, rng)
+                elif min_host_girth in (7, 8):
+                    try:
+                        reg_edges = repair_host_girth(reg_edges, k, min_host_girth, rng)
+                    except RuntimeError:
+                        continue
+                elif min_host_girth >= 5:
+                    reg_edges = _minimize_host_cycles(reg_edges, k, rng)
+                if mode == "matched_bethe_gf2":
+                    t_dbl = int(rng.poisson(max(0.0, lam_doubles)))
+                    if t_dbl > 0:
+                        reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng)
+                if is_connected_nonbipartite(reg_edges, k):
+                    break
+            else:
+                raise RuntimeError(f"Block {i}: no connected non-bipartite host at k={k} after 16 attempts")
 
             row_fill = [0] * k
             for edge_idx, (a, b) in enumerate(reg_edges):
@@ -199,6 +303,12 @@ def keygen_gf2(
         raise ValueError(f"Unknown GF(2) mode: {mode}")
 
     H_cols = np.sort(H_cols, axis=1)
+    if canonical_sort_h:
+        order = np.lexsort(H_cols.T[::-1])
+        inverse = np.empty_like(order)
+        inverse[order] = np.arange(m)
+        H_cols = H_cols[order]
+        V_rows = inverse[V_rows].astype(np.int32)
 
     pk = {"H_cols": H_cols, "U": None, "n": n, "m": m, "d": d, "L": L}
     sk = {"V_rows": V_rows, "n": n, "m": m, "d": d, "k": k, "L": L}
@@ -210,8 +320,21 @@ def keygen_gf2(
         column_counts = np.bincount(H_cols[rows].ravel(), minlength=n)
         assert not np.any(column_counts & 1), "V @ H != 0 (mod 2)"
 
+    if injection == "sparse_factored":
+        t = 2 * L
+        for _ in range(16):
+            r_seed = rng.bytes(32)
+            cols = expand_R1_sparse(r_seed, m, t, d1)
+            restricted = np.zeros((L, t), dtype=np.uint8)
+            np.bitwise_xor.at(restricted, (np.arange(L)[:, None], cols[V_rows].reshape(L, -1)), 1)
+            factor = solve_underdetermined_gf2(restricted, G_ecc, rng)
+            if factor is not None:
+                pk.update(injection_mode=injection, r_seed=r_seed, P_tilde=factor, d1=d1)
+                return pk, sk
+        raise RuntimeError("Sparse factor did not have full projected row rank after 16 seeds")
+
     identity = np.eye(L, dtype=np.uint8)
-    if compress_u:
+    if injection == "compressed":
         while True:
             r_seed = rng.bytes(32)
             R = expand_R(r_seed, m, L)
@@ -238,22 +361,48 @@ def keygen_frontier_gf2(seed: int) -> tuple[dict, dict]:
                       seed=seed, compress_u=True, batch_host_sampling=True)
 
 
+def keygen_hardened_gf2(seed: int = 101) -> tuple[dict, dict]:
+    """Generate the sorted sparse-factored research preset selected by the sizing proxies."""
+    from .coding_highnoise import RMRSCodec
+
+    return keygen_gf2(*HARDENED_DIMENSIONS, mode="matched_bethe_gf2", min_host_girth=HARDENED_HOST_GIRTH,
+                      seed=seed, batch_host_sampling=True, injection_mode="sparse_factored",
+                      G_ecc=RMRSCodec(40, 7).generator_matrix(), canonical_sort_h=True)
+
+
 def encrypt_gf2(
     msg_bytes: bytes,
     pk: dict,
     nsym: int,
     noise_rate: float,
     rng: np.random.Generator,
-    *, codec: PayloadCodec | None = None,
+    *, codec: PayloadCodec | None = None, sender_cache: np.ndarray | None = None,
 ) -> np.ndarray:
     """Encrypt a coded payload, using Golay–Reed–Solomon by default."""
     n, m, L = pk["n"], pk["m"], pk["L"]
-    M = encode_payload(msg_bytes, nsym) if codec is None else codec.encode(msg_bytes)
-    if M.size != L:
-        raise ValueError(f"Encoded payload has {M.size} bits, expected {L}")
+    sparse = pk.get("injection_mode") == "sparse_factored"
+    if sparse:
+        if len(msg_bytes) != 16:
+            raise ValueError("Expected a 16-byte payload for sparse-factored injection")
+        M = np.unpackbits(np.frombuffer(msg_bytes, dtype=np.uint8))
+        if sender_cache is not None and (sender_cache.shape != (m, 128) or sender_cache.dtype != np.uint8):
+            raise ValueError("Invalid sparse-factored sender cache layout")
+    else:
+        if sender_cache is not None:
+            raise ValueError("Sender caching requires a sparse-factored key")
+        M = encode_payload(msg_bytes, nsym) if codec is None else codec.encode(msg_bytes)
+        if M.size != L:
+            raise ValueError(f"Encoded payload has {M.size} bits, expected {L}")
     x = rng.integers(0, 2, size=n, dtype=np.uint8)
     Hx = (x[pk["H_cols"]].sum(axis=1) & 1).astype(np.uint8)
-    if pk["U"] is None:
+    if sparse:
+        if sender_cache is not None:
+            UM = (sender_cache @ M) & 1
+        else:
+            factor = pk["P_tilde"]
+            cols = expand_R1_sparse(pk["r_seed"], m, factor.shape[0], pk["d1"])
+            UM = np.bitwise_xor.reduce(((factor @ M) & 1)[cols], axis=1)
+    elif pk["U"] is None:
         transformed = (pk["W_inv"] @ M) & 1
         UM = (expand_R(pk["r_seed"], m, L) @ transformed) & 1
     else:
