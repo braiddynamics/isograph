@@ -9,6 +9,8 @@ venv/
 logs/
 agent-tasks/
 target/
+/rust/target/
+/rust/Cargo.lock
 *.enc
 *.priv
 *.pub

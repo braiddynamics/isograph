@@ -6,7 +6,7 @@ Isograph is a research prototype for binary public-key encryption with sparse pl
 
 ### Sparse-factored girth-eight preset
 
-The reference implementation uses $`c=12`$, $`k=88`$, girth-eight repair, and $`(n,m,k,L)=(38\,510,154\,040,88,1\,280)`$. At 73.12% planting, it leaves more background rows than the 90.54%-planted $`c=10`$ point. Under the analytical model, its estimated peeling work rises from 128.14 to 143.16 bits on the same grid, a gain of about 15 bits within that model. At the exported noise rate of 0.0017885, the modeled DFR is $`9.09306\times10^{-13}`$ and the ciphertext ISD proxy gives 128.22 bits. The current preset costs 942.61 KiB under flat packing, projects to 566.55 KiB with Elias–Fano, and has an 18.80 KiB packed ciphertext. [Injection implementation](../python/src/pke.py)
+The reference implementation uses $`c=12`$, $`k=88`$, girth-eight repair, and $`(n,m,k,L)=(38\,510,154\,040,88,1\,280)`$. At 73.12% planting, it leaves more background rows than the 90.54%-planted $`c=10`$ point. Under the analytical model, its estimated peeling work rises from 128.14 to 143.16 bits on the same grid, a gain of about 15 bits within that model. At the exported noise rate of 0.0017885, the modeled DFR is $`9.09306\times10^{-13}`$ and the ciphertext ISD proxy gives 128.22 bits. The current preset costs 942.61 KiB under flat packing and 563.57 KiB as an `ISOG` v1 public key, and has an 18.80 KiB packed ciphertext. [Injection implementation](../python/src/pke.py)
 
 The public graph is $`(3,12)`$-regular. Each of the $`L`$ disjoint secret checks touches each of its participating columns twice, giving $`VH=0`$ over $`\mathbb{F}_2`$. The sampler repairs each simple cubic host to girth eight before motif matching, checks the resulting host, and sorts the public rows lexicographically. The secret row indices follow the same permutation.
 
@@ -16,7 +16,7 @@ A 32-byte seed expands through SHAKE-256 to a matrix $`R_1\in\mathbb{F}_2^{m\tim
 C=Hx\oplus R_1\tilde P\mu\oplus e,\qquad VC=G_{\rm ECC}\mu\oplus Ve.
 ```
 
-The Elias–Fano estimate budgets a padded upper stream for the sorted combinadic row indices plus the packed factor and seed. It measures a prospective encoding size.
+The published public key is the fixed-length `ISOG` v1 encoding in the next section. [Wire codec](../python/src/wire.py) · [Rust wire codec](../rust/src/wire.rs)
 
 ### Seed-101 reference measurements
 
@@ -25,6 +25,24 @@ The full seed-101 key took 34.59 seconds and all 1,280 blocks passed the connect
 The seed-101 run consumed 1,850.42 KiB of SHAKE output on a cold start and generated 1,865.50 KiB including unused buffer output. A compiled sender cache took 0.422 seconds and skipped fresh SHAKE output per subsequent encryption. Median cold encryption, cached encryption, and decryption were 425.13, 30.15, and 1.44 ms. The one noiseless and 20 noisy trials all decoded, with byte-identical cold and cached ciphertexts.
 
 The cache stores $`T=R_1\tilde P`$, a $`154{,}040\times128`$ binary matrix. In memory it uses 19,717,120 bytes (18.80 MiB) as a NumPy `uint8` array. Its bit-packed size is 2,464,640 bytes (2.35 MiB).
+
+### `ISOG` v1 wire format
+
+An `ISOG` v1 public key is 577,095 bytes: a 16-byte header (`ISOG`, version 1, `d1`, `L`, `n`, `m`), the 32-byte `R_1` seed, 40,960 bytes of `P̃` (`2,560` little-endian `u128` values), and 536,087 bytes of Elias–Fano graph. Each sorted row is the lexicographic combinadic rank of its three columns in a universe of $`C(38{,}510,3)=9{,}517{,}775{,}844{,}620`$. The low part keeps 25 bits per rank (481,375 bytes). The upper unary vector is 54,712 bytes. A packed ciphertext is 19,255 bytes. Python and Rust produce identical bytes for the same key. [Python codec](../python/src/wire.py) · [Rust codec](../rust/src/wire.rs)
+
+Rust `--release` medians on seed 101, from `cargo run --release --manifest-path rust/Cargo.toml --example bench`:
+
+| Operation | Trials | Median | Min |
+| --- | ---: | ---: | ---: |
+| Key generation | 3 | 906.804 ms | 906.133 ms |
+| Public key `to_bytes` | 10 | 12.409 ms | — |
+| Public key `from_bytes` | 10 | 20.345 ms | — |
+| Sender cache | 10 | 8.788 ms | — |
+| Cold encryption | 30 | 11.902 ms | 11.441 ms |
+| Cached encryption | 30 | 3.856 ms | 3.816 ms |
+| Decryption | 100 | 164.7 µs | — |
+
+The interop runner loads that Rust public key in Python and writes the same 577,095 bytes back. The secret checks satisfy $`VH=0`$ and $`VR_1\tilde P=G_{\rm ECC}`$. Python decryption of the Rust ciphertext recovers `0123456789abcdef` with 0 corrections. Rust decryption of the Python ciphertext recovers `fedcba9876543210` with 1 correction. [Interop runner](../experiments/rust_interop.py)
 
 ### Compressed girth-six milestone
 

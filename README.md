@@ -5,7 +5,7 @@
 Isograph encrypts a 16-byte payload using sparse binary matrices over `GF(2)` and concatenated Reed–Muller–Reed–Solomon erasure decoding.
 
 > **For research use only.**
-> Concrete security is unestablished. Parameter sizing uses amortized Dumer ISD and analytical 2-core peeling estimates alongside non-commuting Kikuchi state counts. The Python implementation offers no constant-time guarantee.
+> Concrete security is unestablished. Parameter sizing uses amortized Dumer ISD and analytical 2-core peeling estimates alongside non-commuting Kikuchi state counts. Neither implementation offers a constant-time guarantee.
 
 ---
 
@@ -29,10 +29,10 @@ C = Hx \oplus R_1 \tilde{P}\mu \oplus e \pmod 2 \qquad \Longrightarrow \qquad VC
 | **HQC-128** | Quasi-cyclic binary code | No | Yes | 2.19 KiB | 4.33 KiB | NIST selected |
 | **FrodoKEM-640** | Unstructured LWE | Yes | No | 9.39 KiB | 9.52 KiB | ISO/IEC standard |
 | **Classic McEliece 348864** | Binary Goppa code | No | Yes | 255.00 KiB | 0.09 KiB | NIST Round 4 |
-| **Isograph** | **Sparse `GF(2)` planted covers** | **No** | **No** | **942.61 KiB** | **18.80 KiB** | **Research prototype** |
+| **Isograph** | **Sparse `GF(2)` planted covers** | **No** | **No** | **563.57 KiB wire / 942.61 KiB flat** | **18.80 KiB** | **Research prototype** |
 | **Dual-LPN** *(square, 2-overlap)* | Unstructured binary LPN | No | No | ~3,022 KiB | ~1,511 KiB | Sizing model |
 
-The table uses selected Category 1 reference parameter sets and modeled sizing for Isograph and Dual-LPN. [Research notes](docs/RESEARCH_NOTES.md) · [ML-KEM](https://csrc.nist.gov/pubs/fips/203/final) · [HQC](https://pqc-hqc.org/doc/hqc_specifications_v5.1.pdf#page=44) · [FrodoKEM](https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf#page=16) · [Classic McEliece](https://classic.mceliece.org/impl.html)
+The table uses selected Category 1 reference parameter sets. The Isograph public key is the fixed `ISOG` v1 wire encoding, with flat packing beside it. Dual-LPN remains a sizing model. [Research notes](docs/RESEARCH_NOTES.md) · [ML-KEM](https://csrc.nist.gov/pubs/fips/203/final) · [HQC](https://pqc-hqc.org/doc/hqc_specifications_v5.1.pdf#page=44) · [FrodoKEM](https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf#page=16) · [Classic McEliece](https://classic.mceliece.org/impl.html)
 
 ---
 
@@ -41,10 +41,11 @@ The table uses selected Category 1 reference parameter sets and modeled sizing f
 | Artifact | Size | Notes |
 | :--- | ---: | :--- |
 | Public graph `H` *(flat bit-packed)* | 902.58 KiB | `154,040` sorted 3-sparse rows (`16`-bit column indices) |
-| Public graph `H` *(modeled Elias–Fano)* | 526.52 KiB | Padded Elias–Fano estimate for sorted combinadic indices |
-| Injection factor `(seed, P̃)` | 40.03 KiB | 32-byte `SHAKE-256` seed + `2,560 × 128` binary matrix |
-| **Total Public Key (flat / modeled Elias–Fano)** | **942.61 KiB / 566.55 KiB** | Packed size budgets include the graph, seed, and factor |
-| **Ciphertext** | **18.80 KiB** | `154,040` bits (16-byte payload) |
+| Public graph `H` *(`ISOG` v1 Elias–Fano)* | 523.52 KiB | `536,087` bytes, fixed length |
+| Injection factor `(seed, P̃)` | 40.03 KiB | `40,992` bytes: 32-byte `SHAKE-256` seed + `2,560 × 128` matrix |
+| Wire header | 16 B | `ISOG`, version 1, and the public dimensions |
+| **Total public key (flat / `ISOG` v1)** | **942.61 KiB / 563.57 KiB** | `577,095` wire bytes (`536,087` + `40,992` + `16`) |
+| **Ciphertext** | **18.80 KiB** | `19,255` bytes, `154,040` bits (16-byte payload) |
 | Cold-start `SHAKE-256` stream | 1,850.42 KiB | Consumed per encryption (`1,865.50 KiB` generated) |
 | Optional sender cache `T = R₁P̃` | 2.35 MiB | Bit-packed size. The Python `uint8` array uses 18.80 MiB, and cached encryption draws no fresh SHAKE output. |
 
@@ -65,15 +66,17 @@ The table uses selected Category 1 reference parameter sets and modeled sizing f
 
 ---
 
-## Reference Performance (Python, Seed 101)
+## Reference Performance (Seed 101)
 
-| Operation | Time | Bandwidth / Memory | Notes |
-| :--- | ---: | :--- | :--- |
-| Key generation | `34.6 s` | — | Includes girth-`8` repair across all `1,280` blocks |
-| Cold encryption | `425 ms` | `1,850.42 KiB` SHAKE | Median time with fresh expansion of `R₁` |
-| Build sender cache `T` | `422 ms` | `2.35 MiB` packed (`18.80 MiB` `uint8`) | One-time per recipient via `compile_sender_cache` |
-| Cached encryption | `30 ms` | `0 B` SHAKE | Median time with byte-identical output given the same randomness |
-| Decryption | `1.4 ms` | — | Median time for projection and erasure decoding |
+| Operation | Python | Rust `--release` | Notes |
+| :--- | ---: | ---: | :--- |
+| Key generation | `34.6 s` | `906.804 ms` | Girth-`8` repair across all `1,280` blocks. Rust median of 3 trials (min `906.133 ms`) |
+| Cold encryption | `425 ms` | `11.902 ms` | Median. Python spends `1,850.42 KiB` of SHAKE output expanding `R₁` |
+| Build sender cache `T` | `422 ms` | `8.788 ms` | One-time per recipient. Packed cache is `2.35 MiB` (`18.80 MiB` as Python `uint8`) |
+| Cached encryption | `30 ms` | `3.856 ms` | Median, byte-identical to the cold ciphertext for the same randomness |
+| Decryption | `1.4 ms` | `164.7 µs` | Median time for projection and erasure decoding |
+| Public key `to_bytes` | — | `12.409 ms` | Median of 10 Elias–Fano serializations |
+| Public key `from_bytes` | — | `20.345 ms` | Median of 10 Elias–Fano deserializations |
 
 ---
 
@@ -84,6 +87,14 @@ Requires Python 3.11+ (`numpy`, `scipy`, `reedsolo`).
 ```sh
 python -m pip install -e "./python[dev]"
 python -m pytest -v python/tests
+```
+
+Rust quick start, from the repository root:
+
+```sh
+cargo test --release --manifest-path rust/Cargo.toml
+cargo run --release --manifest-path rust/Cargo.toml --example bench
+python experiments/rust_interop.py
 ```
 
 The example uses fixed seeds for reproducibility.
@@ -121,9 +132,10 @@ assert decrypt_gf2(ct_cached, sk, codec.nsym, codec=codec)[0] == payload
 
 | Path | Description |
 | :--- | :--- |
-| [`python/src/`](python/src/) | Core `GF(2)` PKE, graph sampling, codecs, sizing, diagnostics, and archived constructions |
-| [`experiments/`](experiments/) | Active and archived experiment runners and the [checked-in telemetry snapshot](experiments/results.jsonl) |
-| [`python/tests/`](python/tests/) | 70-test `pytest` suite covering coding, graph invariants, PKE round trips, and audit math |
+| [`python/src/`](python/src/) | Core `GF(2)` PKE, graph sampling, codecs, `ISOG` v1 wire codec, sizing, diagnostics, and archived constructions |
+| [`rust/`](rust/) | Native `ISOG` v1 codec, key generation, encryption, and the release benchmark |
+| [`experiments/`](experiments/) | Active and archived experiment runners, the [Rust interop check](experiments/rust_interop.py), and the [checked-in telemetry snapshot](experiments/results.jsonl) |
+| [`python/tests/`](python/tests/) | `pytest` suite covering coding, graph invariants, PKE round trips, wire bytes, and audit math |
 | [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | Cryptanalytic models, scaling results, design probes, and run provenance |
 
 ## License
