@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from isograph import HARDENED_NOISE_RATE, RMRSCodec, decrypt_gf2, encrypt_gf2, keygen_gf2
-from isograph.audit.dumer_isd import dumer_isd_bitops
-from isograph.audit.peeling_isd import kikuchi_nc_work, peeling_isd_bitops
-from isograph.audit.sizing import projected_ber
+from isograph.sizing.dumer import dumer_isd_bitops
+from isograph.sizing.peeling import kikuchi_nc_work, peeling_isd_bitops
+from isograph.sizing.packing import projected_ber
 from isograph.graphs import repair_host_girth, sample_d_regular_host
-from isograph.pke_gf2 import HARDENED_DIMENSIONS, compile_sender_cache, expand_R1_sparse, solve_underdetermined_gf2
+from isograph.pke import HARDENED_DIMENSIONS, compile_sender_cache, expand_R1_sparse, solve_underdetermined_gf2
 
 
 @pytest.mark.parametrize(("k", "girth"), ((64, 7), (64, 8), (88, 7), (88, 8)))

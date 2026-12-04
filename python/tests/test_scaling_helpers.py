@@ -2,9 +2,9 @@ import math
 
 import pytest
 
-from isograph.audit.dumer_isd import bsc_sphere_packing_failure
-from isograph.audit.sizing import elias_fano_packed_sizes
-from isograph.coding_highnoise import RMRSCodec, majority_ber, rep_rm_rs_failure
+from isograph.sizing.dumer import bsc_sphere_packing_failure
+from isograph.sizing.packing import elias_fano_packed_sizes
+from isograph.codecs.rm_rs import RMRSCodec, majority_ber, rep_rm_rs_failure
 
 
 def test_elias_fano_padded_budget():

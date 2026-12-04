@@ -4,8 +4,10 @@ import numpy as np
 import pytest
 
 from isograph import GolayRSCodec, PolarSCLCodec, RMRSCodec, ber_at_dfr
-from isograph.coding_gf2 import CODEBOOK, golay_ml_decode_bits
-from isograph.coding_highnoise import _RM_CODEBOOK, _rm_decode_with_distance, rm_bounded_erasure_probs, rm_ml_decode_bits
+from isograph.codecs.golay import CODEBOOK, golay_ml_decode_bits
+from isograph.codecs.rm_rs import (
+    _RM_CODEBOOK, _rm_decode_with_distance, rm_bounded_erasure_probs, rm_ml_decode_bits,
+)
 
 PAYLOAD = bytes(range(16))
 

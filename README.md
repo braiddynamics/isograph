@@ -121,11 +121,10 @@ assert decrypt_gf2(ct_cached, sk, codec.nsym, codec=codec)[0] == payload
 
 | Path | Description |
 | :--- | :--- |
-| [`python/src/isograph/`](python/src/isograph/) | Core `GF(2)` PKE, codecs, graph samplers, audit suite (`isograph.audit`), and archived negative-result branches (`isograph.legacy`) |
-| [`python/experiments/`](python/experiments/) | Standalone benchmark and audit runners |
+| [`python/src/`](python/src/) | Core `GF(2)` PKE, graph sampling, codecs, sizing, diagnostics, and archived constructions |
+| [`experiments/`](experiments/) | Active and archived experiment runners and the [checked-in telemetry snapshot](experiments/results.jsonl) |
 | [`python/tests/`](python/tests/) | 70-test `pytest` suite covering coding, graph invariants, PKE round trips, and audit math |
 | [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | Cryptanalytic models, scaling results, design probes, and run provenance |
-| [`results/experiments.jsonl`](results/experiments.jsonl) | Checked-in JSONL telemetry snapshot for reproducible benchmarks |
 
 ## License
 

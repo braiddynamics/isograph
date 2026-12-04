@@ -16,8 +16,17 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = [
+    "isograph",
+    "isograph.codecs",
+    "isograph.sizing",
+    "isograph.diagnostics",
+    "isograph.archive",
+]
+
+[tool.setuptools.package-dir]
+isograph = "src"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

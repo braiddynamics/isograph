@@ -90,9 +90,13 @@ def test_labeled_host_preserves_parallel_edges_and_checks_endpoints():
 
 
 def test_experiment_scripts_do_not_import_siblings():
-    scripts = sorted((Path(__file__).resolve().parents[1] / "experiments").glob("*.py"))
+    experiments = Path(__file__).resolve().parents[2] / "experiments"
+    scripts = sorted(experiments.rglob("*.py"))
     assert scripts
-    stems = {script.stem for script in scripts}
+    experiment_modules = {script.stem for script in scripts}
+    for script in scripts:
+        qualified = ".".join(script.relative_to(experiments).with_suffix("").parts)
+        experiment_modules.update((qualified, f"experiments.{qualified}"))
     for script in scripts:
         tree = ast.parse(script.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -101,12 +105,10 @@ def test_experiment_scripts_do_not_import_siblings():
             elif isinstance(node, ast.ImportFrom):
                 module = node.module or ""
                 modules = [module]
-                if node.level or module.rsplit(".", 1)[-1] == "experiments":
-                    modules.extend(alias.name for alias in node.names)
+                modules.extend(f"{module}.{alias.name}" if module else alias.name for alias in node.names)
             else:
                 continue
             for module in modules:
-                parts = module.split(".")
-                assert parts[0] not in stems and not (
-                    "experiments" in parts[:-1] and parts[-1] in stems
-                ), f"{script.name}:{node.lineno} imports sibling {module}"
+                assert not any(module == name or module.startswith(f"{name}.") for name in experiment_modules), (
+                    f"{script.name}:{node.lineno} imports sibling {module}"
+                )

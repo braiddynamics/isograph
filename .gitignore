@@ -7,7 +7,7 @@ build/
 .venv/
 venv/
 logs/
-agent/
+agent-tasks/
 target/
 *.enc
 *.priv
