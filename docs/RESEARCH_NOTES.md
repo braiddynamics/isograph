@@ -44,6 +44,23 @@ Rust `--release` medians on seed 101, from `cargo run --release --manifest-path 
 
 The interop runner loads that Rust public key in Python and writes the same 577,095 bytes back. The secret checks satisfy $`VH=0`$ and $`VR_1\tilde P=G_{\rm ECC}`$. Python decryption of the Rust ciphertext recovers `0123456789abcdef` with 0 corrections. Rust decryption of the Python ciphertext recovers `fedcba9876543210` with 1 correction. [Interop runner](../experiments/rust_interop.py)
 
+### Dual presets, constant-time FO-KEM, and 50-key audit
+
+Stage 3 froze two presets under the `ISOG` v1 public-key format and added secret-key (`ISGS` v1) and KEM secret-key (`ISGK` v1) encodings alongside an implicit-rejection Fujisaki-Okamoto KEM (`rust/src/kem.rs`). The ephemeral preset keeps `RS(40,22)` (`577,095` B public key, `19,255` B ciphertext, modeled DFR `9.093e-13 < 2^-40`). The static-key preset uses `(n, m, d, c, k, L) = (45,494, 181,976, 3, 12, 100, 1,536)` with `RS(48,22)` at `eta = 0.0015633` (`692,598` B public key, `22,747` B ciphertext, modeled DFR `5.386e-20 < 2^-64`). Per-block domain-separated host seeding (`Isograph Host Block v1`) enables `rayon` parallel host generation while keeping seeded key bytes bit-exact across thread counts. Online Rust operations (`encrypt`, `decrypt_ct`, `encaps`, `decaps`) use branchless `GF(64)` arithmetic, oblivious row projection, fixed-width `u32` Bernoulli noise, and `zeroize` on secret state.
+
+Release medians on seed 101 (`cargo run --release --manifest-path rust/Cargo.toml --example bench`):
+
+| Operation | Ephemeral | Static |
+| :--- | ---: | ---: |
+| Key generation (`rayon`) | 212.6 ms | 318.2 ms |
+| Public key `to_bytes` / `from_bytes` | 2.31 ms / 17.87 ms | 2.72 ms / 21.28 ms |
+| Sender cache | 10.49 ms | 11.96 ms |
+| `kem::encaps` (cached / cold) | 2.86 ms / 12.16 ms | 3.27 ms / 14.63 ms |
+| `kem::decaps` (cached / cold) | 3.84 ms / 13.29 ms | 4.76 ms / 16.00 ms |
+| `pke::decrypt_ct` | 945.6 us | 1.30 ms |
+
+A 50-key audit across seeds 101 through 150 on both presets confirmed 50/50 structural integrity, zero duplicate adjacent triples, close agreement between empirical and analytical 2-core peeling (`143.89` vs. `143.16` bits for ephemeral; `162.30` vs. `161.79` bits for static, with 0/50 planted blocks surviving at `alpha = 0.50`), and near-0.500 AUROCs across `T` row weights, adjacent `T` overlaps, normalized `[H | T]` singular vectors, and sampled `NB6/8/10` cycles. A separate balanced 4-clause Kikuchi percolation probe on ephemeral seed 101 recorded 0/200 planted starting tuples reaching the 400-node cap at levels 6, 7, and 8. Full definitions, tables, and open questions are documented in [Security assumptions](SECURITY_ASSUMPTIONS.md). [Phase 1 gate](../experiments/phase1_cryptanalysis.py) · [Kikuchi percolation probe](../experiments/kikuchi_component_audit.py) · [50-key audit](../experiments/phase4_multikey_audit.py)
+
 ### Compressed girth-six milestone
 
 The girth-six milestone is reproducible with `keygen_frontier_gf2(seed=101)` and `RMRSCodec(40, erasure_radius=7)`. Repair enforces girth at least six on the simple host before double-edge matching. After matching, **1,277–1,279 of 1,280** blocks per key were free of simple 3-, 4-, and 5-cycles. **1,265–1,268** also had no parallel edges. The seed-101 live run verified $`VH=0`$ and $`V(RW^{-1})=I_L`$, decoded one noiseless and **10/10 noisy** ciphertexts, and measured **9.01 s** key generation, **161 ms** maximum encryption, and **1 ms** maximum decryption. [Baseline key generator](../python/src/pke.py) · [Audit runner](../experiments/archive/frontier_g6.py) · [Completed run](../experiments/results.jsonl)

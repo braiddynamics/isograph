@@ -1,5 +1,7 @@
 //! Cubic host sampling, girth repair, and the balanced planted public graph.
 
+use rayon::prelude::*;
+
 use crate::xof::XofRng;
 
 /// One lexicographically sorted planted biregular graph and its secret row blocks.
@@ -310,6 +312,43 @@ pub fn host_min_cycle_len(edges: &[(u8, u8)], k: usize) -> usize {
     best
 }
 
+fn sample_block_host(
+    k: usize,
+    p: usize,
+    min_host_girth: usize,
+    lam_doubles: f64,
+    block: usize,
+    host_master_seed: &[u8; 32],
+) -> Vec<(u8, u8)> {
+    let mut block_rng = XofRng::new_indexed(
+        b"Isograph Host Block v1\x00",
+        host_master_seed,
+        block as u32,
+    );
+    let mut host = None;
+    for _ in 0..16 {
+        let mut edges = sample_cubic_host(k, &mut block_rng);
+        if (6..=8).contains(&min_host_girth) {
+            match repair_host_girth(&edges, k, min_host_girth, &mut block_rng, 2400) {
+                Some(repaired) => edges = repaired,
+                None => continue,
+            }
+        }
+        let doubles = block_rng.sample_poisson(lam_doubles);
+        if doubles > 0 {
+            edges = inject_matched_double_edges(&edges, k, doubles, &mut block_rng);
+        }
+        if is_connected_nonbipartite(&edges, k) {
+            host = Some(edges);
+            break;
+        }
+    }
+    let edges =
+        host.unwrap_or_else(|| panic!("block {block}: no connected non-bipartite host at k={k}"));
+    assert_eq!(edges.len(), p);
+    edges
+}
+
 /// Balanced `(3, c)`-biregular graph with `l` planted cubic blocks.
 pub fn sample_planted_graph(
     n: usize,
@@ -353,8 +392,10 @@ pub fn sample_planted_graph(
         row_perm.swap(i, j);
     }
 
+    // Column supports are drawn sequentially. Each host is then sampled from its own
+    // indexed stream so a later parallel scheduler cannot change the bytes.
+    let mut chosen_cols: Vec<Vec<u16>> = Vec::with_capacity(l);
     for block in 0..l {
-        let row0 = block * k;
         let mut chosen = Vec::with_capacity(p);
         for _ in 0..p {
             let total = weights.total();
@@ -372,30 +413,20 @@ pub fn sample_planted_graph(
                 weights.add(col, restored as i32);
             }
         }
+        chosen_cols.push(chosen);
+    }
+    let mut host_master_seed = [0u8; 32];
+    rng.fill_bytes(&mut host_master_seed);
 
-        let mut host = None;
-        for _ in 0..16 {
-            let mut edges = sample_cubic_host(k, rng);
-            if (6..=8).contains(&min_host_girth) {
-                match repair_host_girth(&edges, k, min_host_girth, rng, 2400) {
-                    Some(repaired) => edges = repaired,
-                    None => continue,
-                }
-            }
-            let doubles = rng.sample_poisson(lam_doubles);
-            if doubles > 0 {
-                edges = inject_matched_double_edges(&edges, k, doubles, rng);
-            }
-            if is_connected_nonbipartite(&edges, k) {
-                host = Some(edges);
-                break;
-            }
-        }
-        let edges = host
-            .unwrap_or_else(|| panic!("block {block}: no connected non-bipartite host at k={k}"));
+    let hosts: Vec<Vec<(u8, u8)>> = (0..l)
+        .into_par_iter()
+        .map(|block| sample_block_host(k, p, min_host_girth, lam_doubles, block, &host_master_seed))
+        .collect();
+    for (block, (chosen, edges)) in chosen_cols.iter().zip(hosts).enumerate() {
+        let row0 = block * k;
         assert_eq!(edges.len(), p);
         let mut fill = vec![0u8; k];
-        for (&(a, b), &col) in edges.iter().zip(&chosen) {
+        for (&(a, b), &col) in edges.iter().zip(chosen) {
             let a = a as usize;
             let b = b as usize;
             let row_a = row_perm[row0 + a];
@@ -442,9 +473,10 @@ pub fn sample_planted_graph(
     }
     let h_cols: Vec<[u16; 3]> = order.into_iter().map(|index| h_cols[index]).collect();
     for block in &mut v_rows {
-        for row in block {
+        for row in block.iter_mut() {
             *row = inverse[*row as usize];
         }
+        block.sort_unstable();
     }
     PlantedGraph {
         n,
@@ -855,6 +887,36 @@ mod tests {
             edges.len() == 132 && is_connected_nonbipartite(&edges, K)
         }));
         eprintln!("sample_planted_graph hardened g8: {elapsed:?}");
+    }
+
+    #[test]
+    fn static_planted_graph_meets_preset_invariants() {
+        let params = crate::Preset::Static.params();
+        let started = Instant::now();
+        let graph = sample_planted_graph(params.n, params.m, params.k, params.l, 8, &mut rng(22));
+        let elapsed = started.elapsed();
+        assert_eq!(
+            (graph.n, graph.m, graph.k, graph.l),
+            (params.n, params.m, params.k, params.l)
+        );
+        assert_planted(&graph);
+        let mut degree = vec![0u32; graph.n];
+        for row in &graph.h_cols {
+            for &col in row {
+                degree[col as usize] += 1;
+            }
+        }
+        assert!(degree.iter().all(|&value| value == 12));
+        let mut even_blocks = 0usize;
+        for block in &graph.v_rows {
+            assert!(block.windows(2).all(|pair| pair[0] < pair[1]));
+            let edges = block_edges(&graph, block);
+            assert_eq!(edges.len(), 150);
+            assert!(is_connected_nonbipartite(&edges, params.k));
+            even_blocks += 1;
+        }
+        assert_eq!(even_blocks, params.l);
+        eprintln!("sample_planted_graph static g8: {elapsed:?}");
     }
 
     fn block_edges(graph: &PlantedGraph, block: &[u32]) -> Vec<(u8, u8)> {

@@ -2,14 +2,19 @@
 
 use sha3::digest::{ExtendableOutput, Update, XofReader};
 use sha3::Shake256;
+use zeroize::Zeroize;
 
 use crate::D1;
 
 const R1_DOMAIN: &[u8] = b"Isograph GF2 R1 v1\x00";
 
+const XOF_RATE: usize = 136;
+
 /// Deterministic SHAKE-256 stream. `domain || seed` is the XOF input.
 pub struct XofRng {
     reader: <Shake256 as ExtendableOutput>::Reader,
+    buf: [u8; XOF_RATE],
+    pos: usize,
 }
 
 impl XofRng {
@@ -19,11 +24,36 @@ impl XofRng {
         hasher.update(seed);
         Self {
             reader: hasher.finalize_xof(),
+            buf: [0; XOF_RATE],
+            pos: XOF_RATE,
+        }
+    }
+
+    /// Domain-separated stream for one block: `domain || seed || index` as little-endian `u32`.
+    pub fn new_indexed(domain: &[u8], seed: &[u8; 32], index: u32) -> Self {
+        let mut hasher = Shake256::default();
+        hasher.update(domain);
+        hasher.update(seed);
+        hasher.update(&index.to_le_bytes());
+        Self {
+            reader: hasher.finalize_xof(),
+            buf: [0; XOF_RATE],
+            pos: XOF_RATE,
         }
     }
 
     pub fn fill_bytes(&mut self, dest: &mut [u8]) {
-        self.reader.read(dest);
+        let mut written = 0;
+        while written < dest.len() {
+            if self.pos == XOF_RATE {
+                self.reader.read(&mut self.buf);
+                self.pos = 0;
+            }
+            let take = (dest.len() - written).min(XOF_RATE - self.pos);
+            dest[written..written + take].copy_from_slice(&self.buf[self.pos..self.pos + take]);
+            self.pos += take;
+            written += take;
+        }
     }
 
     pub fn next_u16_le(&mut self) -> u16 {
@@ -98,6 +128,12 @@ impl XofRng {
     }
 }
 
+impl Drop for XofRng {
+    fn drop(&mut self) {
+        self.buf.zeroize();
+    }
+}
+
 /// Streaming row supports of `R1`. One row is live at a time.
 pub struct R1Cursor {
     rng: XofRng,
@@ -145,6 +181,20 @@ impl Iterator for R1Cursor {
 /// Row supports of `R1`, matching `expand_R1_sparse` in `python/src/pke.py`.
 pub fn expand_r1_sparse(seed: &[u8; 32], m: usize, t: usize, d1: usize) -> Vec<[u16; D1]> {
     R1Cursor::new(seed, m, t, d1).collect()
+}
+
+/// First `dest.len()` bytes of `SHAKE256(data)`.
+pub fn shake256_read(data: &[u8], dest: &mut [u8]) {
+    let mut hasher = Shake256::default();
+    hasher.update(data);
+    hasher.finalize_xof().read(dest);
+}
+
+/// `SHAKE256(data)` truncated to 32 bytes.
+pub fn shake256_32(data: &[u8]) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    shake256_read(data, &mut out);
+    out
 }
 
 #[cfg(test)]

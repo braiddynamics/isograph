@@ -1,11 +1,13 @@
 //! Seeded key generation, encryption, and decryption.
 
-use crate::codec::{self, generator_matrix};
+use zeroize::Zeroize;
+
+use crate::codec::{self, generator_matrix_for};
 use crate::gf2::{compute_vr1, solve_underdetermined_gf2};
 use crate::graphs::sample_planted_graph;
-use crate::wire::{self, pack_bits, unpack_bits, DecodedPublicKey, WireError};
+use crate::wire::{self, pack_bits, DecodedPublicKey, WireError};
 use crate::xof::{R1Cursor, XofRng};
-use crate::{D1, K, L, M, N, PAYLOAD_BYTES};
+use crate::{Preset, D1, PAYLOAD_BYTES};
 
 const GRAPH_DOMAIN: &[u8] = b"Isograph KeyGen Graph v1\x00";
 const R1_SEED_DOMAIN: &[u8] = b"Isograph KeyGen R1Seed v1\x00";
@@ -67,6 +69,68 @@ pub struct SecretKey {
     pub k: usize,
     pub l: usize,
     pub v_rows: Vec<Vec<u32>>,
+    /// `block / 64` for a planted row, `0xFF` for a background row. Not part of `ISGS`.
+    pub owner_word: Vec<u8>,
+    /// `1 << (block % 64)` for a planted row, `0` for a background row. Not part of `ISGS`.
+    pub owner_bit: Vec<u64>,
+}
+
+impl SecretKey {
+    pub fn from_rows(n: usize, m: usize, k: usize, l: usize, v_rows: Vec<Vec<u32>>) -> Self {
+        let (owner_word, owner_bit) = row_owners(m, &v_rows);
+        Self {
+            n,
+            m,
+            k,
+            l,
+            v_rows,
+            owner_word,
+            owner_bit,
+        }
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        wire::serialize_secret_key(self.n, self.m, self.k, self.l, &self.v_rows)
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, WireError> {
+        let decoded = wire::deserialize_secret_key(bytes)?;
+        Ok(Self::from_rows(
+            decoded.n,
+            decoded.m,
+            decoded.k,
+            decoded.l,
+            decoded.v_rows,
+        ))
+    }
+}
+
+impl Zeroize for SecretKey {
+    fn zeroize(&mut self) {
+        self.v_rows.zeroize();
+        self.owner_word.zeroize();
+        self.owner_bit.zeroize();
+    }
+}
+
+impl Drop for SecretKey {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+fn row_owners(m: usize, v_rows: &[Vec<u32>]) -> (Vec<u8>, Vec<u64>) {
+    let mut owner_word = vec![0xFFu8; m];
+    let mut owner_bit = vec![0u64; m];
+    for (block, rows) in v_rows.iter().enumerate() {
+        let word = (block / 64) as u8;
+        let bit = 1u64 << (block % 64);
+        for &row in rows {
+            owner_word[row as usize] = word;
+            owner_bit[row as usize] = bit;
+        }
+    }
+    (owner_word, owner_bit)
 }
 
 /// XOR of the six `P_tilde` columns selected by each row of `R1`.
@@ -76,7 +140,7 @@ pub struct SenderCache {
     pub rows: Vec<u128>,
 }
 
-/// Sample a planted key. `l` must be the hardened check count so `P_tilde` matches `G_ECC`.
+/// Sample a planted key for `Preset::Ephemeral` or `Preset::Static`.
 pub fn keygen_seeded(
     n: usize,
     m: usize,
@@ -85,12 +149,14 @@ pub fn keygen_seeded(
     min_host_girth: usize,
     seed: &[u8; 32],
 ) -> (PublicKey, SecretKey) {
-    assert_eq!(l, L, "the generator matrix has L rows");
+    let preset = Preset::from_dims(n, m, l, D1).expect("n, m, l must name a preset");
+    let params = preset.params();
+    assert_eq!(k, params.k, "block size does not match the preset");
     let mut graph_rng = XofRng::new(GRAPH_DOMAIN, seed);
     let planted = sample_planted_graph(n, m, k, l, min_host_girth, &mut graph_rng);
     let mut seed_rng = XofRng::new(R1_SEED_DOMAIN, seed);
     let mut affine_rng = XofRng::new(AFFINE_DOMAIN, seed);
-    let target = generator_matrix();
+    let target = generator_matrix_for(params.rs_n_out);
     let t = 2 * l;
     for _ in 0..16 {
         let mut r_seed = [0u8; 32];
@@ -109,27 +175,38 @@ pub fn keygen_seeded(
                 r_seed,
                 p_tilde,
             };
-            let sk = SecretKey {
-                n,
-                m,
-                k,
-                l,
-                v_rows: planted.v_rows,
-            };
+            let sk = SecretKey::from_rows(n, m, k, l, planted.v_rows);
             return (pk, sk);
         }
     }
     panic!("sparse factor did not have full projected row rank after 16 seeds");
 }
 
+pub fn keygen_preset_seeded(preset: Preset, seed: &[u8; 32]) -> (PublicKey, SecretKey) {
+    let params = preset.params();
+    keygen_seeded(params.n, params.m, params.k, params.l, 8, seed)
+}
+
+pub fn keygen_preset(preset: Preset) -> Result<(PublicKey, SecretKey), getrandom::Error> {
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed)?;
+    Ok(keygen_preset_seeded(preset, &seed))
+}
+
 pub fn keygen_hardened_seeded(seed: &[u8; 32]) -> (PublicKey, SecretKey) {
-    keygen_seeded(N, M, K, L, 8, seed)
+    keygen_preset_seeded(Preset::Ephemeral, seed)
 }
 
 pub fn keygen_hardened() -> Result<(PublicKey, SecretKey), getrandom::Error> {
-    let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed)?;
-    Ok(keygen_hardened_seeded(&seed))
+    keygen_preset(Preset::Ephemeral)
+}
+
+pub fn keygen_static_seeded(seed: &[u8; 32]) -> (PublicKey, SecretKey) {
+    keygen_preset_seeded(Preset::Static, seed)
+}
+
+pub fn keygen_static() -> Result<(PublicKey, SecretKey), getrandom::Error> {
+    keygen_preset(Preset::Static)
 }
 
 pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
@@ -157,9 +234,10 @@ pub fn encrypt_seeded(
     assert_eq!(pk.p_tilde.len(), 2 * pk.l);
     let mu = u128::from_be_bytes(*payload);
     let mut rng = XofRng::new(ENCRYPT_DOMAIN, seed);
-    let x = uniform_bits(&mut rng, pk.n);
-    let errors = bernoulli_bits(&mut rng, pk.m, noise_rate);
+    let mut x = uniform_bits(&mut rng, pk.n);
+    let mut errors = bernoulli_bits(&mut rng, pk.m, noise_rate);
     let mut syndrome = Vec::with_capacity(pk.m);
+    let mut y = Vec::new();
     if let Some(cache) = cache {
         assert_eq!(cache.rows.len(), pk.m);
         for (index, row) in pk.h_cols.iter().enumerate() {
@@ -168,7 +246,7 @@ pub fn encrypt_seeded(
             syndrome.push(hx ^ um ^ errors[index]);
         }
     } else {
-        let y: Vec<u8> = pk
+        y = pk
             .p_tilde
             .iter()
             .map(|column| ((column & mu).count_ones() & 1) as u8)
@@ -187,7 +265,12 @@ pub fn encrypt_seeded(
             syndrome.push(hx ^ um ^ errors[index]);
         }
     }
-    pack_bits(&syndrome)
+    let packed = pack_bits(&syndrome);
+    x.zeroize();
+    errors.zeroize();
+    y.zeroize();
+    syndrome.zeroize();
+    packed
 }
 
 pub fn encrypt(
@@ -202,19 +285,64 @@ pub fn encrypt(
 }
 
 pub fn decrypt(ct_bytes: &[u8], sk: &SecretKey) -> Option<([u8; PAYLOAD_BYTES], usize)> {
-    if sk.l != L || sk.v_rows.len() != sk.l {
-        return None;
+    let (payload, corrections, valid_mask) = decrypt_ct(ct_bytes, sk);
+    if valid_mask == 0xFF {
+        Some((payload, corrections))
+    } else {
+        None
     }
-    let bits = unpack_bits(ct_bytes, sk.m).ok()?;
-    let mut raw = [0u8; L];
-    for (block, rows) in sk.v_rows.iter().enumerate() {
-        let mut acc = 0u8;
-        for &row in rows {
-            acc ^= *bits.get(row as usize)?;
+}
+
+/// Oblivious projection of the ciphertext onto the planted checks, then constant-time decode.
+pub fn decrypt_ct(ct_bytes: &[u8], sk: &SecretKey) -> ([u8; PAYLOAD_BYTES], usize, u8) {
+    if sk.l == 0 || !sk.l.is_multiple_of(32) || Preset::from_dims(sk.n, sk.m, sk.l, D1).is_none() {
+        return ([0; PAYLOAD_BYTES], 0, 0);
+    }
+    if ct_bytes.len() != sk.m.div_ceil(8) || !ciphertext_padding_clear(ct_bytes, sk.m) {
+        return ([0; PAYLOAD_BYTES], 0, 0);
+    }
+    let rs_n_out = sk.l / 32;
+    let mut raw = project_planted(ct_bytes, sk);
+    let decoded = codec::decode_for_ct(rs_n_out, &raw);
+    raw.zeroize();
+    decoded
+}
+
+fn project_planted(ct_bytes: &[u8], sk: &SecretKey) -> Vec<u8> {
+    let num_words = sk.l / 64;
+    let mut raw_words = vec![0u64; num_words];
+    for row in 0..sk.m {
+        let ct_bit = (ct_bytes[row / 8] >> (row % 8)) & 1;
+        let ct_mask = 0u64.wrapping_sub(u64::from(ct_bit));
+        let b_mask = sk.owner_bit[row] & ct_mask;
+        let target_w = u32::from(sk.owner_word[row]);
+        for (word, slot) in raw_words.iter_mut().enumerate() {
+            *slot ^= b_mask & ct_eq_u32_mask(word as u32, target_w);
         }
-        raw[block] = acc;
     }
-    codec::decode(&raw)
+    let mut raw = vec![0u8; sk.l];
+    for word in 0..num_words {
+        for bit in 0..64 {
+            raw[word * 64 + bit] = ((raw_words[word] >> bit) & 1) as u8;
+        }
+    }
+    raw_words.zeroize();
+    raw
+}
+
+fn ct_eq_u32_mask(left: u32, right: u32) -> u64 {
+    let diff = u64::from(left ^ right);
+    let nonzero = (diff | diff.wrapping_neg()) >> 63;
+    nonzero.wrapping_sub(1)
+}
+
+fn ciphertext_padding_clear(bytes: &[u8], nbits: usize) -> bool {
+    let rem = nbits % 8;
+    if rem == 0 {
+        return true;
+    }
+    let mask = !((1u8 << rem) - 1);
+    bytes[bytes.len() - 1] & mask == 0
 }
 
 fn uniform_bits(rng: &mut XofRng, nbits: usize) -> Vec<u8> {
@@ -226,14 +354,17 @@ fn uniform_bits(rng: &mut XofRng, nbits: usize) -> Vec<u8> {
 }
 
 fn bernoulli_bits(rng: &mut XofRng, nbits: usize, rate: f64) -> Vec<u8> {
+    let threshold = if rate <= 0.0 {
+        0
+    } else if rate >= 1.0 {
+        u32::MAX
+    } else {
+        (rate * ((1u64 << 32) as f64)).floor() as u32
+    };
     let mut bits = vec![0u8; nbits];
-    if rate <= 0.0 {
-        return bits;
-    }
     for bit in &mut bits {
-        if rng.next_f64_unit() < rate {
-            *bit = 1;
-        }
+        let draw = rng.next_u32_le();
+        *bit = ((u64::from(draw).wrapping_sub(u64::from(threshold))) >> 63) as u8;
     }
     bits
 }
@@ -241,7 +372,8 @@ fn bernoulli_bits(rng: &mut XofRng, nbits: usize, rate: f64) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::HARDENED_NOISE_RATE;
+    use crate::wire::unpack_bits;
+    use crate::{HARDENED_NOISE_RATE, L, M, N};
     use std::time::Instant;
 
     fn median(samples: &mut [std::time::Duration]) -> std::time::Duration {
@@ -322,5 +454,55 @@ mod tests {
         os_payload[0] = 0xA5;
         let os_ct = encrypt(&os_payload, &pk, 0.0, Some(&cache)).expect("os encrypt");
         assert_eq!(decrypt(&os_ct, &sk).expect("os decrypt").0, os_payload);
+    }
+
+    #[test]
+    fn seeded_key_bytes_match_the_locked_digests() {
+        use crate::xof::shake256_32;
+        let seed = [101u8; 32];
+        let cases = [
+            (
+                Preset::Ephemeral,
+                "a788f6e997c698249dbf5282ab00242bd8a69cf5cdd79efda31ff3e5a1a1ac6a",
+                "ddf7d629e6c5f95c63adeec8b3e6fd8241e3763405bd1b4cb846126f7fcc362c",
+            ),
+            (
+                Preset::Static,
+                "2e4ffe1c8365bbe90923e779ff4aeb5b9c1b71e691fcf514b58e46400a4c163e",
+                "d4c1513b43970fab59eb79e6d7bc5b8c8ab4dae43c15dad1b882316e249ae6f0",
+            ),
+        ];
+        for (preset, pk_digest, sk_digest) in cases {
+            let (pk, sk) = keygen_preset_seeded(preset, &seed);
+            assert_eq!(hex32(&shake256_32(&pk.to_bytes())), pk_digest);
+            assert_eq!(hex32(&shake256_32(&sk.to_bytes())), sk_digest);
+        }
+    }
+
+    #[test]
+    fn oblivious_projection_matches_the_secret_xor() {
+        let seed = [101u8; 32];
+        let message = *b"0123456789abcdef";
+        let enc_seed = [7u8; 32];
+        for preset in [Preset::Ephemeral, Preset::Static] {
+            let (pk, sk) = keygen_preset_seeded(preset, &seed);
+            let ct = encrypt_seeded(&message, &pk, preset.params().noise_rate, &enc_seed, None);
+            let projected = project_planted(&ct, &sk);
+            let bits = unpack_bits(&ct, sk.m).expect("ciphertext");
+            let mut naive = vec![0u8; sk.l];
+            for (block, rows) in sk.v_rows.iter().enumerate() {
+                let mut acc = 0u8;
+                for &row in rows {
+                    acc ^= bits[row as usize];
+                }
+                naive[block] = acc;
+            }
+            assert_eq!(projected, naive);
+            assert_eq!(decrypt(&ct, &sk).expect("decrypt").0, message);
+        }
+    }
+
+    fn hex32(bytes: &[u8; 32]) -> String {
+        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 }

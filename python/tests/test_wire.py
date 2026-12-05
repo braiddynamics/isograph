@@ -111,6 +111,29 @@ def test_hardened_public_key_wire_is_577095_bytes():
     assert serialize_public_key(decoded) == blob
 
 
+def test_static_public_key_wire_is_692598_bytes():
+    assert binom3(45_494) == 15_692_151_065_444
+    rows = _monotone_rows(45_494, 181_976)
+    factor = np.zeros((3_072, 128), dtype=np.uint8)
+    factor[:, 0] = 1
+    pk = {
+        "n": 45_494,
+        "m": 181_976,
+        "L": 1_536,
+        "d1": 6,
+        "r_seed": bytes(32),
+        "P_tilde": factor,
+        "H_cols": rows,
+    }
+    blob = serialize_public_key(pk)
+    assert len(blob) == 692_598
+    decoded = deserialize_public_key(blob)
+    assert decoded["n"] == 45_494 and decoded["m"] == 181_976 and decoded["L"] == 1_536
+    assert np.array_equal(decoded["H_cols"], rows)
+    assert (181_976 + 7) // 8 == 22_747
+    assert serialize_public_key(decoded) == blob
+
+
 def test_locked_isog_v1_vector_matches_rust():
     decoded = deserialize_public_key(LOCKED_ISOG_V1)
     assert serialize_public_key(decoded) == LOCKED_ISOG_V1

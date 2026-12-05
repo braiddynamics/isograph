@@ -1,28 +1,49 @@
-//! Release timings for hardened key generation and `ISOG` v1 operations.
+//! Release timings for both presets: key generation, wire codec, and FO-KEM.
 
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use isograph::pke::{
-    compile_sender_cache, decrypt, encrypt_seeded, keygen_hardened_seeded, PublicKey,
-};
-use isograph::HARDENED_NOISE_RATE;
+use isograph::kem::{self, KemPublicKey, KemSecretKey};
+use isograph::pke::{compile_sender_cache, decrypt_ct, keygen_preset_seeded, PublicKey};
+use isograph::xof::shake256_32;
+use isograph::Preset;
 
 fn main() {
+    bench_preset(Preset::Ephemeral);
+    bench_preset(Preset::Static);
+}
+
+fn bench_preset(preset: Preset) {
+    let params = preset.params();
+    let name = match preset {
+        Preset::Ephemeral => "ephemeral",
+        Preset::Static => "static",
+    };
+    println!(
+        "\n## {name} preset  n={} m={} k={} L={} pk={} ct={}",
+        params.n, params.m, params.k, params.l, params.pk_bytes, params.ct_bytes
+    );
     let seed = [101u8; 32];
     let mut keygen = Vec::with_capacity(3);
     let mut pk = None;
     let mut sk = None;
     for _ in 0..3 {
         let started = Instant::now();
-        let (public, secret) = keygen_hardened_seeded(black_box(&seed));
+        let (public, secret) = keygen_preset_seeded(preset, black_box(&seed));
         keygen.push(started.elapsed());
         pk = Some(public);
         sk = Some(secret);
     }
     let pk = pk.unwrap();
     let sk = sk.unwrap();
-    let payload = *b"0123456789abcdef";
+    let kem_sk = KemSecretKey {
+        preset,
+        pk_hash: shake256_32(&pk.to_bytes()),
+        pk: pk.clone(),
+        sk,
+        z: [9u8; 32],
+    };
+    let message = *b"0123456789abcdef";
 
     let to_bytes = time_median(10, || black_box(pk.to_bytes()).len());
     let wire = pk.to_bytes();
@@ -34,49 +55,52 @@ fn main() {
         )
     });
     let cache_time = time_median(10, || black_box(compile_sender_cache(black_box(&pk))).m);
-    let cache = compile_sender_cache(&pk);
+    let cold_pk = KemPublicKey::new(pk.clone());
+    let cached_pk = KemPublicKey::new(pk).with_cache();
 
-    let mut cold = Vec::with_capacity(30);
+    let mut encaps_cold = Vec::with_capacity(30);
     for trial in 0..30u8 {
-        let trial_seed = [trial; 32];
+        let mut payload = message;
+        payload[0] = trial;
         let started = Instant::now();
-        let ct = encrypt_seeded(
-            black_box(&payload),
-            black_box(&pk),
-            HARDENED_NOISE_RATE,
-            black_box(&trial_seed),
-            None,
-        );
-        cold.push(started.elapsed());
-        black_box(ct.len());
+        let (ct, ss) = cold_pk.encaps_seeded(black_box(&payload)).expect("encaps");
+        encaps_cold.push(started.elapsed());
+        black_box(ct.len() + ss[0] as usize);
     }
-    let mut cached = Vec::with_capacity(30);
+    let mut encaps_cached = Vec::with_capacity(30);
     for trial in 0..30u8 {
-        let trial_seed = [trial.wrapping_add(100); 32];
+        let mut payload = message;
+        payload[0] = trial.wrapping_add(100);
         let started = Instant::now();
-        let ct = encrypt_seeded(
-            black_box(&payload),
-            black_box(&pk),
-            HARDENED_NOISE_RATE,
-            black_box(&trial_seed),
-            Some(black_box(&cache)),
-        );
-        cached.push(started.elapsed());
-        black_box(ct.len());
+        let (ct, ss) = cached_pk
+            .encaps_seeded(black_box(&payload))
+            .expect("encaps");
+        encaps_cached.push(started.elapsed());
+        black_box(ct.len() + ss[0] as usize);
     }
-    let ct = encrypt_seeded(&payload, &pk, HARDENED_NOISE_RATE, &[7u8; 32], Some(&cache));
+    let (ct, _) = cached_pk.encaps_seeded(&message).expect("encaps");
+    let decaps_cold = time_median(100, || {
+        black_box(kem::decaps(black_box(&ct), black_box(&kem_sk), None)[0] as usize)
+    });
+    let decaps_cached = time_median(100, || {
+        black_box(
+            kem::decaps(black_box(&ct), black_box(&kem_sk), cached_pk.cache.as_ref())[0] as usize,
+        )
+    });
     let decrypt_time = time_median(100, || {
-        black_box(decrypt(black_box(&ct), black_box(&sk)).expect("decrypt").1)
+        black_box(decrypt_ct(black_box(&ct), black_box(&kem_sk.sk)).2 as usize)
     });
 
     println!("| Operation | Trials | Median | Min |\n| :--- | ---: | ---: | ---: |");
-    print_row("keygen_hardened_seeded", &mut keygen);
+    print_row("keygen", &mut keygen);
     print_median("PublicKey::to_bytes", 10, to_bytes);
     print_median("PublicKey::from_bytes", 10, from_bytes);
     print_median("compile_sender_cache", 10, cache_time);
-    print_row("encrypt_seeded cold", &mut cold);
-    print_row("encrypt_seeded cached", &mut cached);
-    print_median("decrypt", 100, decrypt_time);
+    print_row("kem::encaps cold", &mut encaps_cold);
+    print_row("kem::encaps cached", &mut encaps_cached);
+    print_median("kem::decaps cold", 100, decaps_cold);
+    print_median("kem::decaps cached", 100, decaps_cached);
+    print_median("pke::decrypt_ct", 100, decrypt_time);
 }
 
 fn time_median(trials: usize, mut body: impl FnMut() -> usize) -> Duration {

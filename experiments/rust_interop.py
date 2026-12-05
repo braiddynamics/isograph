@@ -1,4 +1,4 @@
-"""Two-way Rust and Python ISOG v1 interoperability on one hardened key."""
+"""Two-way Rust and Python ISOG v1 interoperability on both presets."""
 
 import os
 import subprocess
@@ -23,63 +23,71 @@ from isograph import (
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = b"0123456789abcdef"
 PYTHON_PAYLOAD = b"fedcba9876543210"
+PRESETS = (
+    ("ephemeral", 577_095, 19_255, 40, HARDENED_NOISE_RATE),
+    ("static", 692_598, 22_747, 48, 0.0015633),
+)
 
 
 def main() -> None:
     env = os.environ.copy()
     cargo_bin = Path.home() / ".cargo" / "bin"
     env["PATH"] = str(cargo_bin) + os.pathsep + env.get("PATH", "")
-    with tempfile.TemporaryDirectory(prefix="isograph-interop-") as tmp:
-        out = Path(tmp)
-        _cargo(env, "generate", str(out))
-        pk_bytes = (out / "pk.bin").read_bytes()
-        if len(pk_bytes) != 577_095:
-            raise SystemExit(f"pk.bin is {len(pk_bytes)} bytes")
-        pk = deserialize_public_key(pk_bytes)
-        if serialize_public_key(pk) != pk_bytes:
-            raise SystemExit("Python reserialization differs from Rust pk.bin")
-
-        v_rows = np.frombuffer((out / "sk_v_rows.bin").read_bytes(), dtype="<u4").reshape(pk["L"], -1)
-        _assert_identities(pk, v_rows)
-
-        rust_ct = (out / "rust_ct.bin").read_bytes()
-        payload = (out / "payload.bin").read_bytes()
-        if len(rust_ct) != 19_255 or payload != PAYLOAD:
-            raise SystemExit("unexpected Rust ciphertext or payload")
-        codec = RMRSCodec(40, erasure_radius=7)
-        recovered, corrections = decrypt_gf2(
-            unpack_ciphertext(rust_ct, pk["m"]),
-            {"V_rows": v_rows},
-            codec.nsym,
-            codec=codec,
-        )
-        if recovered != PAYLOAD:
-            raise SystemExit(f"Python decrypt recovered {recovered!r}")
-        print(f"rust->python payload={recovered.decode()} corrections={corrections}")
-
-        cache = compile_sender_cache(pk)
-        cold = encrypt_gf2(
-            PYTHON_PAYLOAD, pk, codec.nsym, HARDENED_NOISE_RATE, np.random.default_rng(7), codec=codec,
-        )
-        cached = encrypt_gf2(
-            PYTHON_PAYLOAD, pk, codec.nsym, HARDENED_NOISE_RATE, np.random.default_rng(7),
-            codec=codec, sender_cache=cache,
-        )
-        if cold.tobytes() != cached.tobytes():
-            raise SystemExit("Python cold and cached ciphertexts differ")
-        py_ct = pack_ciphertext(cold)
-        if len(py_ct) != 19_255:
-            raise SystemExit(f"packed Python ciphertext is {len(py_ct)} bytes")
-        (out / "py_ct.bin").write_bytes(py_ct)
-        stdout = _cargo(env, "decrypt", str(out / "sk_v_rows.bin"), str(out / "py_ct.bin"))
-        hex_payload, corr = stdout.strip().split()
-        if bytes.fromhex(hex_payload) != PYTHON_PAYLOAD:
-            raise SystemExit(f"Rust decrypt recovered {hex_payload}")
-        print(f"python->rust payload={PYTHON_PAYLOAD.decode()} corrections={corr}")
-        print(f"pk bytes={len(pk_bytes)} ct bytes={len(rust_ct)} identities=ok")
+    for name, pk_len, ct_len, n_out, noise in PRESETS:
+        with tempfile.TemporaryDirectory(prefix=f"isograph-interop-{name}-") as tmp:
+            _run_preset(env, Path(tmp), name, pk_len, ct_len, n_out, noise)
 
 
-def _assert_identities(pk: dict, v_rows: np.ndarray) -> None:
+def _run_preset(env, out: Path, name: str, pk_len: int, ct_len: int, n_out: int, noise: float) -> None:
+    _cargo(env, "generate", name, str(out))
+    pk_bytes = (out / "pk.bin").read_bytes()
+    if len(pk_bytes) != pk_len:
+        raise SystemExit(f"{name} pk.bin is {len(pk_bytes)} bytes")
+    pk = deserialize_public_key(pk_bytes)
+    if serialize_public_key(pk) != pk_bytes:
+        raise SystemExit(f"{name} Python reserialization differs from Rust pk.bin")
+
+    v_rows = np.frombuffer((out / "sk_v_rows.bin").read_bytes(), dtype="<u4").reshape(pk["L"], -1)
+    codec = RMRSCodec(n_out, erasure_radius=7)
+    _assert_identities(pk, v_rows, codec)
+
+    rust_ct = (out / "rust_ct.bin").read_bytes()
+    payload = (out / "payload.bin").read_bytes()
+    if len(rust_ct) != ct_len or payload != PAYLOAD:
+        raise SystemExit(f"{name} unexpected Rust ciphertext or payload")
+    recovered, corrections = decrypt_gf2(
+        unpack_ciphertext(rust_ct, pk["m"]),
+        {"V_rows": v_rows},
+        codec.nsym,
+        codec=codec,
+    )
+    if recovered != PAYLOAD:
+        raise SystemExit(f"{name} Python decrypt recovered {recovered!r}")
+    print(f"{name} rust->python payload={recovered.decode()} corrections={corrections}")
+
+    cache = compile_sender_cache(pk)
+    cold = encrypt_gf2(
+        PYTHON_PAYLOAD, pk, codec.nsym, noise, np.random.default_rng(7), codec=codec,
+    )
+    cached = encrypt_gf2(
+        PYTHON_PAYLOAD, pk, codec.nsym, noise, np.random.default_rng(7),
+        codec=codec, sender_cache=cache,
+    )
+    if cold.tobytes() != cached.tobytes():
+        raise SystemExit(f"{name} Python cold and cached ciphertexts differ")
+    py_ct = pack_ciphertext(cold)
+    if len(py_ct) != ct_len:
+        raise SystemExit(f"{name} packed Python ciphertext is {len(py_ct)} bytes")
+    (out / "py_ct.bin").write_bytes(py_ct)
+    stdout = _cargo(env, "decrypt", name, str(out / "sk_v_rows.bin"), str(out / "py_ct.bin"))
+    hex_payload, corr = stdout.strip().split()
+    if bytes.fromhex(hex_payload) != PYTHON_PAYLOAD:
+        raise SystemExit(f"{name} Rust decrypt recovered {hex_payload}")
+    print(f"{name} python->rust payload={PYTHON_PAYLOAD.decode()} corrections={corr}")
+    print(f"{name} pk bytes={len(pk_bytes)} ct bytes={len(rust_ct)} identities=ok")
+
+
+def _assert_identities(pk: dict, v_rows: np.ndarray, codec: RMRSCodec) -> None:
     touched = pk["H_cols"][v_rows].reshape(v_rows.shape[0], -1)
     parity = np.zeros(pk["n"], dtype=np.uint8)
     for block in touched:
@@ -89,7 +97,7 @@ def _assert_identities(pk: dict, v_rows: np.ndarray) -> None:
         parity.fill(0)
     cache = compile_sender_cache(pk)
     projected = np.bitwise_xor.reduce(cache[v_rows], axis=1)
-    generator = RMRSCodec(40, erasure_radius=7).generator_matrix()
+    generator = codec.generator_matrix()
     if not np.array_equal(projected, generator):
         raise SystemExit("V @ cache != G_ECC (mod 2)")
 

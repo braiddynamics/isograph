@@ -1,6 +1,7 @@
-//! Fixed-length Elias–Fano public-key and ciphertext bytes.
+//! Fixed-length Elias–Fano public-key bytes and `ISGS` / `ISGK` secret-key bytes.
 
-use crate::D1;
+use crate::xof::shake256_32;
+use crate::{Preset, D1};
 
 /// Why a public-key or bit-string decode failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +13,7 @@ pub enum WireError {
     BadPadding,
     BadPopcount,
     RankOutOfRange,
+    BadHash,
 }
 
 /// Fields recovered from a public-key byte string.
@@ -138,16 +140,14 @@ pub fn encode_ef_graph(n: usize, h_cols: &[[u16; 3]]) -> Vec<u8> {
         ranks.push(rank);
     }
     let mut bytes = vec![0u8; layout.low_bytes + layout.upper_bytes];
-    let mut cursor = 0usize;
-    for &rank in &ranks {
-        for bit in 0..layout.low_bits {
-            if (rank >> bit) & 1 == 1 {
-                set_bit(&mut bytes, cursor);
-            }
-            cursor += 1;
-        }
+    for (index, &rank) in ranks.iter().enumerate() {
+        or_bit_window(
+            &mut bytes[..layout.low_bytes],
+            index * layout.low_bits,
+            rank,
+            layout.low_bits,
+        );
     }
-    debug_assert_eq!(cursor, h_cols.len() * layout.low_bits);
     for (index, &rank) in ranks.iter().enumerate() {
         let pos = layout.low_bytes * 8 + ((rank >> layout.low_bits) as usize) + index;
         debug_assert!(pos < layout.low_bytes * 8 + layout.upper_bits);
@@ -166,27 +166,40 @@ pub fn decode_ef_graph(n: usize, m: usize, bytes: &[u8]) -> Result<Vec<[u16; 3]>
     if !padding_clear(low, m * layout.low_bits) || !padding_clear(upper, layout.upper_bits) {
         return Err(WireError::BadPadding);
     }
-    let ones = (0..layout.upper_bits)
-        .filter(|&pos| bit_at(upper, pos))
-        .count();
+    let ones = upper
+        .iter()
+        .map(|byte| byte.count_ones() as usize)
+        .sum::<usize>();
     if ones != m {
         return Err(WireError::BadPopcount);
     }
     let mut rows = Vec::with_capacity(m);
-    let mut hi = 0u64;
     let mut emitted = 0usize;
-    for pos in 0..layout.upper_bits {
-        if bit_at(upper, pos) {
-            let low_bits = read_bits(low, emitted * layout.low_bits, layout.low_bits);
+    let mut bit_base = 0usize;
+    for chunk in upper.chunks(8) {
+        let mut tmp = [0u8; 8];
+        tmp[..chunk.len()].copy_from_slice(chunk);
+        let mut word = u64::from_le_bytes(tmp);
+        if bit_base >= layout.upper_bits {
+            break;
+        }
+        if bit_base + 64 > layout.upper_bits {
+            let keep = layout.upper_bits - bit_base;
+            word &= (1u64 << keep) - 1;
+        }
+        while word != 0 {
+            let pos = bit_base + word.trailing_zeros() as usize;
+            let hi = (pos - emitted) as u64;
+            let low_bits = read_bit_window(low, emitted * layout.low_bits, layout.low_bits);
             let rank = (hi << layout.low_bits) | low_bits;
             if rank >= layout.universe {
                 return Err(WireError::RankOutOfRange);
             }
             rows.push(lex_unrank(n, rank));
             emitted += 1;
-        } else {
-            hi += 1;
+            word &= word - 1;
         }
+        bit_base += 64;
     }
     debug_assert_eq!(emitted, m);
     Ok(rows)
@@ -268,12 +281,174 @@ pub fn deserialize_public_key(bytes: &[u8]) -> Result<DecodedPublicKey, WireErro
 pub fn pack_bits(bits: &[u8]) -> Vec<u8> {
     let mut out = vec![0u8; bits.len().div_ceil(8)];
     for (index, &bit) in bits.iter().enumerate() {
-        debug_assert!(bit <= 1);
-        if bit & 1 == 1 {
-            set_bit(&mut out, index);
+        out[index / 8] |= (bit & 1) << (index % 8);
+    }
+    out
+}
+
+/// Secret-check rows recovered from an `ISGS` v1 byte string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedSecretKey {
+    pub n: usize,
+    pub m: usize,
+    pub k: usize,
+    pub l: usize,
+    pub v_rows: Vec<Vec<u32>>,
+}
+
+/// KEM secret recovered from an `ISGK` v1 byte string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedKemSecretKey {
+    pub preset: Preset,
+    pub z: [u8; 32],
+    pub pk_hash: [u8; 32],
+    pub pk: DecodedPublicKey,
+    pub sk: DecodedSecretKey,
+}
+
+/// `ISGS` v1 secret key: header plus `l * k` little-endian row indices.
+pub fn serialize_secret_key(
+    n: usize,
+    m: usize,
+    k: usize,
+    l: usize,
+    v_rows: &[Vec<u32>],
+) -> Vec<u8> {
+    assert!(k <= u8::MAX as usize && l <= u16::MAX as usize);
+    assert!(n <= u32::MAX as usize && m <= u32::MAX as usize);
+    assert_eq!(v_rows.len(), l);
+    let mut out = Vec::with_capacity(16 + l * k * 4);
+    out.extend_from_slice(b"ISGS");
+    out.push(1);
+    out.push(k as u8);
+    out.extend_from_slice(&(l as u16).to_le_bytes());
+    out.extend_from_slice(&(n as u32).to_le_bytes());
+    out.extend_from_slice(&(m as u32).to_le_bytes());
+    for block in v_rows {
+        assert_eq!(block.len(), k);
+        for &row in block {
+            out.extend_from_slice(&row.to_le_bytes());
         }
     }
     out
+}
+
+/// Inverse of [`serialize_secret_key`]. Row indices must be in range and pairwise distinct.
+pub fn deserialize_secret_key(bytes: &[u8]) -> Result<DecodedSecretKey, WireError> {
+    if bytes.len() < 16 {
+        return Err(WireError::BadLength);
+    }
+    if &bytes[..4] != b"ISGS" {
+        return Err(WireError::BadMagic);
+    }
+    if bytes[4] != 1 {
+        return Err(WireError::BadVersion);
+    }
+    let k = usize::from(bytes[5]);
+    let l = usize::from(u16::from_le_bytes(bytes[6..8].try_into().unwrap()));
+    let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let m = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    if k == 0 || l == 0 {
+        return Err(WireError::BadHeader);
+    }
+    let points = l.checked_mul(k).ok_or(WireError::BadHeader)?;
+    if points >= m {
+        return Err(WireError::BadHeader);
+    }
+    let body = points.checked_mul(4).ok_or(WireError::BadHeader)?;
+    if bytes.len() != 16 + body {
+        return Err(WireError::BadLength);
+    }
+    let mut seen = vec![false; m];
+    let mut v_rows = Vec::with_capacity(l);
+    for block in 0..l {
+        let mut rows = Vec::with_capacity(k);
+        for index in 0..k {
+            let offset = 16 + (block * k + index) * 4;
+            let row = u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
+            let slot = row as usize;
+            if slot >= m {
+                return Err(WireError::RankOutOfRange);
+            }
+            if seen[slot] {
+                return Err(WireError::BadHeader);
+            }
+            seen[slot] = true;
+            rows.push(row);
+        }
+        v_rows.push(rows);
+    }
+    Ok(DecodedSecretKey { n, m, k, l, v_rows })
+}
+
+/// `ISGK` v1 KEM secret: preset id, rejection seed, public-key hash, `ISOG` key, `ISGS` key.
+pub fn serialize_kem_secret_key(
+    preset_id: u8,
+    z: &[u8; 32],
+    pk_hash: &[u8; 32],
+    pk_bytes: &[u8],
+    sk_bytes: &[u8],
+) -> Vec<u8> {
+    assert!(pk_bytes.len() <= u32::MAX as usize);
+    let mut out = Vec::with_capacity(76 + pk_bytes.len() + sk_bytes.len());
+    out.extend_from_slice(b"ISGK");
+    out.push(1);
+    out.push(preset_id);
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(z);
+    out.extend_from_slice(pk_hash);
+    out.extend_from_slice(&(pk_bytes.len() as u32).to_le_bytes());
+    out.extend_from_slice(pk_bytes);
+    out.extend_from_slice(sk_bytes);
+    out
+}
+
+/// Inverse of [`serialize_kem_secret_key`].
+pub fn deserialize_kem_secret_key(bytes: &[u8]) -> Result<DecodedKemSecretKey, WireError> {
+    if bytes.len() < 76 {
+        return Err(WireError::BadLength);
+    }
+    if &bytes[..4] != b"ISGK" {
+        return Err(WireError::BadMagic);
+    }
+    if bytes[4] != 1 {
+        return Err(WireError::BadVersion);
+    }
+    let preset = Preset::from_id(bytes[5]).ok_or(WireError::BadHeader)?;
+    let reserved = u16::from_le_bytes(bytes[6..8].try_into().unwrap());
+    if reserved != 0 {
+        return Err(WireError::BadHeader);
+    }
+    let mut z = [0u8; 32];
+    z.copy_from_slice(&bytes[8..40]);
+    let mut pk_hash = [0u8; 32];
+    pk_hash.copy_from_slice(&bytes[40..72]);
+    let pk_len = u32::from_le_bytes(bytes[72..76].try_into().unwrap()) as usize;
+    let rest = &bytes[76..];
+    if rest.len() < pk_len {
+        return Err(WireError::BadLength);
+    }
+    let pk_bytes = &rest[..pk_len];
+    let sk_bytes = &rest[pk_len..];
+    if shake256_32(pk_bytes) != pk_hash {
+        return Err(WireError::BadHash);
+    }
+    let pk = deserialize_public_key(pk_bytes)?;
+    let sk = deserialize_secret_key(sk_bytes)?;
+    let params = preset.params();
+    if pk.n != params.n || pk.m != params.m || pk.l != params.l || pk.d1 != params.d1 {
+        return Err(WireError::BadHeader);
+    }
+    if sk.n != params.n || sk.m != params.m || sk.k != params.k || sk.l != params.l {
+        return Err(WireError::BadHeader);
+    }
+    Ok(DecodedKemSecretKey {
+        preset,
+        z,
+        pk_hash,
+        pk,
+        sk,
+    })
 }
 
 /// Inverse of [`pack_bits`]. Trailing high bits in the last byte must be zero.
@@ -284,27 +459,67 @@ pub fn unpack_bits(bytes: &[u8], nbits: usize) -> Result<Vec<u8>, WireError> {
     if !padding_clear(bytes, nbits) {
         return Err(WireError::BadPadding);
     }
-    Ok((0..nbits)
-        .map(|index| u8::from(bit_at(bytes, index)))
-        .collect())
+    let mut out = Vec::with_capacity(nbits);
+    for (index, &byte) in bytes.iter().enumerate() {
+        let base = index * 8;
+        for bit in 0..8 {
+            if base + bit < nbits {
+                out.push((byte >> bit) & 1);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn or_bit_window(bytes: &mut [u8], mut cursor: usize, mut value: u64, mut width: usize) {
+    while width > 0 && cursor / 8 < bytes.len() {
+        let byte = cursor / 8;
+        let shift = cursor % 8;
+        let room = (64 - shift).min((bytes.len() - byte) * 8 - shift);
+        let take = width.min(room);
+        if take == 0 {
+            break;
+        }
+        let copy_len = (bytes.len() - byte).min(8);
+        let mut tmp = [0u8; 8];
+        tmp[..copy_len].copy_from_slice(&bytes[byte..byte + copy_len]);
+        let mut word = u64::from_le_bytes(tmp);
+        let mask = (1u64 << take) - 1;
+        word |= (value & mask) << shift;
+        let encoded = word.to_le_bytes();
+        bytes[byte..byte + copy_len].copy_from_slice(&encoded[..copy_len]);
+        value >>= take;
+        width -= take;
+        cursor += take;
+    }
+}
+
+fn read_bit_window(bytes: &[u8], mut cursor: usize, mut width: usize) -> u64 {
+    let mut value = 0u64;
+    let mut placed = 0usize;
+    while width > 0 && cursor / 8 < bytes.len() {
+        let byte = cursor / 8;
+        let shift = cursor % 8;
+        let room = (64 - shift).min((bytes.len() - byte) * 8 - shift);
+        let take = width.min(room);
+        if take == 0 {
+            break;
+        }
+        let copy_len = (bytes.len() - byte).min(8);
+        let mut tmp = [0u8; 8];
+        tmp[..copy_len].copy_from_slice(&bytes[byte..byte + copy_len]);
+        let word = u64::from_le_bytes(tmp);
+        let mask = (1u64 << take) - 1;
+        value |= ((word >> shift) & mask) << placed;
+        placed += take;
+        width -= take;
+        cursor += take;
+    }
+    value
 }
 
 fn set_bit(bytes: &mut [u8], index: usize) {
     bytes[index / 8] |= 1u8 << (index % 8);
-}
-
-fn bit_at(bytes: &[u8], index: usize) -> bool {
-    bytes[index / 8] & (1u8 << (index % 8)) != 0
-}
-
-fn read_bits(bytes: &[u8], start: usize, width: usize) -> u64 {
-    let mut value = 0u64;
-    for bit in 0..width {
-        if bit_at(bytes, start + bit) {
-            value |= 1u64 << bit;
-        }
-    }
-    value
 }
 
 fn padding_clear(bytes: &[u8], used_bits: usize) -> bool {
@@ -441,7 +656,7 @@ mod tests {
         let mut pop = bytes.clone();
         let mut flipped = false;
         for pos in 0..layout.upper_bits {
-            if !bit_at(&pop[upper_at..], pos) {
+            if pop[upper_at + pos / 8] & (1u8 << (pos % 8)) == 0 {
                 set_bit(&mut pop[upper_at..], pos);
                 flipped = true;
                 break;
@@ -477,5 +692,84 @@ mod tests {
             Err(WireError::BadPadding)
         );
         assert_eq!(unpack_bits(&[], 3), Err(WireError::BadLength));
+    }
+
+    #[test]
+    fn isgs_and_isgk_round_trip_and_reject_corruption() {
+        let rows = vec![vec![0, 1, 2, 3], vec![4, 5, 6, 7]];
+        let bytes = serialize_secret_key(20, 30, 4, 2, &rows);
+        assert_eq!(bytes.len(), 16 + 8 * 4);
+        let decoded = deserialize_secret_key(&bytes).expect("secret key");
+        assert_eq!(decoded.v_rows, rows);
+        assert_eq!(
+            serialize_secret_key(decoded.n, decoded.m, decoded.k, decoded.l, &decoded.v_rows),
+            bytes
+        );
+
+        let mut magic = bytes.clone();
+        magic[0] ^= 1;
+        assert_eq!(deserialize_secret_key(&magic), Err(WireError::BadMagic));
+        let mut version = bytes.clone();
+        version[4] = 2;
+        assert_eq!(deserialize_secret_key(&version), Err(WireError::BadVersion));
+
+        let mut duplicate = rows.clone();
+        duplicate[1][0] = 0;
+        let dup_bytes = serialize_secret_key(20, 30, 4, 2, &duplicate);
+        assert_eq!(
+            deserialize_secret_key(&dup_bytes),
+            Err(WireError::BadHeader)
+        );
+        let mut out_of_range = rows.clone();
+        out_of_range[0][0] = 30;
+        let oor_bytes = serialize_secret_key(20, 30, 4, 2, &out_of_range);
+        assert_eq!(
+            deserialize_secret_key(&oor_bytes),
+            Err(WireError::RankOutOfRange)
+        );
+
+        let params = Preset::Ephemeral.params();
+        let pk_rows = monotone_ranks(params.n, params.m);
+        let seed = [9u8; 32];
+        let p_tilde = vec![0u128; 2 * params.l];
+        let pk_bytes = serialize_public_key(
+            params.n, params.m, params.l, params.d1, &seed, &p_tilde, &pk_rows,
+        );
+        assert_eq!(pk_bytes.len(), params.pk_bytes);
+        let sk_rows: Vec<Vec<u32>> = (0..params.l)
+            .map(|block| {
+                (0..params.k)
+                    .map(|index| (block * params.k + index) as u32)
+                    .collect()
+            })
+            .collect();
+        let sk_bytes = serialize_secret_key(params.n, params.m, params.k, params.l, &sk_rows);
+        let z = [3u8; 32];
+        let pk_hash = crate::xof::shake256_32(&pk_bytes);
+        let kem = serialize_kem_secret_key(params.id, &z, &pk_hash, &pk_bytes, &sk_bytes);
+        let opened = deserialize_kem_secret_key(&kem).expect("kem secret");
+        assert_eq!(opened.preset, Preset::Ephemeral);
+        assert_eq!(opened.z, z);
+        assert_eq!(opened.sk.v_rows, sk_rows);
+        assert_eq!(opened.pk.h_cols, pk_rows);
+
+        let mut bad_magic = kem.clone();
+        bad_magic[0] ^= 1;
+        assert_eq!(
+            deserialize_kem_secret_key(&bad_magic),
+            Err(WireError::BadMagic)
+        );
+        let mut bad_version = kem.clone();
+        bad_version[4] = 9;
+        assert_eq!(
+            deserialize_kem_secret_key(&bad_version),
+            Err(WireError::BadVersion)
+        );
+        let mut bad_hash = kem.clone();
+        bad_hash[40] ^= 1;
+        assert_eq!(
+            deserialize_kem_secret_key(&bad_hash),
+            Err(WireError::BadHash)
+        );
     }
 }

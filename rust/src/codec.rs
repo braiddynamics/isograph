@@ -1,11 +1,11 @@
-//! `RM(1,5)–RS(40,22)` codec over `GF(64)` with `prim = 0x43`.
+//! `RM(1,5)–RS(n_out, 22)` codec over `GF(64)` with `prim = 0x43`.
 //!
 //! Reed–Solomon follows reedsolo: `fcr = 0`, generator `2`, polynomials stored highest-degree first.
+//! `n_out = 40` (`nsym = 18`) is the ephemeral code and `n_out = 48` (`nsym = 26`) is the static code.
 
 use crate::{L, PAYLOAD_BYTES, RM_ERASURE_RADIUS, RS_N_OUT};
 
 const RS_DATA: usize = 22;
-const RS_NSYM: usize = RS_N_OUT - RS_DATA;
 const RM_BITS: usize = 32;
 const FIELD: usize = 63;
 const PRIM: u16 = 0x43;
@@ -63,26 +63,14 @@ const fn gf_pow_gen(power: i32) -> u8 {
     FIELD_TABLES.exp[power.rem_euclid(FIELD as i32) as usize]
 }
 
-fn gf_inv(x: u8) -> u8 {
-    FIELD_TABLES.exp[FIELD - FIELD_TABLES.log[x as usize] as usize]
-}
-
-fn gf_div(x: u8, y: u8) -> u8 {
-    if x == 0 {
-        return 0;
-    }
-    FIELD_TABLES.exp
-        [FIELD_TABLES.log[x as usize] as usize + FIELD - FIELD_TABLES.log[y as usize] as usize]
-}
-
-const fn generator() -> [u8; RS_NSYM + 1] {
-    let mut poly = [0u8; RS_NSYM + 1];
+const fn generator_into<const CAP: usize>(nsym: usize) -> [u8; CAP] {
+    let mut poly = [0u8; CAP];
     poly[0] = 1;
     let mut len = 1usize;
     let mut root = 0i32;
-    while root < RS_NSYM as i32 {
+    while root < nsym as i32 {
         let alpha = gf_pow_gen(root);
-        let mut next = [0u8; RS_NSYM + 1];
+        let mut next = [0u8; CAP];
         let mut i = 0;
         while i < len {
             next[i] ^= poly[i];
@@ -96,7 +84,18 @@ const fn generator() -> [u8; RS_NSYM + 1] {
     poly
 }
 
-const GENERATOR: [u8; RS_NSYM + 1] = generator();
+/// Generator of `RS(40, 22)`, `nsym = 18`, highest degree first.
+const GENERATOR_40: [u8; 19] = generator_into::<19>(18);
+/// Generator of `RS(48, 22)`, `nsym = 26`, highest degree first.
+const GENERATOR_48: [u8; 27] = generator_into::<27>(26);
+
+fn generator_poly(rs_n_out: usize) -> Option<&'static [u8]> {
+    match rs_n_out {
+        40 => Some(&GENERATOR_40),
+        48 => Some(&GENERATOR_48),
+        _ => None,
+    }
+}
 
 const fn rm_masks() -> [u32; 64] {
     let mut masks = [0u32; 64];
@@ -117,219 +116,26 @@ const fn rm_masks() -> [u32; 64] {
 
 const RM_MASKS: [u32; 64] = rm_masks();
 
-fn poly_add(left: &[u8], right: &[u8]) -> Vec<u8> {
-    let len = left.len().max(right.len());
-    let mut sum = vec![0u8; len];
-    sum[len - left.len()..].copy_from_slice(left);
-    for (i, &coef) in right.iter().enumerate() {
-        sum[len - right.len() + i] ^= coef;
-    }
-    sum
-}
-
-fn poly_scale(poly: &[u8], factor: u8) -> Vec<u8> {
-    poly.iter().map(|&coef| gf_mul(coef, factor)).collect()
-}
-
-fn poly_mul(left: &[u8], right: &[u8]) -> Vec<u8> {
-    let mut product = vec![0u8; left.len() + right.len() - 1];
-    for (i, &a) in left.iter().enumerate() {
-        if a == 0 {
-            continue;
-        }
-        for (j, &b) in right.iter().enumerate() {
-            product[i + j] ^= gf_mul(a, b);
-        }
-    }
-    product
-}
-
-fn poly_eval(poly: &[u8], x: u8) -> u8 {
-    poly.iter()
-        .skip(1)
-        .fold(poly[0], |acc, &coef| gf_mul(acc, x) ^ coef)
-}
-
-fn poly_div(dividend: &[u8], divisor: &[u8]) -> (Vec<u8>, Vec<u8>) {
-    let mut msg = dividend.to_vec();
-    let span = divisor.len() - 1;
-    if msg.len() >= span {
-        for i in 0..msg.len() - span {
-            let coef = msg[i];
-            if coef == 0 {
-                continue;
-            }
-            for (j, &factor) in divisor.iter().enumerate().skip(1) {
-                if factor != 0 {
-                    msg[i + j] ^= gf_mul(factor, coef);
-                }
-            }
-        }
-    }
-    if span == 0 || msg.len() < span {
-        return (Vec::new(), msg);
-    }
-    let rem = msg.split_off(msg.len() - span);
-    (msg, rem)
-}
-
-fn rs_encode_symbols(symbols: &[u8; RS_DATA]) -> [u8; RS_N_OUT] {
-    let mut out = [0u8; RS_N_OUT];
+fn rs_encode_symbols(symbols: &[u8; RS_DATA], rs_n_out: usize) -> Vec<u8> {
+    let generator = generator_poly(rs_n_out).expect("supported RS length");
+    let mut out = vec![0u8; rs_n_out];
     out[..RS_DATA].copy_from_slice(symbols);
-    let log_gen = GENERATOR.map(|coef| FIELD_TABLES.log[coef as usize]);
+    let log_gen: Vec<u8> = generator
+        .iter()
+        .map(|&coef| FIELD_TABLES.log[coef as usize])
+        .collect();
     for i in 0..RS_DATA {
         let coef = out[i];
         if coef == 0 {
             continue;
         }
         let log_coef = FIELD_TABLES.log[coef as usize] as usize;
-        for j in 1..GENERATOR.len() {
-            out[i + j] ^= FIELD_TABLES.exp[log_coef + log_gen[j] as usize];
+        for (j, &log_factor) in log_gen.iter().enumerate().skip(1) {
+            out[i + j] ^= FIELD_TABLES.exp[log_coef + log_factor as usize];
         }
     }
     out[..RS_DATA].copy_from_slice(symbols);
     out
-}
-
-fn syndromes(msg: &[u8]) -> Vec<u8> {
-    let mut synd = vec![0u8; RS_NSYM + 1];
-    for i in 0..RS_NSYM {
-        synd[i + 1] = poly_eval(msg, gf_pow_gen(i as i32));
-    }
-    synd
-}
-
-fn forney_syndromes(synd: &[u8], erase_pos: &[usize], n: usize) -> Vec<u8> {
-    let mut modified = synd[1..].to_vec();
-    for &pos in erase_pos {
-        let x = gf_pow_gen((n - 1 - pos) as i32);
-        for j in 0..modified.len() - 1 {
-            modified[j] = gf_mul(modified[j], x) ^ modified[j + 1];
-        }
-    }
-    modified
-}
-
-fn berlekamp_massey(synd: &[u8], erase_count: usize) -> Option<Vec<u8>> {
-    let mut err_loc = vec![1u8];
-    let mut old_loc = vec![1u8];
-    let synd_shift = synd.len().saturating_sub(RS_NSYM);
-    for i in 0..RS_NSYM - erase_count {
-        let k = i + synd_shift;
-        let mut delta = synd[k];
-        for j in 1..err_loc.len() {
-            delta ^= gf_mul(err_loc[err_loc.len() - (j + 1)], synd[k - j]);
-        }
-        old_loc.push(0);
-        if delta != 0 {
-            if old_loc.len() > err_loc.len() {
-                let new_loc = poly_scale(&old_loc, delta);
-                old_loc = poly_scale(&err_loc, gf_inv(delta));
-                err_loc = new_loc;
-            }
-            err_loc = poly_add(&err_loc, &poly_scale(&old_loc, delta));
-        }
-    }
-    while err_loc.first() == Some(&0) {
-        err_loc.remove(0);
-    }
-    if err_loc.is_empty() {
-        return None;
-    }
-    // Forney syndromes already remove the known erasures, so `errs` counts only
-    // the unknown errors `e`. The Reed–Solomon radius is `2e + s <= nsym`.
-    let errs = err_loc.len() - 1;
-    if errs * 2 + erase_count > RS_NSYM {
-        return None;
-    }
-    Some(err_loc)
-}
-
-fn chien_search(err_loc: &[u8], n: usize) -> Option<Vec<usize>> {
-    let reversed: Vec<u8> = err_loc.iter().copied().rev().collect();
-    let mut positions = Vec::new();
-    for i in 0..n {
-        if poly_eval(&reversed, gf_pow_gen(i as i32)) == 0 {
-            positions.push(n - 1 - i);
-        }
-    }
-    if positions.len() + 1 == err_loc.len() {
-        Some(positions)
-    } else {
-        None
-    }
-}
-
-fn correct_errata(msg: &mut [u8], synd: &[u8], positions: &[usize]) -> bool {
-    let n = msg.len();
-    let mut locator = vec![1u8];
-    for &pos in positions {
-        let alpha = gf_pow_gen((n - 1 - pos) as i32);
-        locator = poly_mul(&locator, &[alpha, 1]);
-    }
-    let degree = locator.len() - 1;
-    let mut reversed_synd = synd.to_vec();
-    reversed_synd.reverse();
-    let divisor = {
-        let mut poly = vec![0u8; degree + 2];
-        poly[0] = 1;
-        poly
-    };
-    let (_, remainder) = poly_div(&poly_mul(&reversed_synd, &locator), &divisor);
-    let x_values: Vec<u8> = positions
-        .iter()
-        .map(|&pos| gf_pow_gen(-((FIELD as i32) - (n - 1 - pos) as i32)))
-        .collect();
-    for (i, &xi) in x_values.iter().enumerate() {
-        let xi_inv = gf_inv(xi);
-        let mut derivative = 1u8;
-        for (j, &xj) in x_values.iter().enumerate() {
-            if i != j {
-                derivative = gf_mul(derivative, 1 ^ gf_mul(xi_inv, xj));
-            }
-        }
-        if derivative == 0 {
-            return false;
-        }
-        let magnitude = gf_div(gf_mul(xi, poly_eval(&remainder, xi_inv)), derivative);
-        msg[positions[i]] ^= magnitude;
-    }
-    true
-}
-
-fn rs_decode_symbols(
-    received: &[u8; RS_N_OUT],
-    erase_pos: &[usize],
-) -> Option<([u8; RS_DATA], usize)> {
-    if erase_pos.len() > RS_NSYM {
-        return None;
-    }
-    let mut msg = *received;
-    for &pos in erase_pos {
-        msg[pos] = 0;
-    }
-    let synd = syndromes(&msg);
-    if synd.iter().all(|&coef| coef == 0) {
-        let mut data = [0u8; RS_DATA];
-        data.copy_from_slice(&msg[..RS_DATA]);
-        return Some((data, erase_pos.len()));
-    }
-    let err_loc = berlekamp_massey(
-        &forney_syndromes(&synd, erase_pos, RS_N_OUT),
-        erase_pos.len(),
-    )?;
-    let errors = chien_search(&err_loc, RS_N_OUT)?;
-    let mut positions = erase_pos.to_vec();
-    positions.extend(errors);
-    if !correct_errata(&mut msg, &synd, &positions) {
-        return None;
-    }
-    if syndromes(&msg).iter().any(|&coef| coef != 0) {
-        return None;
-    }
-    let mut data = [0u8; RS_DATA];
-    data.copy_from_slice(&msg[..RS_DATA]);
-    Some((data, positions.len()))
 }
 
 fn payload_symbols(payload: &[u8; PAYLOAD_BYTES]) -> [u8; RS_DATA] {
@@ -351,25 +157,6 @@ fn payload_symbols(payload: &[u8; PAYLOAD_BYTES]) -> [u8; RS_DATA] {
     symbols
 }
 
-fn symbols_to_payload(symbols: &[u8; RS_DATA]) -> Option<[u8; PAYLOAD_BYTES]> {
-    if symbols[RS_DATA - 1] & 0x0F != 0 {
-        return None;
-    }
-    let mut payload = [0u8; PAYLOAD_BYTES];
-    for (index, &symbol) in symbols.iter().enumerate() {
-        for k in 0..6 {
-            let bit_index = index * 6 + k;
-            if bit_index >= 128 {
-                break;
-            }
-            if (symbol >> (5 - k)) & 1 == 1 {
-                payload[bit_index / 8] |= 1 << (7 - (bit_index % 8));
-            }
-        }
-    }
-    Some(payload)
-}
-
 fn fwht32(values: &mut [i32; RM_BITS]) {
     let mut width = 1;
     while width < RM_BITS {
@@ -387,38 +174,10 @@ fn fwht32(values: &mut [i32; RM_BITS]) {
     }
 }
 
-fn rm_decode(bits: &[u8]) -> (u8, usize) {
-    let mut scores = [0i32; RM_BITS];
-    let mut received = 0u32;
-    for (point, &bit) in bits.iter().enumerate() {
-        scores[point] = 1 - 2 * i32::from(bit);
-        if bit != 0 {
-            received |= 1u32 << point;
-        }
-    }
-    fwht32(&mut scores);
-    let mut best_mag = -1i32;
-    let mut best_error = u32::MAX;
-    let mut best_symbol = 0u8;
-    for (point, &score) in scores.iter().enumerate() {
-        let magnitude = score.abs();
-        let symbol = if score < 0 {
-            point as u8 + RM_BITS as u8
-        } else {
-            point as u8
-        };
-        let error = received ^ RM_MASKS[symbol as usize];
-        if magnitude > best_mag || (magnitude == best_mag && error < best_error) {
-            best_mag = magnitude;
-            best_error = error;
-            best_symbol = symbol;
-        }
-    }
-    (best_symbol, ((RM_BITS as i32 - best_mag) / 2) as usize)
-}
+include!("decode_ct.rs");
 
-fn expand_symbols(symbols: &[u8; RS_N_OUT]) -> [u8; L] {
-    let mut bits = [0u8; L];
+fn expand_symbols(symbols: &[u8]) -> Vec<u8> {
+    let mut bits = vec![0u8; symbols.len() * RM_BITS];
     for (block, &symbol) in symbols.iter().enumerate() {
         let mask = RM_MASKS[symbol as usize];
         for point in 0..RM_BITS {
@@ -428,39 +187,62 @@ fn expand_symbols(symbols: &[u8; RS_N_OUT]) -> [u8; L] {
     bits
 }
 
-/// Encode a 16-byte payload to `L` RM–RS bits in `0/1` bytes.
-pub fn encode(payload: &[u8; PAYLOAD_BYTES]) -> [u8; L] {
-    expand_symbols(&rs_encode_symbols(&payload_symbols(payload)))
+/// Encode a 16-byte payload to `rs_n_out * 32` RM–RS bits in `0/1` bytes.
+pub fn encode_for(rs_n_out: usize, payload: &[u8; PAYLOAD_BYTES]) -> Vec<u8> {
+    expand_symbols(&rs_encode_symbols(&payload_symbols(payload), rs_n_out))
 }
 
-/// Decode an RM–RS word. `corrections` counts erasure positions plus located symbol errors.
-pub fn decode(bits: &[u8; L]) -> Option<([u8; PAYLOAD_BYTES], usize)> {
-    let mut symbols = [0u8; RS_N_OUT];
-    let mut erasures = Vec::new();
-    for block in 0..RS_N_OUT {
-        let (symbol, distance) = rm_decode(&bits[block * RM_BITS..(block + 1) * RM_BITS]);
-        symbols[block] = symbol;
-        if distance > RM_ERASURE_RADIUS {
-            erasures.push(block);
-        }
+/// Decode an RM–RS word of length `rs_n_out * 32`.
+///
+/// `corrections` counts erasure positions plus located symbol errors. The word is
+/// rejected when `2 * errors + erasures > nsym` or symbol 21 has nonzero low 4 bits.
+pub fn decode_for(rs_n_out: usize, bits: &[u8]) -> Option<([u8; PAYLOAD_BYTES], usize)> {
+    if generator_poly(rs_n_out).is_none() || bits.len() != rs_n_out * RM_BITS {
+        return None;
     }
-    let (data, corrections) = rs_decode_symbols(&symbols, &erasures)?;
-    Some((symbols_to_payload(&data)?, corrections))
+    let (payload, corrections, valid_mask) = decode_for_ct(rs_n_out, bits);
+    if valid_mask == 0xFF {
+        Some((payload, corrections))
+    } else {
+        None
+    }
 }
 
-/// Binary generator `G_ECC`. Bit `127 - j` of row `i` is `encode(e_j)[i]`.
-pub fn generator_matrix() -> [u128; L] {
-    let mut matrix = [0u128; L];
+/// Encode a 16-byte payload to `L` ephemeral RM–RS bits in `0/1` bytes.
+pub fn encode(payload: &[u8; PAYLOAD_BYTES]) -> [u8; L] {
+    let bits = encode_for(RS_N_OUT, payload);
+    let mut out = [0u8; L];
+    out.copy_from_slice(&bits);
+    out
+}
+
+/// Decode an ephemeral RM–RS word. `corrections` counts erasure positions plus located symbol errors.
+pub fn decode(bits: &[u8; L]) -> Option<([u8; PAYLOAD_BYTES], usize)> {
+    decode_for(RS_N_OUT, bits)
+}
+
+/// Binary generator `G_ECC` with `rs_n_out * 32` rows.
+/// Bit `127 - j` of row `i` is `encode_for(e_j)[i]`.
+pub fn generator_matrix_for(rs_n_out: usize) -> Vec<u128> {
+    let mut matrix = vec![0u128; rs_n_out * RM_BITS];
     for bit in 0..128 {
         let mut payload = [0u8; PAYLOAD_BYTES];
         payload[bit / 8] = 1 << (7 - (bit % 8));
-        for (row, &code_bit) in encode(&payload).iter().enumerate() {
+        for (row, &code_bit) in encode_for(rs_n_out, &payload).iter().enumerate() {
             if code_bit != 0 {
                 matrix[row] |= 1u128 << (127 - bit);
             }
         }
     }
     matrix
+}
+
+/// Ephemeral binary generator `G_ECC`. Bit `127 - j` of row `i` is `encode(e_j)[i]`.
+pub fn generator_matrix() -> [u128; L] {
+    let matrix = generator_matrix_for(RS_N_OUT);
+    let mut out = [0u128; L];
+    out.copy_from_slice(&matrix);
+    out
 }
 
 #[cfg(test)]
@@ -619,8 +401,8 @@ mod tests {
 
         let mut symbols = [0u8; RS_DATA];
         symbols[21] = 0x01;
-        let padded = expand_symbols(&rs_encode_symbols(&symbols));
-        assert_eq!(decode(&padded), None);
+        let padded = expand_symbols(&rs_encode_symbols(&symbols, RS_N_OUT));
+        assert_eq!(decode_for(RS_N_OUT, &padded), None);
     }
 
     #[test]
@@ -642,5 +424,149 @@ mod tests {
             corrections += count;
         }
         assert!(corrections > 0);
+    }
+
+    #[test]
+    fn static_rs48_matches_python_and_the_correction_boundary() {
+        let vectors = [
+            (
+                [0u8; 16],
+                "77ac8073d0b0b12dfd67783ca01f173d11e3888d391f0620da0a6c1d72f6df34",
+            ),
+            (
+                *b"0123456789abcdef",
+                "a26814bd28a4343c818758e8e88da4fa2672777007d55de615aa7da91fa42e49",
+            ),
+        ];
+        for (payload, digest) in vectors {
+            let code = encode_for(48, &payload);
+            assert_eq!(code.len(), 1_536);
+            assert_eq!(shake32(&code), hex32(digest));
+            assert_eq!(decode_for(48, &code), Some((payload, 0)));
+        }
+        let matrix = generator_matrix_for(48);
+        assert_eq!(matrix.len(), 1_536);
+        let mut bytes = Vec::with_capacity(1_536 * 128);
+        for row in &matrix {
+            for bit in 0..128 {
+                bytes.push(((row >> (127 - bit)) & 1) as u8);
+            }
+        }
+        assert_eq!(
+            shake32(&bytes),
+            hex32("0b30799aad5a1db240928d95f48aade513c2d675f151c28cb46c2d68ba68c523")
+        );
+
+        let payload = *b"0123456789abcdef";
+        let mut errors = encode_for(48, &payload);
+        for block in 0..13 {
+            xor_mask_at(&mut errors, block, RM_MASKS[1]);
+        }
+        assert_eq!(decode_for(48, &errors), Some((payload, 13)));
+        xor_mask_at(&mut errors, 13, RM_MASKS[1]);
+        assert_eq!(decode_for(48, &errors), None);
+
+        let mut erasures = encode_for(48, &payload);
+        for block in 0..26 {
+            flip_prefix_at(&mut erasures, block, 8);
+        }
+        assert_eq!(decode_for(48, &erasures), Some((payload, 26)));
+        flip_prefix_at(&mut erasures, 26, 8);
+        assert_eq!(decode_for(48, &erasures), None);
+
+        let mut one = encode_for(48, &payload);
+        for block in 0..24 {
+            flip_prefix_at(&mut one, block, 8);
+        }
+        xor_mask_at(&mut one, 25, RM_MASKS[1]);
+        assert_eq!(decode_for(48, &one), Some((payload, 25)));
+
+        let mut two = encode_for(48, &payload);
+        for block in 0..24 {
+            flip_prefix_at(&mut two, block, 8);
+        }
+        xor_mask_at(&mut two, 25, RM_MASKS[1]);
+        xor_mask_at(&mut two, 30, RM_MASKS[1]);
+        assert_eq!(decode_for(48, &two), None);
+
+        assert_eq!(decode_for(48, &[0u8; 10]), None);
+        assert_eq!(GENERATOR_40.len(), 19);
+        assert_eq!(GENERATOR_48.len(), 27);
+    }
+
+    fn xor_mask_at(bits: &mut [u8], block: usize, mask: u32) {
+        for point in 0..RM_BITS {
+            bits[block * RM_BITS + point] ^= ((mask >> point) & 1) as u8;
+        }
+    }
+
+    fn flip_prefix_at(bits: &mut [u8], block: usize, count: usize) {
+        for point in 0..count {
+            bits[block * RM_BITS + point] ^= 1;
+        }
+    }
+
+    #[test]
+    fn constant_time_field_matches_the_reference_tables() {
+        for x in 0..64u8 {
+            for y in 0..64u8 {
+                assert_eq!(gf_mul_ct(x, y), gf_mul(x, y));
+            }
+            let product = gf_mul_ct(x, gf_inv_ct(x));
+            assert_eq!(product, u8::from(x != 0));
+        }
+    }
+
+    #[test]
+    fn constant_time_decoder_covers_the_radius_at_random() {
+        let mut rng = XofRng::new(b"ct-decode", &[9u8; 32]);
+        for &n_out in &[40usize, 48] {
+            let nsym = n_out - RS_DATA;
+            for trial in 0..500u32 {
+                let mut payload = [0u8; PAYLOAD_BYTES];
+                rng.fill_bytes(&mut payload);
+                let mut bits = encode_for(n_out, &payload);
+                let mode = trial % 5;
+                let (errors, erasures, expect_ok) = match mode {
+                    0 => (0, 0, true),
+                    1 => (0, nsym, true),
+                    2 => (nsym / 2, 0, true),
+                    3 => (2, nsym - 4, true),
+                    _ => (nsym / 2 + 1, 0, false),
+                };
+                let mut used = vec![false; n_out];
+                let mut cursor = (trial as usize * 5) % n_out;
+                for _ in 0..erasures {
+                    while used[cursor] {
+                        cursor = (cursor + 1) % n_out;
+                    }
+                    used[cursor] = true;
+                    for point in 0..8 {
+                        bits[cursor * RM_BITS + point] ^= 1;
+                    }
+                    cursor = (cursor + 2) % n_out;
+                }
+                for _ in 0..errors {
+                    while used[cursor] {
+                        cursor = (cursor + 1) % n_out;
+                    }
+                    used[cursor] = true;
+                    for point in 0..RM_BITS {
+                        bits[cursor * RM_BITS + point] ^= ((RM_MASKS[1] >> point) & 1) as u8;
+                    }
+                    cursor = (cursor + 3) % n_out;
+                }
+                let decoded = decode_for(n_out, &bits);
+                if expect_ok {
+                    assert_eq!(
+                        decoded.map(|item| item.0),
+                        Some(payload),
+                        "n_out={n_out} trial={trial}"
+                    );
+                } else {
+                    assert!(decoded.is_none(), "n_out={n_out} trial={trial}");
+                }
+            }
+        }
     }
 }
