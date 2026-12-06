@@ -114,12 +114,19 @@ def rm_bounded_erasure_probs(ber: float, radius: int) -> tuple[float, float, flo
 class RMRSCodec:
     n_out: int
     erasure_radius: int | None = None
+    blocks: int = 1
 
     def __post_init__(self) -> None:
         if not RM_PAYLOAD_SYMBOLS < self.n_out <= 63:
             raise ValueError("GF(64) RS length must be between 23 and 63")
         if self.erasure_radius is not None and self.erasure_radius not in (5, 6, 7):
             raise ValueError("Expected a radius of 5, 6, or 7")
+        if self.blocks not in (1, 2):
+            raise ValueError("Expected 1 or 2 parallel RM-RS blocks")
+
+    @property
+    def payload_bytes(self) -> int:
+        return PAYLOAD_BYTES * self.blocks
 
     @property
     def nsym(self) -> int:
@@ -127,29 +134,36 @@ class RMRSCodec:
 
     @property
     def block_bits(self) -> int:
-        return self.n_out * RM_BITS
+        return self.blocks * self.n_out * RM_BITS
 
     @property
     def name(self) -> str:
-        name = f"RM(1,5)-RS({self.n_out},22)"
+        prefix = "" if self.blocks == 1 else f"{self.blocks}x"
+        name = f"{prefix}RM(1,5)-RS({self.n_out},22)"
         return name if self.erasure_radius is None else f"{name} R={self.erasure_radius}"
 
-    def encode(self, payload: bytes) -> np.ndarray:
-        if len(payload) != PAYLOAD_BYTES:
-            raise ValueError("Expected a 16-byte payload")
+    def _encode_single(self, payload: bytes) -> np.ndarray:
         bits = np.unpackbits(np.frombuffer(payload, dtype=np.uint8))
         grouped = np.pad(bits, (0, 4)).reshape(RM_PAYLOAD_SYMBOLS, 6)
         symbols = np.packbits(grouped, axis=1).ravel() >> 2
         rs_encoded = rs_encode(symbols.tobytes(), self.nsym, c_exp=6, prim=0x43)
         return _RM_CODEBOOK[np.frombuffer(rs_encoded, dtype=np.uint8)].ravel()
 
+    def encode(self, payload: bytes) -> np.ndarray:
+        if len(payload) != self.payload_bytes:
+            raise ValueError(f"Expected a {self.payload_bytes}-byte payload")
+        if self.blocks == 1:
+            return self._encode_single(payload)
+        return np.concatenate([
+            self._encode_single(payload[i * PAYLOAD_BYTES:(i + 1) * PAYLOAD_BYTES])
+            for i in range(self.blocks)
+        ])
+
     def generator_matrix(self) -> np.ndarray:
         """Return the cached, read-only binary payload-to-codeword map."""
-        return _rmrs_generator(self.n_out)
+        return _rmrs_generator(self.n_out, self.blocks)
 
-    def decode(self, bits: np.ndarray) -> tuple[bytes | None, int]:
-        if np.asarray(bits).size != self.block_bits:
-            raise ValueError("Unexpected RM–RS block length")
+    def _decode_single(self, bits: np.ndarray) -> tuple[bytes | None, int]:
         symbols, distances = _rm_decode_with_distance(bits)
         erase_pos = None if self.erasure_radius is None else np.flatnonzero(distances > self.erasure_radius).tolist()
         try:
@@ -164,25 +178,47 @@ class RMRSCodec:
         bits = np.unpackbits(values[:, None], axis=1)[:, 2:].ravel()
         return np.packbits(bits[:PAYLOAD_BYTES * 8]).tobytes(), corrections
 
+    def decode(self, bits: np.ndarray) -> tuple[bytes | None, int]:
+        arr = np.asarray(bits)
+        if arr.size != self.block_bits:
+            raise ValueError("Unexpected RM–RS block length")
+        if self.blocks == 1:
+            return self._decode_single(arr)
+        half = self.n_out * RM_BITS
+        flat = arr.ravel()
+        p0, c0 = self._decode_single(flat[:half])
+        p1, c1 = self._decode_single(flat[half:])
+        if p0 is None or p1 is None:
+            return None, -1
+        return p0 + p1, c0 + c1
+
     def failure_probability(self, ber: float) -> float:
         if self.erasure_radius is None:
-            return _rs_failure(self.n_out, self.nsym, rm_symbol_error_rate(ber))
-        ok, erased, wrong = rm_bounded_erasure_probs(ber, self.erasure_radius)
-        n = self.n_out
-        return math.fsum(
-            math.comb(n, a) * math.comb(n - a, b) * wrong**a * erased**b * ok**(n - a - b)
-            for a in range(n + 1)
-            for b in range(max(0, self.nsym + 1 - 2 * a), n - a + 1)
-        )
+            single = _rs_failure(self.n_out, self.nsym, rm_symbol_error_rate(ber))
+        else:
+            ok, erased, wrong = rm_bounded_erasure_probs(ber, self.erasure_radius)
+            n = self.n_out
+            single = math.fsum(
+                math.comb(n, a) * math.comb(n - a, b) * wrong**a * erased**b * ok**(n - a - b)
+                for a in range(n + 1)
+                for b in range(max(0, self.nsym + 1 - 2 * a), n - a + 1)
+            )
+        return single if self.blocks == 1 else single * (2 - single)
 
 
 @lru_cache
-def _rmrs_generator(n_out: int) -> np.ndarray:
+def _rmrs_generator(n_out: int, blocks: int = 1) -> np.ndarray:
     codec = RMRSCodec(n_out)
     basis = np.packbits(np.eye(8 * PAYLOAD_BYTES, dtype=np.uint8), axis=1)
     assert not np.any(codec.encode(bytes(PAYLOAD_BYTES)))
-    matrix = np.column_stack([codec.encode(row.tobytes()) for row in basis])
-    return np.frombuffer(matrix.tobytes(), dtype=np.uint8).reshape(matrix.shape)
+    single = np.column_stack([codec.encode(row.tobytes()) for row in basis])
+    if blocks == 1:
+        return np.frombuffer(single.tobytes(), dtype=np.uint8).reshape(single.shape)
+    rows, cols = single.shape
+    dual = np.zeros((rows * blocks, cols * blocks), dtype=np.uint8)
+    for b in range(blocks):
+        dual[b * rows:(b + 1) * rows, b * cols:(b + 1) * cols] = single
+    return np.frombuffer(dual.tobytes(), dtype=np.uint8).reshape(dual.shape)
 
 
 def majority_ber(p: float, rep: int) -> float:

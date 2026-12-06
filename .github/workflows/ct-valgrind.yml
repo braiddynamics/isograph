@@ -15,7 +15,7 @@ jobs:
       - name: Build ct_valgrind (--release with debuginfo=2)
         env:
           CARGO_PROFILE_RELEASE_DEBUG: "2"
-        run: cargo build --release --manifest-path rust/Cargo.toml --example ct_valgrind
+        run: cargo build --release --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind
       - name: Verify positive-control self-test triggers Memcheck
         run: |
           if valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
@@ -23,7 +23,7 @@ jobs:
             echo "ERROR: positive-control self-test did not fail under Valgrind!"
             exit 1
           fi
-      - name: Run full 32-check online constant-time audit
+      - name: Run full 48-check online constant-time audit
         run: |
           valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
             rust/target/release/examples/ct_valgrind

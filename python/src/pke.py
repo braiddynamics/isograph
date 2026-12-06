@@ -22,8 +22,13 @@ from .graphs import (
 
 FRONTIER_DIMENSIONS = (28_230, 112_920, 3, 64, 1280)
 HARDENED_DIMENSIONS = (38_510, 154_040, 3, 88, 1280)
+STATIC_DIMENSIONS = (45_494, 181_976, 3, 100, 1536)
+STATIC256_DIMENSIONS = (221_366, 885_464, 3, 196, 3840)
 # Rounded down from the RM–RS radius-seven cutoff of 0.0017885054007836206.
 HARDENED_NOISE_RATE = 0.0017885
+STATIC_NOISE_RATE = 0.0015633
+# Rounded down at 7 significant digits from last_passing_noise(60, 196, 128) = 0.0006985086429744103.
+STATIC256_NOISE_RATE = 0.0006985086
 HARDENED_HOST_GIRTH = 8
 
 
@@ -232,10 +237,11 @@ def keygen_gf2(
     if injection not in ("dense", "compressed", "sparse_factored"):
         raise ValueError("Unknown injection mode")
     if injection == "sparse_factored" and (
-        mode == "null_control" or G_ecc is None or G_ecc.shape != (L, 128)
+        mode == "null_control" or G_ecc is None or G_ecc.ndim != 2
+        or G_ecc.shape[0] != L or G_ecc.shape[1] not in (128, 256)
         or np.any((G_ecc != 0) & (G_ecc != 1)) or not 1 <= d1 <= 2 * L <= 65536
     ):
-        raise ValueError("Sparse-factored injection requires planted checks, a binary L-by-128 generator, and valid d1")
+        raise ValueError("Sparse-factored injection requires planted checks, a binary L-by-128/256 generator, and valid d1")
     if mode in ("bethe_gf2", "matched_bethe_gf2") and m - L * k < minimum_background_rows(n, m, d):
         raise ValueError("Not enough background rows to absorb odd column degrees and repair stubs")
     rng = np.random.default_rng(seed)
@@ -273,7 +279,8 @@ def keygen_gf2(
                     reg_edges = repair_host_girth6(reg_edges, k, rng)
                 elif min_host_girth in (7, 8):
                     try:
-                        reg_edges = repair_host_girth(reg_edges, k, min_host_girth, rng)
+                        max_steps = 2400 if k <= 128 else 4800
+                        reg_edges = repair_host_girth(reg_edges, k, min_host_girth, rng, max_steps=max_steps)
                     except RuntimeError:
                         continue
                 elif min_host_girth >= 5:
@@ -382,10 +389,12 @@ def encrypt_gf2(
     n, m, L = pk["n"], pk["m"], pk["L"]
     sparse = pk.get("injection_mode") == "sparse_factored"
     if sparse:
-        if len(msg_bytes) != 16:
-            raise ValueError("Expected a 16-byte payload for sparse-factored injection")
+        payload_bits = int(pk["P_tilde"].shape[1])
+        expected_bytes = payload_bits // 8
+        if len(msg_bytes) != expected_bytes:
+            raise ValueError(f"Expected a {expected_bytes}-byte payload for sparse-factored injection")
         M = np.unpackbits(np.frombuffer(msg_bytes, dtype=np.uint8))
-        if sender_cache is not None and (sender_cache.shape != (m, 128) or sender_cache.dtype != np.uint8):
+        if sender_cache is not None and (sender_cache.shape != (m, payload_bits) or sender_cache.dtype != np.uint8):
             raise ValueError("Invalid sparse-factored sender cache layout")
     else:
         if sender_cache is not None:
@@ -409,6 +418,43 @@ def encrypt_gf2(
         UM = (pk["U"] @ M) & 1
     e = (rng.random(m) < noise_rate).astype(np.uint8)
     return (Hx ^ UM ^ e).astype(np.uint8)
+
+
+def encrypt_seeded_gf2(
+    msg_bytes: bytes,
+    pk: dict,
+    noise_rate: float,
+    seed: bytes,
+    *, sender_cache: np.ndarray | None = None,
+) -> bytes:
+    """Deterministic SHAKE-256 sparse-factored encryption matching Rust `pke::encrypt_seeded`."""
+    if len(seed) != 32:
+        raise ValueError("Expected a 32-byte seed")
+    n, m = pk["n"], pk["m"]
+    factor = pk["P_tilde"]
+    payload_bits = int(factor.shape[1])
+    if len(msg_bytes) != payload_bits // 8:
+        raise ValueError(f"Expected a {payload_bits // 8}-byte payload")
+    M = np.unpackbits(np.frombuffer(msg_bytes, dtype=np.uint8))
+    x_bytes = (n + 7) // 8
+    raw = shake_256(b"Isograph Encrypt v1\x00" + seed).digest(x_bytes + 4 * m)
+    x = np.unpackbits(np.frombuffer(raw[:x_bytes], dtype=np.uint8), bitorder="little")[:n]
+    draws = np.frombuffer(raw[x_bytes:], dtype="<u4")
+    if noise_rate <= 0.0:
+        threshold = 0
+    elif noise_rate >= 1.0:
+        threshold = 0xFFFF_FFFF
+    else:
+        threshold = math.floor(noise_rate * (1 << 32))
+    errors = (draws < threshold).astype(np.uint8)
+    hx = (x[pk["H_cols"]].sum(axis=1) & 1).astype(np.uint8)
+    if sender_cache is not None:
+        um = (sender_cache @ M) & 1
+    else:
+        cols = expand_R1_sparse(pk["r_seed"], m, factor.shape[0], pk["d1"])
+        um = np.bitwise_xor.reduce(((factor @ M) & 1)[cols], axis=1)
+    syndrome = (hx ^ um ^ errors).astype(np.uint8)
+    return np.packbits(syndrome, bitorder="little").tobytes()
 
 
 def decrypt_gf2(

@@ -1,9 +1,43 @@
 [package]
 name = "isograph"
-version = "0.1.0"
+version = "0.6.0"
 edition = "2021"
+rust-version = "1.88"
 license = "MIT"
-description = "Experimental zero-algebra binary PKE core built on sparse planted Bethe covers"
+description = "Experimental zero-algebra post-quantum KEM/PKE built on sparse planted Bethe covers"
+repository = "https://github.com/braiddynamics/isograph"
+readme = "../README.md"
+keywords = ["post-quantum", "cryptography", "kem", "lpn", "gf2"]
+categories = ["cryptography"]
+
+[features]
+default = ["cli"]
+cli = []
+hazmat = []
+
+[[bin]]
+name = "isograph"
+required-features = ["cli"]
+
+[[example]]
+name = "bench"
+required-features = ["hazmat"]
+
+[[example]]
+name = "interop"
+required-features = ["hazmat"]
+
+[[example]]
+name = "ct_valgrind"
+required-features = ["hazmat"]
+
+[[example]]
+name = "ct_dudect"
+required-features = ["hazmat"]
+
+[[test]]
+name = "kat"
+required-features = ["hazmat"]
 
 [dependencies]
 getrandom = "0.3"

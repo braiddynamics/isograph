@@ -1,11 +1,12 @@
-//! Implicit-rejection Fujisaki–Okamoto KEM over the dual presets.
+//! Implicit-rejection Fujisaki–Okamoto KEM over all three presets:
+//! `Ephemeral` (`RS(40,22)`), `Static` (`RS(48,22)`), and `Static256` (dual `RS(60,22)`).
 
 use zeroize::Zeroize;
 
 use crate::pke::{self, PublicKey, SecretKey, SenderCache};
 use crate::wire::{self, WireError};
 use crate::xof::{self, XofRng};
-use crate::{Preset, PAYLOAD_BYTES};
+use crate::{Preset, MAX_PAYLOAD_BYTES};
 
 pub const SHARED_SECRET_BYTES: usize = 32;
 pub const FO_G_DOMAIN: &[u8] = b"Isograph FO G v1\x00";
@@ -18,6 +19,30 @@ pub const KEM_KEYGEN_Z_DOMAIN: &[u8] = b"Isograph KEM KeyGen Z v1\x00";
 pub enum KemError {
     Random(getrandom::Error),
     Wire(WireError),
+}
+
+impl std::fmt::Display for KemError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Random(err) => write!(f, "OS randomness failure: {err}"),
+            Self::Wire(err) => write!(f, "wire error: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for KemError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Random(_) => None,
+            Self::Wire(err) => Some(err),
+        }
+    }
+}
+
+impl From<WireError> for KemError {
+    fn from(err: WireError) -> Self {
+        Self::Wire(err)
+    }
 }
 
 /// Public key, its SHAKE-256 digest, and an optional sender cache.
@@ -43,17 +68,25 @@ impl KemPublicKey {
         self
     }
 
+    #[cfg(any(test, feature = "hazmat"))]
     pub fn encaps_seeded(
         &self,
-        message: &[u8; PAYLOAD_BYTES],
+        message: &[u8],
     ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), WireError> {
-        encaps_seeded_with_hash(&self.pk, &self.pk_hash, message, self.cache.as_ref())
+        encaps_seeded_with_hash_inner(&self.pk, &self.pk_hash, message, self.cache.as_ref())
     }
 
     pub fn encaps(&self) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), KemError> {
-        let mut message = [0u8; PAYLOAD_BYTES];
-        getrandom::fill(&mut message).map_err(KemError::Random)?;
-        let result = self.encaps_seeded(&message).map_err(KemError::Wire);
+        let payload_bytes = self.pk.payload_bytes;
+        let mut message = [0u8; MAX_PAYLOAD_BYTES];
+        getrandom::fill(&mut message[..payload_bytes]).map_err(KemError::Random)?;
+        let result = encaps_seeded_with_hash_inner(
+            &self.pk,
+            &self.pk_hash,
+            &message[..payload_bytes],
+            self.cache.as_ref(),
+        )
+        .map_err(KemError::Wire);
         message.zeroize();
         result
     }
@@ -89,6 +122,7 @@ impl KemSecretKey {
                 m: decoded.pk.m,
                 l: decoded.pk.l,
                 d1: decoded.pk.d1,
+                payload_bytes: decoded.pk.payload_bytes,
                 h_cols: decoded.pk.h_cols,
                 r_seed: decoded.pk.r_seed,
                 p_tilde: decoded.pk.p_tilde,
@@ -113,12 +147,15 @@ impl Drop for KemSecretKey {
     }
 }
 
-pub fn keygen_kem_seeded(preset: Preset, seed: &[u8; 32]) -> (PublicKey, KemSecretKey) {
+pub(crate) fn keygen_kem_seeded_inner(
+    preset: Preset,
+    seed: &[u8; 32],
+) -> (PublicKey, KemSecretKey) {
     let mut pke_seed = [0u8; 32];
     XofRng::new(KEM_KEYGEN_PKE_DOMAIN, seed).fill_bytes(&mut pke_seed);
     let mut z = [0u8; 32];
     XofRng::new(KEM_KEYGEN_Z_DOMAIN, seed).fill_bytes(&mut z);
-    let (pk, sk) = pke::keygen_preset_seeded(preset, &pke_seed);
+    let (pk, sk) = pke::keygen_preset_seeded_inner(preset, &pke_seed);
     pke_seed.zeroize();
     let pk_hash = xof::shake256_32(&pk.to_bytes());
     let kem_sk = KemSecretKey {
@@ -131,29 +168,51 @@ pub fn keygen_kem_seeded(preset: Preset, seed: &[u8; 32]) -> (PublicKey, KemSecr
     (pk, kem_sk)
 }
 
+#[cfg(any(test, feature = "hazmat"))]
+pub fn keygen_kem_seeded(preset: Preset, seed: &[u8; 32]) -> (PublicKey, KemSecretKey) {
+    keygen_kem_seeded_inner(preset, seed)
+}
+
 pub fn keygen_kem(preset: Preset) -> Result<(PublicKey, KemSecretKey), getrandom::Error> {
     let mut seed = [0u8; 32];
     getrandom::fill(&mut seed)?;
-    Ok(keygen_kem_seeded(preset, &seed))
+    let pair = keygen_kem_seeded_inner(preset, &seed);
+    seed.zeroize();
+    Ok(pair)
 }
 
+#[cfg(any(test, feature = "hazmat"))]
 pub fn encaps_seeded(
     pk: &PublicKey,
-    message: &[u8; PAYLOAD_BYTES],
+    message: &[u8],
     cache: Option<&SenderCache>,
 ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), WireError> {
     let pk_hash = xof::shake256_32(&pk.to_bytes());
-    encaps_seeded_with_hash(pk, &pk_hash, message, cache)
+    encaps_seeded_with_hash_inner(pk, &pk_hash, message, cache)
 }
 
+#[cfg(any(test, feature = "hazmat"))]
 pub fn encaps_seeded_with_hash(
     pk: &PublicKey,
     pk_hash: &[u8; 32],
-    message: &[u8; PAYLOAD_BYTES],
+    message: &[u8],
+    cache: Option<&SenderCache>,
+) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), WireError> {
+    encaps_seeded_with_hash_inner(pk, pk_hash, message, cache)
+}
+
+pub(crate) fn encaps_seeded_with_hash_inner(
+    pk: &PublicKey,
+    pk_hash: &[u8; 32],
+    message: &[u8],
     cache: Option<&SenderCache>,
 ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), WireError> {
     let preset = Preset::from_dims(pk.n, pk.m, pk.l, pk.d1).ok_or(WireError::BadHeader)?;
-    let mut g_input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + PAYLOAD_BYTES);
+    let params = preset.params();
+    if pk.payload_bytes != params.payload_bytes || message.len() != params.payload_bytes {
+        return Err(WireError::BadHeader);
+    }
+    let mut g_input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + message.len());
     g_input.extend_from_slice(FO_G_DOMAIN);
     g_input.extend_from_slice(pk_hash);
     g_input.extend_from_slice(message);
@@ -163,7 +222,7 @@ pub fn encaps_seeded_with_hash(
     enc_seed.copy_from_slice(&squeezed[..32]);
     let mut k_bar = [0u8; 32];
     k_bar.copy_from_slice(&squeezed[32..]);
-    let ciphertext = pke::encrypt_seeded(message, pk, preset.params().noise_rate, &enc_seed, cache);
+    let ciphertext = pke::encrypt_seeded_inner(message, pk, params.noise_rate, &enc_seed, cache);
     let mut h_input = Vec::with_capacity(FO_H_DOMAIN.len() + 32 + ciphertext.len());
     h_input.extend_from_slice(FO_H_DOMAIN);
     h_input.extend_from_slice(&k_bar);
@@ -181,9 +240,12 @@ pub fn encaps(
     pk: &PublicKey,
     cache: Option<&SenderCache>,
 ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), KemError> {
-    let mut message = [0u8; PAYLOAD_BYTES];
-    getrandom::fill(&mut message).map_err(KemError::Random)?;
-    let result = encaps_seeded(pk, &message, cache).map_err(KemError::Wire);
+    let payload_bytes = pk.payload_bytes;
+    let pk_hash = xof::shake256_32(&pk.to_bytes());
+    let mut message = [0u8; MAX_PAYLOAD_BYTES];
+    getrandom::fill(&mut message[..payload_bytes]).map_err(KemError::Random)?;
+    let result = encaps_seeded_with_hash_inner(pk, &pk_hash, &message[..payload_bytes], cache)
+        .map_err(KemError::Wire);
     message.zeroize();
     result
 }
@@ -193,6 +255,7 @@ pub fn decaps(
     kem_sk: &KemSecretKey,
     cache: Option<&SenderCache>,
 ) -> [u8; SHARED_SECRET_BYTES] {
+    let params = kem_sk.preset.params();
     let mut rejection_input = Vec::with_capacity(FO_J_DOMAIN.len() + 32 + ciphertext.len());
     rejection_input.extend_from_slice(FO_J_DOMAIN);
     rejection_input.extend_from_slice(&kem_sk.z);
@@ -204,14 +267,10 @@ pub fn decaps(
     for byte in &mut message {
         *byte &= valid_mask;
     }
-    let (mut enc_seed, mut k_bar) = expand_g(&kem_sk.pk_hash, &message);
-    let candidate = pke::encrypt_seeded(
-        &message,
-        &kem_sk.pk,
-        kem_sk.preset.params().noise_rate,
-        &enc_seed,
-        cache,
-    );
+    let msg_slice = &message[..params.payload_bytes];
+    let (mut enc_seed, mut k_bar) = expand_g(&kem_sk.pk_hash, msg_slice);
+    let candidate =
+        pke::encrypt_seeded_inner(msg_slice, &kem_sk.pk, params.noise_rate, &enc_seed, cache);
     let mut accept_input = Vec::with_capacity(FO_H_DOMAIN.len() + 32 + ciphertext.len());
     accept_input.extend_from_slice(FO_H_DOMAIN);
     accept_input.extend_from_slice(&k_bar);
@@ -232,8 +291,8 @@ pub fn decaps(
     shared
 }
 
-fn expand_g(pk_hash: &[u8; 32], message: &[u8; PAYLOAD_BYTES]) -> ([u8; 32], [u8; 32]) {
-    let mut input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + PAYLOAD_BYTES);
+fn expand_g(pk_hash: &[u8; 32], message: &[u8]) -> ([u8; 32], [u8; 32]) {
+    let mut input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + message.len());
     input.extend_from_slice(FO_G_DOMAIN);
     input.extend_from_slice(pk_hash);
     input.extend_from_slice(message);
@@ -256,7 +315,7 @@ pub fn ct_equal_ct(left: &[u8], right: &[u8]) -> u8 {
     }
     let acc = u32::from(acc);
     let nonzero = (acc | acc.wrapping_neg()) >> 31;
-    (nonzero as u8).wrapping_sub(1)
+    core::hint::black_box((nonzero as u8).wrapping_sub(1))
 }
 
 #[cfg(test)]
@@ -273,15 +332,16 @@ mod tests {
     }
 
     fn exercise(preset: Preset) {
-        let (pk, kem_sk) = keygen_kem_seeded(preset, &[preset.params().id; 32]);
+        let params = preset.params();
+        let (pk, kem_sk) = keygen_kem_seeded(preset, &[params.id; 32]);
         let restored = KemSecretKey::from_bytes(&kem_sk.to_bytes()).expect("isgk");
         assert_eq!(restored, kem_sk);
         let wrapped = KemPublicKey::new(pk.clone());
         let cached = KemPublicKey::new(pk.clone()).with_cache();
         for trial in 0..10u8 {
-            let mut message = [0u8; PAYLOAD_BYTES];
+            let mut message = vec![0u8; params.payload_bytes];
             message[0] = trial;
-            message[15] = preset.params().id;
+            message[params.payload_bytes - 1] = params.id;
             let (cold_ct, cold_ss) = wrapped.encaps_seeded(&message).expect("cold encaps");
             let (cached_ct, cached_ss) = cached.encaps_seeded(&message).expect("cached encaps");
             assert_eq!(cold_ct, cached_ct);
@@ -309,8 +369,9 @@ mod tests {
     }
 
     #[test]
-    fn fo_kem_round_trips_and_implicitly_rejects_on_both_presets() {
+    fn fo_kem_round_trips_and_implicitly_rejects_on_all_presets() {
         exercise(Preset::Ephemeral);
         exercise(Preset::Static);
+        exercise(Preset::Static256);
     }
 }

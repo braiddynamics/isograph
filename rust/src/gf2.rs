@@ -23,21 +23,21 @@ pub fn compute_vr1(v_rows: &[impl AsRef<[u32]>], r1_cols: &[[u16; D1]], t: usize
 
 /// Sample a uniform solution of `M * P = target` over `GF(2)`, or `None` when `rank(M) < rows`.
 ///
-/// Each row of `m_rows` is `ceil(cols / 64)` little-endian words. `target[r]` is the 128-bit
-/// right-hand side for that row, and `P[c]` is the 128-bit solution entry for column `c`.
-pub fn solve_underdetermined_gf2(
+/// Each row of `m_rows` is `ceil(cols / 64)` little-endian words. `target[r]` is `W` 128-bit
+/// right-hand-side words for that row, and `P[c]` is the `W`-word solution entry for column `c`.
+pub fn solve_underdetermined_gf2_words<const W: usize>(
     m_rows: &[Vec<u64>],
     cols: usize,
-    target: &[u128],
+    target: &[[u128; W]],
     rng: &mut XofRng,
-) -> Option<Vec<u128>> {
+) -> Option<Vec<[u128; W]>> {
     let rows = m_rows.len();
     assert!(
         cols > rows && target.len() == rows,
         "expected a full-width underdetermined system"
     );
     let stride_m = cols.div_ceil(64);
-    let stride = stride_m + 2;
+    let stride = stride_m + 2 * W;
     let mut buf = vec![0u64; rows * stride];
     let last_mask = if cols.is_multiple_of(64) {
         u64::MAX
@@ -49,8 +49,10 @@ pub fn solve_underdetermined_gf2(
         let base = r * stride;
         buf[base..base + stride_m].copy_from_slice(row);
         buf[base + stride_m - 1] &= last_mask;
-        buf[base + stride_m] = target[r] as u64;
-        buf[base + stride_m + 1] = (target[r] >> 64) as u64;
+        for w in 0..W {
+            buf[base + stride_m + 2 * w] = target[r][w] as u64;
+            buf[base + stride_m + 2 * w + 1] = (target[r][w] >> 64) as u64;
+        }
     }
 
     let mut pivots = Vec::with_capacity(rows);
@@ -87,31 +89,85 @@ pub fn solve_underdetermined_gf2(
     for &col in &pivots {
         is_pivot[col] = true;
     }
-    let mut solution = vec![0u128; cols];
+    let mut solution = vec![[0u128; W]; cols];
     for col in 0..cols {
         if !is_pivot[col] {
-            solution[col] = rng.next_u128_le();
+            for slot in &mut solution[col] {
+                *slot = rng.next_u128_le();
+            }
         }
     }
     for (row, &pivot_col) in pivots.iter().enumerate() {
         let base = row * stride;
-        let mut acc =
-            u128::from(buf[base + stride_m]) | (u128::from(buf[base + stride_m + 1]) << 64);
+        let mut acc = [0u128; W];
+        for w in 0..W {
+            acc[w] = u128::from(buf[base + stride_m + 2 * w])
+                | (u128::from(buf[base + stride_m + 2 * w + 1]) << 64);
+        }
         for col in 0..cols {
             if is_pivot[col] {
                 continue;
             }
             if (buf[base + col / 64] >> (col % 64)) & 1 == 1 {
-                acc ^= solution[col];
+                for w in 0..W {
+                    acc[w] ^= solution[col][w];
+                }
             }
         }
         solution[pivot_col] = acc;
     }
     assert!(
-        solution_matches(m_rows, cols, target, &solution),
+        solution_matches_words(m_rows, cols, target, &solution),
         "RREF solution failed the GF(2) product check"
     );
     Some(solution)
+}
+
+pub fn solution_matches_words<const W: usize>(
+    m_rows: &[Vec<u64>],
+    cols: usize,
+    target: &[[u128; W]],
+    solution: &[[u128; W]],
+) -> bool {
+    if solution.len() != cols || m_rows.len() != target.len() {
+        return false;
+    }
+    m_rows.iter().zip(target).all(|(row, expected)| {
+        let mut acc = [0u128; W];
+        for col in 0..cols {
+            if (row[col / 64] >> (col % 64)) & 1 == 1 {
+                for w in 0..W {
+                    acc[w] ^= solution[col][w];
+                }
+            }
+        }
+        acc == *expected
+    })
+}
+
+/// Sample a uniform solution of `M * P = target` over `GF(2)`, or `None` when `rank(M) < rows`.
+///
+/// Each row of `m_rows` is `ceil(cols / 64)` little-endian words. `target[r]` is the 128-bit
+/// right-hand side for that row, and `P[c]` is the 128-bit solution entry for column `c`.
+pub fn solve_underdetermined_gf2(
+    m_rows: &[Vec<u64>],
+    cols: usize,
+    target: &[u128],
+    rng: &mut XofRng,
+) -> Option<Vec<u128>> {
+    let wrapped: Vec<[u128; 1]> = target.iter().map(|&v| [v]).collect();
+    solve_underdetermined_gf2_words(m_rows, cols, &wrapped, rng)
+        .map(|sol| sol.into_iter().map(|v| v[0]).collect())
+}
+
+/// Sample a uniform 256-bit-wide solution of `M * P = target` over `GF(2)`.
+pub fn solve_underdetermined_gf2_256(
+    m_rows: &[Vec<u64>],
+    cols: usize,
+    target: &[[u128; 2]],
+    rng: &mut XofRng,
+) -> Option<Vec<[u128; 2]>> {
+    solve_underdetermined_gf2_words(m_rows, cols, target, rng)
 }
 
 pub fn solution_matches(

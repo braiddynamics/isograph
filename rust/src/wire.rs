@@ -1,7 +1,10 @@
 //! Fixed-length Elias–Fano public-key bytes and `ISGS` / `ISGK` secret-key bytes.
 
 use crate::xof::shake256_32;
-use crate::{Preset, D1};
+use crate::{Preset, D1, MAX_PAYLOAD_BYTES, PAYLOAD_BYTES};
+
+/// Maximum supported column count `n` to guarantee overflow-free `u64` combinadic math (`n^3 < 2^64`).
+pub const MAX_COLUMNS: usize = 2_000_000;
 
 /// Why a public-key or bit-string decode failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +19,24 @@ pub enum WireError {
     BadHash,
 }
 
+impl std::fmt::Display for WireError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let msg = match self {
+            Self::BadMagic => "invalid wire magic header",
+            Self::BadVersion => "unsupported or mismatched wire format version",
+            Self::BadHeader => "invalid or inconsistent wire header parameters",
+            Self::BadLength => "unexpected wire byte length",
+            Self::BadPadding => "non-zero trailing padding bits",
+            Self::BadPopcount => "invalid Elias-Fano upper-bit population count",
+            Self::RankOutOfRange => "decoded index or combinadic rank out of range",
+            Self::BadHash => "public-key SHAKE-256 hash mismatch",
+        };
+        f.write_str(msg)
+    }
+}
+
+impl std::error::Error for WireError {}
+
 /// Fields recovered from a public-key byte string.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedPublicKey {
@@ -23,9 +44,10 @@ pub struct DecodedPublicKey {
     pub m: usize,
     pub l: usize,
     pub d1: usize,
+    pub payload_bytes: usize,
     pub r_seed: [u8; 32],
     pub p_tilde: Vec<u128>,
-    pub h_cols: Vec<[u16; 3]>,
+    pub h_cols: Vec<[u32; 3]>,
 }
 
 /// `C(x, 3)`, or `0` when `x < 3`.
@@ -47,7 +69,8 @@ pub fn binom2(x: u64) -> u64 {
 }
 
 /// Lexicographic combinadic rank of a strict triple in `0..C(n, 3)`.
-pub fn lex_rank(n: usize, row: [u16; 3]) -> u64 {
+pub fn lex_rank(n: usize, row: [u32; 3]) -> u64 {
+    assert!(n <= MAX_COLUMNS, "n exceeds MAX_COLUMNS");
     let n = n as u64;
     let c0 = u64::from(row[0]);
     let c1 = u64::from(row[1]);
@@ -61,7 +84,8 @@ pub fn lex_rank(n: usize, row: [u16; 3]) -> u64 {
 }
 
 /// Inverse of [`lex_rank`].
-pub fn lex_unrank(n: usize, rank: u64) -> [u16; 3] {
+pub fn lex_unrank(n: usize, rank: u64) -> [u32; 3] {
+    assert!(n <= MAX_COLUMNS, "n exceeds MAX_COLUMNS");
     let n = n as u64;
     let universe = binom3(n);
     assert!(rank < universe, "rank is outside 0..C(n, 3)");
@@ -73,7 +97,7 @@ pub fn lex_unrank(n: usize, rank: u64) -> [u16; 3] {
     let c1 = n - 1 - b;
     let rem2 = rem1 - binom2(b);
     let c2 = n - 1 - rem2;
-    [c0 as u16, c1 as u16, c2 as u16]
+    [c0 as u32, c1 as u32, c2 as u32]
 }
 
 fn largest_at_most(mut lo: u64, mut hi: u64, target: u64, comb: fn(u64) -> u64) -> u64 {
@@ -98,7 +122,7 @@ struct EfLayout {
 }
 
 fn ef_layout(n: usize, m: usize) -> Result<EfLayout, WireError> {
-    if !(3..=65_535).contains(&n) || m == 0 {
+    if !(3..=MAX_COLUMNS).contains(&n) || m == 0 {
         return Err(WireError::BadHeader);
     }
     let universe = binom3(n as u64);
@@ -126,7 +150,7 @@ pub fn ef_graph_len(n: usize, m: usize) -> usize {
 }
 
 /// Pack sorted combinadic ranks into a fixed Elias–Fano byte string.
-pub fn encode_ef_graph(n: usize, h_cols: &[[u16; 3]]) -> Vec<u8> {
+pub fn encode_ef_graph(n: usize, h_cols: &[[u32; 3]]) -> Vec<u8> {
     let layout = ef_layout(n, h_cols.len()).expect("Elias–Fano size");
     let mut ranks = Vec::with_capacity(h_cols.len());
     let mut previous = 0u64;
@@ -157,7 +181,7 @@ pub fn encode_ef_graph(n: usize, h_cols: &[[u16; 3]]) -> Vec<u8> {
 }
 
 /// Invert [`encode_ef_graph`].
-pub fn decode_ef_graph(n: usize, m: usize, bytes: &[u8]) -> Result<Vec<[u16; 3]>, WireError> {
+pub fn decode_ef_graph(n: usize, m: usize, bytes: &[u8]) -> Result<Vec<[u32; 3]>, WireError> {
     let layout = ef_layout(n, m)?;
     if bytes.len() != layout.low_bytes + layout.upper_bytes {
         return Err(WireError::BadLength);
@@ -205,30 +229,42 @@ pub fn decode_ef_graph(n: usize, m: usize, bytes: &[u8]) -> Result<Vec<[u16; 3]>
     Ok(rows)
 }
 
-/// `ISOG` public-key bytes: header, `r_seed`, `P_tilde`, Elias–Fano graph.
+/// `ISOG` v1 (16-byte payload) or v2 (32-byte payload) public-key bytes:
+/// header, `r_seed`, `P_tilde`, Elias–Fano graph.
+#[allow(clippy::too_many_arguments)]
 pub fn serialize_public_key(
     n: usize,
     m: usize,
     l: usize,
     d1: usize,
+    payload_bytes: usize,
     r_seed: &[u8; 32],
     p_tilde: &[u128],
-    h_cols: &[[u16; 3]],
+    h_cols: &[[u32; 3]],
 ) -> Vec<u8> {
-    assert!(n <= u32::MAX as usize && m <= u32::MAX as usize && l <= u16::MAX as usize);
+    let version = match payload_bytes {
+        PAYLOAD_BYTES => 1u8,
+        MAX_PAYLOAD_BYTES => 2u8,
+        _ => panic!("unsupported payload width: {payload_bytes}"),
+    };
+    let words_per_row = payload_bytes / 16;
+    assert!(n <= MAX_COLUMNS && m <= u32::MAX as usize && l <= u16::MAX as usize);
+    if version == 1 {
+        assert!(n <= 65_535, "ISOG v1 requires n <= 65535");
+    }
     assert_eq!(d1, D1);
-    assert_eq!(p_tilde.len(), 2 * l);
+    assert_eq!(p_tilde.len(), 2 * l * words_per_row);
     assert_eq!(h_cols.len(), m);
     let mut out = Vec::with_capacity(16 + 32 + p_tilde.len() * 16 + ef_graph_len(n, m));
     out.extend_from_slice(b"ISOG");
-    out.push(1);
+    out.push(version);
     out.push(d1 as u8);
     out.extend_from_slice(&(l as u16).to_le_bytes());
     out.extend_from_slice(&(n as u32).to_le_bytes());
     out.extend_from_slice(&(m as u32).to_le_bytes());
     out.extend_from_slice(r_seed);
-    for &row in p_tilde {
-        out.extend_from_slice(&row.to_le_bytes());
+    for &word in p_tilde {
+        out.extend_from_slice(&word.to_le_bytes());
     }
     out.extend_from_slice(&encode_ef_graph(n, h_cols));
     out
@@ -242,9 +278,12 @@ pub fn deserialize_public_key(bytes: &[u8]) -> Result<DecodedPublicKey, WireErro
     if &bytes[0..4] != b"ISOG" {
         return Err(WireError::BadMagic);
     }
-    if bytes[4] != 1 {
-        return Err(WireError::BadVersion);
-    }
+    let version = bytes[4];
+    let payload_bytes = match version {
+        1 => PAYLOAD_BYTES,
+        2 => MAX_PAYLOAD_BYTES,
+        _ => return Err(WireError::BadVersion),
+    };
     let d1 = usize::from(bytes[5]);
     let l = u16::from_le_bytes(bytes[6..8].try_into().unwrap()) as usize;
     let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
@@ -252,7 +291,15 @@ pub fn deserialize_public_key(bytes: &[u8]) -> Result<DecodedPublicKey, WireErro
     if d1 != D1 || l == 0 || ef_layout(n, m).is_err() {
         return Err(WireError::BadHeader);
     }
-    let p_bytes = 2 * l * 16;
+    if version == 1 && n > 65_535 {
+        return Err(WireError::BadHeader);
+    }
+    if let Some(preset) = Preset::from_dims(n, m, l, d1) {
+        if preset.params().payload_bytes != payload_bytes {
+            return Err(WireError::BadVersion);
+        }
+    }
+    let p_bytes = 2 * l * payload_bytes;
     let total = 16 + 32 + p_bytes + ef_graph_len(n, m);
     if bytes.len() != total {
         return Err(WireError::BadLength);
@@ -271,6 +318,7 @@ pub fn deserialize_public_key(bytes: &[u8]) -> Result<DecodedPublicKey, WireErro
         m,
         l,
         d1,
+        payload_bytes,
         r_seed,
         p_tilde,
         h_cols,
@@ -348,7 +396,7 @@ pub fn deserialize_secret_key(bytes: &[u8]) -> Result<DecodedSecretKey, WireErro
     let l = usize::from(u16::from_le_bytes(bytes[6..8].try_into().unwrap()));
     let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
     let m = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    if k == 0 || l == 0 {
+    if k == 0 || l == 0 || n == 0 || n > MAX_COLUMNS || m > 4 * MAX_COLUMNS {
         return Err(WireError::BadHeader);
     }
     let points = l.checked_mul(k).ok_or(WireError::BadHeader)?;
@@ -436,7 +484,12 @@ pub fn deserialize_kem_secret_key(bytes: &[u8]) -> Result<DecodedKemSecretKey, W
     let pk = deserialize_public_key(pk_bytes)?;
     let sk = deserialize_secret_key(sk_bytes)?;
     let params = preset.params();
-    if pk.n != params.n || pk.m != params.m || pk.l != params.l || pk.d1 != params.d1 {
+    if pk.n != params.n
+        || pk.m != params.m
+        || pk.l != params.l
+        || pk.d1 != params.d1
+        || pk.payload_bytes != params.payload_bytes
+    {
         return Err(WireError::BadHeader);
     }
     if sk.n != params.n || sk.m != params.m || sk.k != params.k || sk.l != params.l {
@@ -543,11 +596,11 @@ mod tests {
 
     fn exhaustive_order(n: usize) {
         let mut rank = 0u64;
-        let mut previous = [0u16; 3];
+        let mut previous = [0u32; 3];
         for c0 in 0..n {
             for c1 in (c0 + 1)..n {
                 for c2 in (c1 + 1)..n {
-                    let row = [c0 as u16, c1 as u16, c2 as u16];
+                    let row = [c0 as u32, c1 as u32, c2 as u32];
                     if rank > 0 {
                         assert!(previous < row);
                     }
@@ -569,7 +622,7 @@ mod tests {
         }
     }
 
-    fn monotone_ranks(n: usize, m: usize) -> Vec<[u16; 3]> {
+    fn monotone_ranks(n: usize, m: usize) -> Vec<[u32; 3]> {
         let universe = binom3(n as u64);
         let mut ranks = Vec::with_capacity(m);
         for i in 0..m {
@@ -595,7 +648,7 @@ mod tests {
             assert_eq!(rows[0], [0, 1, 2]);
             assert_eq!(
                 rows[m - 1],
-                [(n - 3) as u16, (n - 2) as u16, (n - 1) as u16]
+                [(n - 3) as u32, (n - 2) as u32, (n - 1) as u32]
             );
             assert_eq!(rows[1], rows[2]);
             let bytes = encode_ef_graph(n, &rows);
@@ -610,7 +663,7 @@ mod tests {
             .map(|index| (index as u128) << 64 | index as u128)
             .collect();
         let seed = [0xA5u8; 32];
-        let bytes = serialize_public_key(N, M, L, D1, &seed, &p_tilde, &rows);
+        let bytes = serialize_public_key(N, M, L, D1, PAYLOAD_BYTES, &seed, &p_tilde, &rows);
         assert_eq!(bytes.len(), 577_095);
         assert_eq!(ef_graph_len(N, M), 536_087);
         let layout = ef_layout(N, M).unwrap();
@@ -622,6 +675,7 @@ mod tests {
         assert_eq!(decoded.m, M);
         assert_eq!(decoded.l, L);
         assert_eq!(decoded.d1, D1);
+        assert_eq!(decoded.payload_bytes, PAYLOAD_BYTES);
         assert_eq!(decoded.r_seed, seed);
         assert_eq!(decoded.p_tilde, p_tilde);
         assert_eq!(decoded.h_cols, rows);
@@ -631,15 +685,22 @@ mod tests {
     fn wire_rejects_corrupt_headers_padding_and_popcount() {
         let rows = monotone_ranks(12, 7);
         let p_tilde = vec![0u128; 2];
-        let bytes = serialize_public_key(12, 7, 1, D1, &[3u8; 32], &p_tilde, &rows);
+        let bytes = serialize_public_key(12, 7, 1, D1, PAYLOAD_BYTES, &[3u8; 32], &p_tilde, &rows);
 
         let mut magic = bytes.clone();
         magic[0] ^= 0x01;
         assert_eq!(deserialize_public_key(&magic), Err(WireError::BadMagic));
 
         let mut version = bytes.clone();
-        version[4] = 2;
+        version[4] = 3;
         assert_eq!(deserialize_public_key(&version), Err(WireError::BadVersion));
+
+        let mut v2_on_v1_len = bytes.clone();
+        v2_on_v1_len[4] = 2;
+        assert_eq!(
+            deserialize_public_key(&v2_on_v1_len),
+            Err(WireError::BadLength)
+        );
 
         let mut short = bytes.clone();
         short.pop();
@@ -666,7 +727,7 @@ mod tests {
         assert_eq!(deserialize_public_key(&pop), Err(WireError::BadPopcount));
     }
 
-    fn locked_rows() -> Vec<[u16; 3]> {
+    fn locked_rows() -> Vec<[u32; 3]> {
         monotone_ranks(12, 7)
     }
 
@@ -677,7 +738,8 @@ mod tests {
             0x0011_2233_4455_6677_8899_aabb_ccdd_eeff,
             0xffee_ddcc_bbaa_9988_7766_5544_3322_1100,
         ];
-        let bytes = serialize_public_key(12, 7, 1, D1, &seed, &p_tilde, &locked_rows());
+        let bytes =
+            serialize_public_key(12, 7, 1, D1, PAYLOAD_BYTES, &seed, &p_tilde, &locked_rows());
         let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
         assert_eq!(hex, LOCKED_ISOG_V1_HEX);
     }
@@ -733,7 +795,14 @@ mod tests {
         let seed = [9u8; 32];
         let p_tilde = vec![0u128; 2 * params.l];
         let pk_bytes = serialize_public_key(
-            params.n, params.m, params.l, params.d1, &seed, &p_tilde, &pk_rows,
+            params.n,
+            params.m,
+            params.l,
+            params.d1,
+            params.payload_bytes,
+            &seed,
+            &p_tilde,
+            &pk_rows,
         );
         assert_eq!(pk_bytes.len(), params.pk_bytes);
         let sk_rows: Vec<Vec<u32>> = (0..params.l)
@@ -771,5 +840,55 @@ mod tests {
             deserialize_kem_secret_key(&bad_hash),
             Err(WireError::BadHash)
         );
+    }
+
+    #[test]
+    fn static256_isog_v2_wire_and_bounds_round_trip() {
+        let params = Preset::Static256.params();
+        assert_eq!(binom3(params.n as u64), 1_807_905_045_263_460);
+        assert_eq!(ef_graph_len(params.n, params.m), 3_641_641);
+        assert_eq!(
+            16 + 32 + 2 * params.l * params.payload_bytes + ef_graph_len(params.n, params.m),
+            params.pk_bytes
+        );
+
+        // Spot-check u32 combinadic round-trip above u16::MAX
+        let triple = [10_000u32, 100_000, 221_365];
+        let rank = lex_rank(params.n, triple);
+        assert_eq!(lex_unrank(params.n, rank), triple);
+
+        // Reject n > MAX_COLUMNS
+        assert_eq!(
+            ef_layout(MAX_COLUMNS + 1, 10).err(),
+            Some(WireError::BadHeader)
+        );
+
+        // Toy ISOG v2 round-trip and preset version mismatch rejection
+        let rows = monotone_ranks(70_000, 12);
+        let p_tilde: Vec<u128> = (0..4)
+            .map(|i| (i as u128) << 64 | (i as u128 + 1))
+            .collect();
+        let seed = [0x5Au8; 32];
+        let bytes =
+            serialize_public_key(70_000, 12, 1, D1, MAX_PAYLOAD_BYTES, &seed, &p_tilde, &rows);
+        assert_eq!(bytes[4], 2);
+        let decoded = deserialize_public_key(&bytes).expect("isog v2");
+        assert_eq!(decoded.payload_bytes, MAX_PAYLOAD_BYTES);
+        assert_eq!(decoded.p_tilde, p_tilde);
+        assert_eq!(decoded.h_cols, rows);
+
+        // v1 header with n > 65535 must be rejected
+        let mut v1_wide = bytes.clone();
+        v1_wide[4] = 1;
+        assert_eq!(deserialize_public_key(&v1_wide), Err(WireError::BadHeader));
+        // Crafted ISGS header with m = u32::MAX must be rejected before allocation
+        let mut huge_m = vec![0u8; 20];
+        huge_m[..4].copy_from_slice(b"ISGS");
+        huge_m[4] = 1;
+        huge_m[5] = 1;
+        huge_m[6..8].copy_from_slice(&1u16.to_le_bytes());
+        huge_m[8..12].copy_from_slice(&100u32.to_le_bytes());
+        huge_m[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(deserialize_secret_key(&huge_m), Err(WireError::BadHeader));
     }
 }

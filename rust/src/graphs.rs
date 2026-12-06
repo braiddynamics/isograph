@@ -11,7 +11,7 @@ pub struct PlantedGraph {
     pub k: usize,
     pub l: usize,
     /// Lexicographically sorted public rows. Each row is three strictly ascending columns.
-    pub h_cols: Vec<[u16; 3]>,
+    pub h_cols: Vec<[u32; 3]>,
     /// Secret check row indices after the canonical row permutation. `l` blocks of `k` rows.
     pub v_rows: Vec<Vec<u32>>,
 }
@@ -51,9 +51,9 @@ pub fn is_connected_nonbipartite(edges: &[(u8, u8)], k: usize) -> bool {
     queue.len() == k && odd_cycle
 }
 
-/// Lowest-triangle simple cubic host on `k` vertices. `k` is even and in `6..=128`.
+/// Lowest-triangle simple cubic host on `k` vertices. `k` is even and in `6..=256`.
 pub fn sample_cubic_host(k: usize, rng: &mut XofRng) -> Vec<(u8, u8)> {
-    assert!((6..=128).contains(&k) && k.is_multiple_of(2));
+    assert!((6..=256).contains(&k) && k.is_multiple_of(2));
     let mut base = Vec::with_capacity(3 * k / 2);
     for u in 0..k {
         let v = (u + 1) % k;
@@ -68,7 +68,7 @@ pub fn sample_cubic_host(k: usize, rng: &mut XofRng) -> Vec<(u8, u8)> {
     let mut best_triangles = u32::MAX;
     for _ in 0..tries {
         let mut edges = base.clone();
-        let mut adj = [0u128; 128];
+        let mut adj = [BitSet256::ZERO; 256];
         for &(u, v) in &edges {
             link(&mut adj, u, v);
         }
@@ -120,11 +120,11 @@ pub fn repair_host_girth(
     rng: &mut XofRng,
     max_steps: usize,
 ) -> Option<Vec<(u8, u8)>> {
-    assert!((6..=8).contains(&target_girth) && k <= 128);
+    assert!((6..=8).contains(&target_girth) && k <= 256);
     let left_r = (target_girth - 2) / 2;
     let right_r = (target_girth - 1) / 2;
     let mut current: Vec<(u8, u8)> = edges.iter().map(|&(u, v)| ordered(u, v)).collect();
-    let mut adj = [0u128; 128];
+    let mut adj = [BitSet256::ZERO; 256];
     for &(u, v) in &current {
         assert!(
             u < v && (v as usize) < k && !linked(&adj, u, v),
@@ -268,18 +268,17 @@ pub fn inject_matched_double_edges(
 
 /// `2` when a parallel edge is present, otherwise the shortest simple cycle (`3..=k`, or `k + 1`).
 pub fn host_min_cycle_len(edges: &[(u8, u8)], k: usize) -> usize {
-    let mut adj = vec![0u128; k];
+    assert!(k <= 256);
+    let mut adj = vec![BitSet256::ZERO; k];
     for &(u, v) in edges {
         if u == v {
             return 1;
         }
-        let (u, v) = (u as usize, v as usize);
-        let bit = 1u128 << v;
-        if adj[u] & bit != 0 {
+        if adj[u as usize].contains(v) {
             return 2;
         }
-        adj[u] |= bit;
-        adj[v] |= 1u128 << u;
+        adj[u as usize].insert(v);
+        adj[v as usize].insert(u);
     }
     let mut best = k + 1;
     for start in 0..k {
@@ -296,9 +295,7 @@ pub fn host_min_cycle_len(edges: &[(u8, u8)], k: usize) -> usize {
                 continue;
             }
             let mut bits = adj[u];
-            while bits != 0 {
-                let v = bits.trailing_zeros() as usize;
-                bits &= bits - 1;
+            while let Some(v) = bits.pop_lsb() {
                 if dist[v] == u16::MAX {
                     dist[v] = dist[u] + 1;
                     parent[v] = u;
@@ -326,10 +323,11 @@ fn sample_block_host(
         block as u32,
     );
     let mut host = None;
+    let max_steps = if k <= 128 { 2_400 } else { 4_800 };
     for _ in 0..16 {
         let mut edges = sample_cubic_host(k, &mut block_rng);
         if (6..=8).contains(&min_host_girth) {
-            match repair_host_girth(&edges, k, min_host_girth, &mut block_rng, 2400) {
+            match repair_host_girth(&edges, k, min_host_girth, &mut block_rng, max_steps) {
                 Some(repaired) => edges = repaired,
                 None => continue,
             }
@@ -358,8 +356,8 @@ pub fn sample_planted_graph(
     min_host_girth: usize,
     rng: &mut XofRng,
 ) -> PlantedGraph {
-    assert!(n > 0 && n <= u16::MAX as usize && l * k < m);
-    assert!((6..=128).contains(&k) && k.is_multiple_of(2));
+    assert!(n > 0 && n <= crate::wire::MAX_COLUMNS && l * k < m);
+    assert!((6..=256).contains(&k) && k.is_multiple_of(2));
     let total_edges = 3 * m;
     let base_c = total_edges / n;
     let extra = total_edges % n;
@@ -378,7 +376,7 @@ pub fn sample_planted_graph(
         }
     }
 
-    let mut h_cols = vec![[0u16; 3]; m];
+    let mut h_cols = vec![[0u32; 3]; m];
     let mut v_rows: Vec<Vec<u32>> = Vec::with_capacity(l);
     let p = 3 * k / 2;
     let c_avg = (3.0 * m as f64) / (n as f64);
@@ -394,7 +392,7 @@ pub fn sample_planted_graph(
 
     // Column supports are drawn sequentially. Each host is then sampled from its own
     // indexed stream so a later parallel scheduler cannot change the bytes.
-    let mut chosen_cols: Vec<Vec<u16>> = Vec::with_capacity(l);
+    let mut chosen_cols: Vec<Vec<u32>> = Vec::with_capacity(l);
     for block in 0..l {
         let mut chosen = Vec::with_capacity(p);
         for _ in 0..p {
@@ -403,7 +401,7 @@ pub fn sample_planted_graph(
             let col = weights.find(rng.gen_range_u32(total) as u32);
             let weight = if rem_deg[col] >= 2 { rem_deg[col] } else { 0 };
             weights.add(col, -(weight as i32));
-            chosen.push(col as u16);
+            chosen.push(col as u32);
         }
         for &col in &chosen {
             let col = col as usize;
@@ -447,7 +445,7 @@ pub fn sample_planted_graph(
     let bg = m - l * k;
     let mut stubs = Vec::with_capacity(bg * 3);
     for (col, &deg) in rem_deg.iter().enumerate() {
-        stubs.extend(std::iter::repeat_n(col as u16, deg as usize));
+        stubs.extend(std::iter::repeat_n(col as u32, deg as usize));
     }
     assert_eq!(stubs.len(), bg * 3);
     for i in (1..stubs.len()).rev() {
@@ -471,7 +469,7 @@ pub fn sample_planted_graph(
     for (new_index, &old) in order.iter().enumerate() {
         inverse[old] = new_index as u32;
     }
-    let h_cols: Vec<[u16; 3]> = order.into_iter().map(|index| h_cols[index]).collect();
+    let h_cols: Vec<[u32; 3]> = order.into_iter().map(|index| h_cols[index]).collect();
     for block in &mut v_rows {
         for row in block.iter_mut() {
             *row = inverse[*row as usize];
@@ -505,7 +503,7 @@ impl Fenwick {
         index += 1;
         while index <= self.n {
             self.bit[index] = self.bit[index].wrapping_add(delta as u32);
-            index += index.isolate_lowest_one();
+            index += index & index.wrapping_neg();
         }
     }
 
@@ -539,6 +537,80 @@ impl Fenwick {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct BitSet256([u64; 4]);
+
+impl BitSet256 {
+    const ZERO: Self = Self([0; 4]);
+
+    #[inline(always)]
+    fn bit(v: u8) -> Self {
+        let mut words = [0u64; 4];
+        words[(v >> 6) as usize] = 1u64 << (v & 63);
+        Self(words)
+    }
+
+    #[inline(always)]
+    fn contains(self, v: u8) -> bool {
+        self.0[(v >> 6) as usize] & (1u64 << (v & 63)) != 0
+    }
+
+    #[inline(always)]
+    fn insert(&mut self, v: u8) {
+        self.0[(v >> 6) as usize] |= 1u64 << (v & 63);
+    }
+
+    #[inline(always)]
+    fn remove(&mut self, v: u8) {
+        self.0[(v >> 6) as usize] &= !(1u64 << (v & 63));
+    }
+
+    #[inline(always)]
+    fn bitor_assign(&mut self, other: Self) {
+        self.0[0] |= other.0[0];
+        self.0[1] |= other.0[1];
+        self.0[2] |= other.0[2];
+        self.0[3] |= other.0[3];
+    }
+
+    #[inline(always)]
+    fn and_not_assign(&mut self, other: Self) {
+        self.0[0] &= !other.0[0];
+        self.0[1] &= !other.0[1];
+        self.0[2] &= !other.0[2];
+        self.0[3] &= !other.0[3];
+    }
+
+    #[inline(always)]
+    fn intersects(self, other: Self) -> bool {
+        ((self.0[0] & other.0[0])
+            | (self.0[1] & other.0[1])
+            | (self.0[2] & other.0[2])
+            | (self.0[3] & other.0[3]))
+            != 0
+    }
+
+    #[inline(always)]
+    fn common_ones(self, other: Self) -> u32 {
+        (self.0[0] & other.0[0]).count_ones()
+            + (self.0[1] & other.0[1]).count_ones()
+            + (self.0[2] & other.0[2]).count_ones()
+            + (self.0[3] & other.0[3]).count_ones()
+    }
+
+    #[inline(always)]
+    fn pop_lsb(&mut self) -> Option<usize> {
+        for (word_idx, word) in self.0.iter_mut().enumerate() {
+            if *word != 0 {
+                let tz = word.trailing_zeros() as usize;
+                *word &= *word - 1;
+                return Some(word_idx * 64 + tz);
+            }
+        }
+        None
+    }
+}
+
 fn ordered(u: u8, v: u8) -> (u8, u8) {
     if u < v {
         (u, v)
@@ -547,60 +619,58 @@ fn ordered(u: u8, v: u8) -> (u8, u8) {
     }
 }
 
-fn linked(adj: &[u128], u: u8, v: u8) -> bool {
-    adj[u as usize] & (1u128 << v) != 0
+fn linked(adj: &[BitSet256], u: u8, v: u8) -> bool {
+    adj[u as usize].contains(v)
 }
 
-fn link(adj: &mut [u128], u: u8, v: u8) {
-    adj[u as usize] |= 1u128 << v;
-    adj[v as usize] |= 1u128 << u;
+fn link(adj: &mut [BitSet256], u: u8, v: u8) {
+    adj[u as usize].insert(v);
+    adj[v as usize].insert(u);
 }
 
-fn unlink(adj: &mut [u128], u: u8, v: u8) {
-    adj[u as usize] &= !(1u128 << v);
-    adj[v as usize] &= !(1u128 << u);
+fn unlink(adj: &mut [BitSet256], u: u8, v: u8) {
+    adj[u as usize].remove(v);
+    adj[v as usize].remove(u);
 }
 
-fn triangle_count(edges: &[(u8, u8)], adj: &[u128]) -> u32 {
+fn triangle_count(edges: &[(u8, u8)], adj: &[BitSet256]) -> u32 {
     edges
         .iter()
-        .map(|&(u, v)| (adj[u as usize] & adj[v as usize]).count_ones())
+        .map(|&(u, v)| adj[u as usize].common_ones(adj[v as usize]))
         .sum::<u32>()
         / 3
 }
 
-fn ball_mask(adj: &[u128], start: u8, exclude: u8, radius: usize) -> u128 {
-    let exclude_bit = 1u128 << exclude;
-    let mut reached = 1u128 << start;
+fn ball_mask(adj: &[BitSet256], start: u8, exclude: u8, radius: usize) -> BitSet256 {
+    let exclude_bit = BitSet256::bit(exclude);
+    let mut reached = BitSet256::bit(start);
     let mut frontier = reached;
     for _ in 0..radius {
-        let mut next = 0u128;
+        let mut next = BitSet256::ZERO;
         let mut bits = frontier;
-        while bits != 0 {
-            let node = bits.trailing_zeros() as usize;
-            bits &= bits - 1;
-            next |= adj[node];
+        while let Some(node) = bits.pop_lsb() {
+            next.bitor_assign(adj[node]);
         }
-        next &= !reached;
-        next &= !exclude_bit;
+        next.and_not_assign(reached);
+        next.and_not_assign(exclude_bit);
         frontier = next;
-        reached |= frontier;
+        reached.bitor_assign(frontier);
     }
     reached
 }
 
-fn is_short(adj: &[u128], u: u8, v: u8, left_r: usize, right_r: usize) -> bool {
-    ball_mask(adj, u, v, left_r) & ball_mask(adj, v, u, right_r) != 0
+fn is_short(adj: &[BitSet256], u: u8, v: u8, left_r: usize, right_r: usize) -> bool {
+    ball_mask(adj, u, v, left_r).intersects(ball_mask(adj, v, u, right_r))
 }
 
 fn pick_short_edge(
     edges: &[(u8, u8)],
-    adj: &[u128],
+    adj: &[BitSet256],
     left_r: usize,
     right_r: usize,
     rng: &mut XofRng,
 ) -> Option<usize> {
-    let mut bad = [0u16; 192];
+    let mut bad = [0u16; 384];
     let mut count = 0usize;
     for (index, &(u, v)) in edges.iter().enumerate() {
         if is_short(adj, u, v, left_r, right_r) {
@@ -644,7 +714,7 @@ fn set_count(counts: &mut Vec<((u8, u8), u8)>, edge: (u8, u8), count: u8) {
     }
 }
 
-fn repair_background_duplicates(rows: &mut [[u16; 3]], rng: &mut XofRng) {
+fn repair_background_duplicates(rows: &mut [[u32; 3]], rng: &mut XofRng) {
     let row_count = rows.len();
     for row in 0..row_count {
         let mut guard = 0u32;
@@ -673,11 +743,11 @@ fn repair_background_duplicates(rows: &mut [[u16; 3]], rng: &mut XofRng) {
     }
 }
 
-fn distinct_row(row: [u16; 3]) -> bool {
+fn distinct_row(row: [u32; 3]) -> bool {
     row[0] != row[1] && row[0] != row[2] && row[1] != row[2]
 }
 
-fn first_duplicate(row: [u16; 3]) -> usize {
+fn first_duplicate(row: [u32; 3]) -> usize {
     if row[1] == row[0] {
         1
     } else {
@@ -787,6 +857,12 @@ mod tests {
             assert_cubic(&repaired, 88);
             assert!(host_min_cycle_len(&repaired, 88) >= girth);
         }
+        let mut stream196 = rng(196);
+        let host196 = sample_cubic_host(196, &mut stream196);
+        let repaired196 =
+            repair_host_girth(&host196, 196, 8, &mut stream196, 4800).expect("k=196 girth 8");
+        assert_cubic(&repaired196, 196);
+        assert!(host_min_cycle_len(&repaired196, 196) >= 8);
     }
 
     #[test]
@@ -834,7 +910,7 @@ mod tests {
                 seen_rows[row as usize] = true;
                 local[row as usize] = vertex as u8;
             }
-            let mut endpoints: Vec<(u16, u8, u8)> = Vec::new();
+            let mut endpoints: Vec<(u32, u8, u8)> = Vec::new();
             let mut columns = Vec::new();
             for &row in block {
                 for &col in &graph.h_cols[row as usize] {
@@ -924,7 +1000,7 @@ mod tests {
         for (vertex, &row) in block.iter().enumerate() {
             local[row as usize] = vertex as u8;
         }
-        let mut columns: Vec<u16> = block
+        let mut columns: Vec<u32> = block
             .iter()
             .flat_map(|&row| graph.h_cols[row as usize])
             .collect();

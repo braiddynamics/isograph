@@ -1,8 +1,22 @@
-"""ISOG v1 Elias–Fano public-key and ciphertext bytes."""
+"""ISOG v1/v2 Elias–Fano public-key, ISGS v1, ISGK v1, and ciphertext bytes."""
 
+from hashlib import shake_256
 import struct
 
 import numpy as np
+
+MAX_COLUMNS = 2_000_000
+
+_PRESET_BY_DIMS = {
+    (38_510, 154_040, 1_280, 6): (1, 16, 88),
+    (45_494, 181_976, 1_536, 6): (2, 16, 100),
+    (221_366, 885_464, 3_840, 6): (3, 32, 196),
+}
+_PRESET_BY_ID = {
+    1: (38_510, 154_040, 1_280, 6, 16, 88),
+    2: (45_494, 181_976, 1_536, 6, 16, 100),
+    3: (221_366, 885_464, 3_840, 6, 32, 196),
+}
 
 
 def binom3(x: int) -> int:
@@ -38,7 +52,7 @@ def lex_unrank(n: int, rank: int):
 
 def encode_ef_graph(n: int, h_cols) -> bytes:
     """Pack sorted combinadic ranks into a fixed Elias–Fano byte string."""
-    rows = np.asarray(h_cols, dtype=np.uint16)
+    rows = np.asarray(h_cols, dtype=np.uint32)
     if rows.ndim != 2 or rows.shape[1] != 3:
         raise ValueError("BadHeader")
     m = rows.shape[0]
@@ -87,7 +101,7 @@ def decode_ef_graph(n: int, m: int, data: bytes) -> np.ndarray:
 
 
 def serialize_public_key(pk: dict) -> bytes:
-    """Encode an `ISOG` v1 public key."""
+    """Encode an `ISOG` v1 (128-bit) or v2 (256-bit) public key."""
     n = int(pk["n"])
     m = int(pk["m"])
     length = int(pk["L"])
@@ -95,12 +109,23 @@ def serialize_public_key(pk: dict) -> bytes:
     seed = bytes(pk["r_seed"])
     factor = np.asarray(pk["P_tilde"], dtype=np.uint8)
     rows = np.asarray(pk["H_cols"])
-    if len(seed) != 32 or factor.shape != (2 * length, 128) or rows.shape != (m, 3):
+    if len(seed) != 32 or factor.ndim != 2 or factor.shape[0] != 2 * length or rows.shape != (m, 3):
+        raise ValueError("BadHeader")
+    if factor.shape[1] == 128:
+        version = 1
+        if n > 65_535:
+            raise ValueError("BadHeader")
+    elif factor.shape[1] == 256:
+        version = 2
+    else:
         raise ValueError("BadHeader")
     if d1 != 6 or not 0 < length <= 0xFFFF:
         raise ValueError("BadHeader")
-    header = b"ISOG" + struct.pack("<BBHII", 1, d1, length, n, m)
-    packed = np.packbits(factor, axis=1, bitorder="big")[:, ::-1]
+    header = b"ISOG" + struct.pack("<BBHII", version, d1, length, n, m)
+    if version == 1:
+        packed = np.packbits(factor, axis=1, bitorder="big")[:, ::-1]
+    else:
+        packed = np.packbits(factor.reshape(2 * length, 2, 128), axis=2, bitorder="big")[:, :, ::-1]
     return header + seed + packed.tobytes() + encode_ef_graph(n, rows)
 
 
@@ -110,22 +135,36 @@ def deserialize_public_key(data: bytes) -> dict:
         raise ValueError("BadLength")
     if data[:4] != b"ISOG":
         raise ValueError("BadMagic")
-    if data[4] != 1:
+    version = data[4]
+    if version == 1:
+        payload_bytes = 16
+    elif version == 2:
+        payload_bytes = 32
+    else:
         raise ValueError("BadVersion")
     d1, length, n, m = struct.unpack_from("<BHII", data, 5)
     if d1 != 6 or length == 0:
         raise ValueError("BadHeader")
+    if version == 1 and n > 65_535:
+        raise ValueError("BadHeader")
+    preset = _PRESET_BY_DIMS.get((n, m, length, d1))
+    if preset is not None and preset[1] != payload_bytes:
+        raise ValueError("BadVersion")
     try:
         graph_len = _ef_graph_len(n, m)
     except ValueError as exc:
         raise ValueError("BadHeader") from exc
-    factor_bytes = 2 * length * 16
+    factor_bytes = 2 * length * payload_bytes
     total = 16 + 32 + factor_bytes + graph_len
     if len(data) != total:
         raise ValueError("BadLength")
     seed = data[16:48]
-    factor_raw = np.frombuffer(data[48:48 + factor_bytes], dtype=np.uint8).reshape(2 * length, 16)
-    factor = np.unpackbits(factor_raw[:, ::-1], axis=1, bitorder="big")
+    if version == 1:
+        factor_raw = np.frombuffer(data[48:48 + factor_bytes], dtype=np.uint8).reshape(2 * length, 16)
+        factor = np.unpackbits(factor_raw[:, ::-1], axis=1, bitorder="big")
+    else:
+        factor_raw = np.frombuffer(data[48:48 + factor_bytes], dtype=np.uint8).reshape(2 * length, 2, 16)
+        factor = np.unpackbits(factor_raw[:, :, ::-1], axis=2, bitorder="big").reshape(2 * length, 256)
     rows = decode_ef_graph(n, m, data[48 + factor_bytes:])
     return {
         "injection_mode": "sparse_factored",
@@ -137,8 +176,80 @@ def deserialize_public_key(data: bytes) -> dict:
         "d": 3,
         "L": length,
         "d1": d1,
+        "payload_bytes": payload_bytes,
         "U": None,
     }
+
+
+def serialize_secret_key(n: int, m: int, k: int, length: int, v_rows) -> bytes:
+    """Encode an `ISGS` v1 secret key."""
+    rows = np.asarray(v_rows, dtype="<u4")
+    if rows.shape != (length, k) or not (0 < k <= 255 and 0 < length <= 0xFFFF):
+        raise ValueError("BadHeader")
+    header = b"ISGS" + struct.pack("<BBHII", 1, k, length, n, m)
+    return header + rows.tobytes()
+
+
+def deserialize_secret_key(data: bytes) -> dict:
+    """Invert `serialize_secret_key`."""
+    if len(data) < 16:
+        raise ValueError("BadLength")
+    if data[:4] != b"ISGS":
+        raise ValueError("BadMagic")
+    if data[4] != 1:
+        raise ValueError("BadVersion")
+    k, length, n, m = struct.unpack_from("<BHII", data, 5)
+    if k == 0 or length == 0 or length * k >= m:
+        raise ValueError("BadHeader")
+    if len(data) != 16 + 4 * length * k:
+        raise ValueError("BadLength")
+    rows = np.frombuffer(data[16:], dtype="<u4").reshape(length, k)
+    if rows.size and int(rows.max()) >= m:
+        raise ValueError("RankOutOfRange")
+    if np.unique(rows).size != rows.size:
+        raise ValueError("BadHeader")
+    return {"n": n, "m": m, "k": k, "L": length, "V_rows": rows.copy()}
+
+
+def serialize_kem_secret_key(
+    preset_id: int, z: bytes, pk_hash: bytes, pk_bytes: bytes, sk_bytes: bytes,
+) -> bytes:
+    """Encode an `ISGK` v1 KEM secret key."""
+    if len(z) != 32 or len(pk_hash) != 32:
+        raise ValueError("BadHeader")
+    header = b"ISGK" + struct.pack("<BBH", 1, preset_id, 0) + z + pk_hash + struct.pack("<I", len(pk_bytes))
+    return header + pk_bytes + sk_bytes
+
+
+def deserialize_kem_secret_key(data: bytes) -> dict:
+    """Invert `serialize_kem_secret_key`."""
+    if len(data) < 76:
+        raise ValueError("BadLength")
+    if data[:4] != b"ISGK":
+        raise ValueError("BadMagic")
+    if data[4] != 1:
+        raise ValueError("BadVersion")
+    preset_id, reserved = struct.unpack_from("<BH", data, 5)
+    if preset_id not in _PRESET_BY_ID or reserved != 0:
+        raise ValueError("BadHeader")
+    z = data[8:40]
+    pk_hash = data[40:72]
+    (pk_len,) = struct.unpack_from("<I", data, 72)
+    rest = data[76:]
+    if len(rest) < pk_len:
+        raise ValueError("BadLength")
+    pk_bytes = rest[:pk_len]
+    sk_bytes = rest[pk_len:]
+    if shake_256(pk_bytes).digest(32) != pk_hash:
+        raise ValueError("BadHash")
+    pk = deserialize_public_key(pk_bytes)
+    sk = deserialize_secret_key(sk_bytes)
+    pn, pm, pl, pd1, ppayload, pk_k = _PRESET_BY_ID[preset_id]
+    if (pk["n"], pk["m"], pk["L"], pk["d1"], pk["payload_bytes"]) != (pn, pm, pl, pd1, ppayload):
+        raise ValueError("BadHeader")
+    if (sk["n"], sk["m"], sk["k"], sk["L"]) != (pn, pm, pk_k, pl):
+        raise ValueError("BadHeader")
+    return {"preset_id": preset_id, "z": z, "pk_hash": pk_hash, "pk": pk, "sk": sk}
 
 
 def pack_ciphertext(ct: np.ndarray) -> bytes:
@@ -172,7 +283,7 @@ def lex_unrank_many(n: int, ranks: np.ndarray) -> np.ndarray:
     c1 = width - np.uint64(1) - b
     rem2 = rem1 - _binom2_vec(b)
     c2 = width - np.uint64(1) - rem2
-    return np.stack((c0, c1, c2), axis=1).astype(np.uint16)
+    return np.stack((c0, c1, c2), axis=1).astype(np.uint32)
 
 
 def _binom3_vec(x: np.ndarray) -> np.ndarray:
@@ -218,7 +329,7 @@ def _largest_at_most(lo: np.uint64, hi: np.uint64, target: np.ndarray, comb) -> 
 
 
 def _ef_layout(n: int, m: int):
-    if not 3 <= n <= 65535 or m <= 0:
+    if not 3 <= n <= MAX_COLUMNS or m <= 0:
         raise ValueError("BadHeader")
     universe = binom3(n)
     low_bits = 0 if universe <= m else (universe // m).bit_length() - 1

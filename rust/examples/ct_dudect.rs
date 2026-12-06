@@ -6,15 +6,16 @@
 //! Run in release mode:
 //!   cargo run --release --example ct_dudect
 
+use std::env;
 use std::hint::black_box;
 use std::time::Instant;
 
 use isograph::kem;
 use isograph::pke;
 use isograph::xof::XofRng;
-use isograph::{Preset, PAYLOAD_BYTES};
+use isograph::Preset;
 
-const N_PER_CLASS: usize = 4_000;
+const DEFAULT_N_PER_CLASS: usize = 4_000;
 const WARMUP_ITERS: usize = 64;
 const DUDECT_THRESHOLD: f64 = 4.5;
 
@@ -106,7 +107,7 @@ fn analyze_samples(class0_ns: &[f64], class1_ns: &[f64]) -> WelchStats {
     }
 }
 
-fn run_interleaved<F0, F1>(seed: u64, mut op0: F0, mut op1: F1) -> WelchStats
+fn run_interleaved<F0, F1>(n_per_class: usize, seed: u64, mut op0: F0, mut op1: F1) -> WelchStats
 where
     F0: FnMut(usize),
     F1: FnMut(usize),
@@ -116,16 +117,16 @@ where
         op1(i);
     }
 
-    let mut schedule = Vec::with_capacity(2 * N_PER_CLASS);
-    for i in 0..N_PER_CLASS {
+    let mut schedule = Vec::with_capacity(2 * n_per_class);
+    for i in 0..n_per_class {
         schedule.push((0u8, i));
         schedule.push((1u8, i));
     }
     let mut rng = XorShift64(seed);
     rng.shuffle(&mut schedule);
 
-    let mut times0 = Vec::with_capacity(N_PER_CLASS);
-    let mut times1 = Vec::with_capacity(N_PER_CLASS);
+    let mut times0 = Vec::with_capacity(n_per_class);
+    let mut times1 = Vec::with_capacity(n_per_class);
 
     for (cls, idx) in schedule {
         let t0 = Instant::now();
@@ -179,14 +180,18 @@ fn print_row(preset: Preset, test_name: &str, stats: &WelchStats) {
     );
 }
 
-fn audit_preset(preset: Preset) {
+fn audit_preset(preset: Preset, n_per_class: usize) {
     let params = preset.params();
     let seed = [100u8 + params.id; 32];
     let (pk, kem_sk) = kem::keygen_kem_seeded(preset, &seed);
     let cache = pke::compile_sender_cache(&pk);
 
     // Prepare inputs for Test 1: pke::decrypt_ct (noiseless valid vs uncorrectable garbage)
-    let payload: [u8; PAYLOAD_BYTES] = *b"dudect-payload01";
+    let payload: Vec<u8> = if params.payload_bytes == 16 {
+        b"dudect-payload01".to_vec()
+    } else {
+        b"dudect-payload01-static256-audit".to_vec()
+    };
     let enc_seed = [0x3Cu8; 32];
     let ct_noiseless = pke::encrypt_seeded(&payload, &pk, 0.0, &enc_seed, Some(&cache));
     let ct_garbage = make_garbage_ct(preset, 11);
@@ -194,6 +199,7 @@ fn audit_preset(preset: Preset) {
     assert_eq!(pke::decrypt_ct(&ct_garbage, &kem_sk.sk).2, 0x00);
 
     let s1 = run_interleaved(
+        n_per_class,
         0xD100_0001u64 ^ u64::from(params.id),
         |_| {
             let res = pke::decrypt_ct(black_box(&ct_noiseless), black_box(&kem_sk.sk));
@@ -218,6 +224,7 @@ fn audit_preset(preset: Preset) {
     );
 
     let s2a = run_interleaved(
+        n_per_class,
         0xD200_0002u64 ^ u64::from(params.id),
         |_| {
             let ss = kem::decaps(
@@ -239,6 +246,7 @@ fn audit_preset(preset: Preset) {
     print_row(preset, "kem::decaps (valid vs 1-bit-flip)", &s2a);
 
     let s2b = run_interleaved(
+        n_per_class,
         0xD200_0003u64 ^ u64::from(params.id),
         |_| {
             let ss = kem::decaps(
@@ -261,20 +269,21 @@ fn audit_preset(preset: Preset) {
 
     // Prepare inputs for Test 3: pke::encrypt_seeded (cached) — all-zero vs random.
     // Both classes use identically sized Vecs so input-fetch cache behavior matches.
-    let zero_payloads = vec![[0u8; PAYLOAD_BYTES]; N_PER_CLASS];
-    let zero_seeds = vec![[0u8; 32]; N_PER_CLASS];
+    let zero_payloads = vec![vec![0u8; params.payload_bytes]; n_per_class];
+    let zero_seeds = vec![[0u8; 32]; n_per_class];
     let mut xof = XofRng::new(b"Isograph DudeCT EncRand v1\x00", &[params.id; 32]);
-    let mut rand_payloads = vec![[0u8; PAYLOAD_BYTES]; N_PER_CLASS];
-    let mut rand_seeds = vec![[0u8; 32]; N_PER_CLASS];
-    for i in 0..N_PER_CLASS {
+    let mut rand_payloads = vec![vec![0u8; params.payload_bytes]; n_per_class];
+    let mut rand_seeds = vec![[0u8; 32]; n_per_class];
+    for i in 0..n_per_class {
         xof.fill_bytes(&mut rand_payloads[i]);
         xof.fill_bytes(&mut rand_seeds[i]);
     }
 
     let s3 = run_interleaved(
+        n_per_class,
         0xD300_0004u64 ^ u64::from(params.id),
         |idx| {
-            let i = idx % N_PER_CLASS;
+            let i = idx % n_per_class;
             let ct = pke::encrypt_seeded(
                 black_box(&zero_payloads[i]),
                 black_box(&pk),
@@ -285,7 +294,7 @@ fn audit_preset(preset: Preset) {
             black_box(ct);
         },
         |idx| {
-            let i = idx % N_PER_CLASS;
+            let i = idx % n_per_class;
             let ct = pke::encrypt_seeded(
                 black_box(&rand_payloads[i]),
                 black_box(&pk),
@@ -300,15 +309,38 @@ fn audit_preset(preset: Preset) {
 }
 
 fn main() {
+    let mut presets = vec![Preset::Ephemeral, Preset::Static, Preset::Static256];
+    let mut n_per_class = DEFAULT_N_PER_CLASS;
+    let mut args = env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--preset" => {
+                let value = args.next().expect("missing --preset value");
+                presets = match value.as_str() {
+                    "ephemeral" => vec![Preset::Ephemeral],
+                    "static" => vec![Preset::Static],
+                    "static256" => vec![Preset::Static256],
+                    "all" => vec![Preset::Ephemeral, Preset::Static, Preset::Static256],
+                    other => panic!("unknown preset: {other}"),
+                };
+            }
+            "--samples" => {
+                let value = args.next().expect("missing --samples value");
+                n_per_class = value.parse().expect("invalid --samples count");
+            }
+            other => panic!("unknown flag: {other}"),
+        }
+    }
     println!(
         "DudeCT Statistical Timing Verification (N_PER_CLASS = {}, threshold |t| < {:.1})",
-        N_PER_CLASS, DUDECT_THRESHOLD
+        n_per_class, DUDECT_THRESHOLD
     );
     println!(
         "{:<10} {:<38} {:>6} {:>9} {:>9} {:>7} {:>13} {:<12}",
         "Preset", "Test", "n/cls", "mean0(us)", "mean1(us)", "t_raw", "max|t| (crop)", "Result"
     );
     println!("{}", "-".repeat(110));
-    audit_preset(Preset::Ephemeral);
-    audit_preset(Preset::Static);
+    for preset in presets {
+        audit_preset(preset, n_per_class);
+    }
 }

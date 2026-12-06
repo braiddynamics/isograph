@@ -1,5 +1,5 @@
-const MAX_N: usize = 48;
-const MAX_POLY: usize = 27;
+const MAX_N: usize = 63;
+const MAX_POLY: usize = 41;
 
 const ALPHA_POW: [u8; FIELD] = {
     let mut table = [0u8; FIELD];

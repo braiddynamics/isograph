@@ -21,7 +21,7 @@ mod linux_audit {
     use isograph::kem::{self, KemSecretKey};
     use isograph::pke::{self, SecretKey};
     use isograph::xof::XofRng;
-    use isograph::{Preset, PAYLOAD_BYTES};
+    use isograph::{Preset, MAX_PAYLOAD_BYTES};
 
     fn poison_slice<T>(slice: &[T]) {
         let len = std::mem::size_of_val(slice);
@@ -83,18 +83,19 @@ mod linux_audit {
         println!("ct_valgrind --self-test: finished (should have triggered Memcheck error).");
     }
 
-    type DecryptOut = ([u8; PAYLOAD_BYTES], usize, u8);
+    type DecryptOut = ([u8; MAX_PAYLOAD_BYTES], usize, u8);
 
     fn make_high_noise_ct(
         preset: Preset,
-        payload: &[u8; PAYLOAD_BYTES],
+        payload: &[u8],
         pk: &pke::PublicKey,
         sk: &SecretKey,
         cache: &pke::SenderCache,
     ) -> (Vec<u8>, DecryptOut) {
         let params = preset.params();
         let nsym = params.rs_n_out - 22;
-        let target_min_corr = nsym / 2;
+        let blocks = params.payload_bytes / 16;
+        let target_min_corr = (nsym / 2) * blocks;
         for mult_idx in 0..30u8 {
             let rate = params.noise_rate * (1.8 + 0.1 * f64::from(mult_idx));
             for trial in 0..16u8 {
@@ -104,7 +105,10 @@ mod linux_audit {
                 seed[31] = params.id;
                 let ct = pke::encrypt_seeded(payload, pk, rate, &seed, Some(cache));
                 let res = pke::decrypt_ct(&ct, sk);
-                if res.2 == 0xFF && res.0 == *payload && res.1 >= target_min_corr {
+                if res.2 == 0xFF
+                    && &res.0[..params.payload_bytes] == payload
+                    && res.1 >= target_min_corr
+                {
                     return (ct, res);
                 }
             }
@@ -137,7 +141,11 @@ mod linux_audit {
         let seed = [100u8 + params.id; 32];
         let (pk, kem_sk) = kem::keygen_kem_seeded(preset, &seed);
         let cache = pke::compile_sender_cache(&pk);
-        let payload: [u8; PAYLOAD_BYTES] = *b"isograph-ct-test";
+        let payload: Vec<u8> = if params.payload_bytes == 16 {
+            b"isograph-ct-test".to_vec()
+        } else {
+            b"isograph-ct-test-static256-audit".to_vec()
+        };
         let enc_seed = [0x5Au8; 32];
 
         // Reference outputs for 1. pke::encrypt_seeded
@@ -151,12 +159,18 @@ mod linux_audit {
         let ct_noiseless = pke::encrypt_seeded(&payload, &pk, 0.0, &enc_seed, Some(&cache));
         let ref_dec_noiseless = pke::decrypt_ct(&ct_noiseless, &kem_sk.sk);
         assert_eq!(ref_dec_noiseless.2, 0xFF);
-        assert_eq!(ref_dec_noiseless.0, payload);
+        assert_eq!(
+            &ref_dec_noiseless.0[..params.payload_bytes],
+            payload.as_slice()
+        );
         assert_eq!(ref_dec_noiseless.1, 0);
 
         let ref_dec_normal = pke::decrypt_ct(&expected_ct_cached, &kem_sk.sk);
         assert_eq!(ref_dec_normal.2, 0xFF);
-        assert_eq!(ref_dec_normal.0, payload);
+        assert_eq!(
+            &ref_dec_normal.0[..params.payload_bytes],
+            payload.as_slice()
+        );
 
         let (ct_high_noise, ref_dec_high_noise) =
             make_high_noise_ct(preset, &payload, &pk, &kem_sk.sk, &cache);
@@ -168,7 +182,11 @@ mod linux_audit {
         let (ct_garbage, ref_dec_garbage) = make_random_garbage_ct(preset, &kem_sk.sk);
 
         // Reference outputs for 3. kem::encaps_seeded_with_hash
-        let kem_msg: [u8; PAYLOAD_BYTES] = *b"kem-encaps-audit";
+        let kem_msg: Vec<u8> = if params.payload_bytes == 16 {
+            b"kem-encaps-audit".to_vec()
+        } else {
+            b"kem-encaps-audit-static256-check".to_vec()
+        };
         let (ref_kem_ct, ref_kem_ss) =
             kem::encaps_seeded_with_hash(&pk, &kem_sk.pk_hash, &kem_msg, None)
                 .expect("cold encaps");
@@ -194,7 +212,7 @@ mod linux_audit {
         // Check 1: pke::encrypt_seeded (cold & cached)
         // -----------------------------------------------------------------
         for (label, opt_cache) in [("cold", None), ("cached", Some(&cache))] {
-            let p_buf = black_box(payload);
+            let p_buf = black_box(payload.clone());
             let s_buf = black_box(enc_seed);
             poison_slice(&p_buf);
             poison_slice(&s_buf);
@@ -243,7 +261,7 @@ mod linux_audit {
         // Check 3: kem::encaps_seeded_with_hash (cold & cached)
         // -----------------------------------------------------------------
         for (label, opt_cache) in [("cold", None), ("cached", Some(&cache))] {
-            let m_buf = black_box(kem_msg);
+            let m_buf = black_box(kem_msg.clone());
             poison_slice(&m_buf);
 
             let (ct, ss) = kem::encaps_seeded_with_hash(&pk, &kem_sk.pk_hash, &m_buf, opt_cache)
@@ -293,7 +311,8 @@ mod linux_audit {
         }
         audit_preset(Preset::Ephemeral);
         audit_preset(Preset::Static);
-        println!("All Valgrind Timecop checks completed.");
+        audit_preset(Preset::Static256);
+        println!("All 48 Valgrind Timecop checks completed.");
     }
 }
 

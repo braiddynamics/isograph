@@ -1,7 +1,8 @@
 //! `RM(1,5)–RS(n_out, 22)` codec over `GF(64)` with `prim = 0x43`.
 //!
 //! Reed–Solomon follows reedsolo: `fcr = 0`, generator `2`, polynomials stored highest-degree first.
-//! `n_out = 40` (`nsym = 18`) is the ephemeral code and `n_out = 48` (`nsym = 26`) is the static code.
+//! `n_out = 40` (`nsym = 18`) is `Ephemeral`, `n_out = 48` (`nsym = 26`) is `Static`,
+//! and dual-block `n_out = 60` (`nsym = 38` per half) is `Static256`.
 
 use crate::{L, PAYLOAD_BYTES, RM_ERASURE_RADIUS, RS_N_OUT};
 
@@ -88,11 +89,14 @@ const fn generator_into<const CAP: usize>(nsym: usize) -> [u8; CAP] {
 const GENERATOR_40: [u8; 19] = generator_into::<19>(18);
 /// Generator of `RS(48, 22)`, `nsym = 26`, highest degree first.
 const GENERATOR_48: [u8; 27] = generator_into::<27>(26);
+/// Generator of `RS(60, 22)`, `nsym = 38`, highest degree first.
+const GENERATOR_60: [u8; 39] = generator_into::<39>(38);
 
 fn generator_poly(rs_n_out: usize) -> Option<&'static [u8]> {
     match rs_n_out {
         40 => Some(&GENERATOR_40),
         48 => Some(&GENERATOR_48),
+        60 => Some(&GENERATOR_60),
         _ => None,
     }
 }
@@ -233,6 +237,52 @@ pub fn generator_matrix_for(rs_n_out: usize) -> Vec<u128> {
                 matrix[row] |= 1u128 << (127 - bit);
             }
         }
+    }
+    matrix
+}
+
+/// Encode a 32-byte payload as two independent `RM(1,5)–RS(rs_n_out, 22)` blocks.
+pub fn encode_dual_for(rs_n_out: usize, payload: &[u8; 32]) -> Vec<u8> {
+    let left: [u8; PAYLOAD_BYTES] = payload[..PAYLOAD_BYTES].try_into().unwrap();
+    let right: [u8; PAYLOAD_BYTES] = payload[PAYLOAD_BYTES..].try_into().unwrap();
+    let mut out = encode_for(rs_n_out, &left);
+    out.extend_from_slice(&encode_for(rs_n_out, &right));
+    out
+}
+
+/// Constant-time dual-block RM–RS decode without short-circuiting.
+pub fn decode_dual_for_ct(rs_n_out: usize, bits: &[u8]) -> ([u8; 32], usize, u8) {
+    let half = rs_n_out * RM_BITS;
+    let (left, corr0, valid0) = decode_for_ct(rs_n_out, &bits[..half]);
+    let (right, corr1, valid1) = decode_for_ct(rs_n_out, &bits[half..2 * half]);
+    let mut payload = [0u8; 32];
+    payload[..PAYLOAD_BYTES].copy_from_slice(&left);
+    payload[PAYLOAD_BYTES..].copy_from_slice(&right);
+    (payload, corr0 + corr1, valid0 & valid1)
+}
+
+/// Decode a dual-block RM–RS word of length `2 * rs_n_out * 32`.
+pub fn decode_dual_for(rs_n_out: usize, bits: &[u8]) -> Option<([u8; 32], usize)> {
+    if generator_poly(rs_n_out).is_none() || bits.len() != 2 * rs_n_out * RM_BITS {
+        return None;
+    }
+    let (payload, corrections, valid_mask) = decode_dual_for_ct(rs_n_out, bits);
+    if valid_mask == 0xFF {
+        Some((payload, corrections))
+    } else {
+        None
+    }
+}
+
+/// Binary generator `G_ECC` for two parallel blocks (`2 * rs_n_out * 32` rows by 256 columns).
+pub fn generator_matrix_dual_for(rs_n_out: usize) -> Vec<[u128; 2]> {
+    let single = generator_matrix_for(rs_n_out);
+    let mut matrix = Vec::with_capacity(2 * single.len());
+    for &row in &single {
+        matrix.push([row, 0u128]);
+    }
+    for &row in &single {
+        matrix.push([0u128, row]);
     }
     matrix
 }
@@ -492,6 +542,53 @@ mod tests {
         assert_eq!(decode_for(48, &[0u8; 10]), None);
         assert_eq!(GENERATOR_40.len(), 19);
         assert_eq!(GENERATOR_48.len(), 27);
+        assert_eq!(GENERATOR_60.len(), 39);
+    }
+
+    #[test]
+    fn static256_dual_rs60_codec_hits_boundary_and_linearity() {
+        let mut payload = [0u8; 32];
+        for (i, b) in payload.iter_mut().enumerate() {
+            *b = (i as u8).wrapping_mul(17).wrapping_add(3);
+        }
+        let code = encode_dual_for(60, &payload);
+        assert_eq!(code.len(), 3_840);
+        assert_eq!(decode_dual_for(60, &code), Some((payload, 0)));
+
+        // Linearity against generator_matrix_dual_for(60)
+        let matrix = generator_matrix_dual_for(60);
+        assert_eq!(matrix.len(), 3_840);
+        let mu0 = u128::from_be_bytes(payload[..16].try_into().unwrap());
+        let mu1 = u128::from_be_bytes(payload[16..32].try_into().unwrap());
+        for (row, &bit) in code.iter().enumerate() {
+            let dot =
+                ((matrix[row][0] & mu0).count_ones() ^ (matrix[row][1] & mu1).count_ones()) & 1;
+            assert_eq!(dot, u32::from(bit));
+        }
+
+        // Max errors (19 per half) and erasures (38 per half)
+        let mut errors = code.clone();
+        for block in 0..19 {
+            xor_mask_at(&mut errors, block, RM_MASKS[1]);
+            xor_mask_at(&mut errors, 60 + block, RM_MASKS[1]);
+        }
+        assert_eq!(decode_dual_for(60, &errors), Some((payload, 38)));
+        // Corrupting either half beyond radius must reject
+        let mut bad_left = errors.clone();
+        xor_mask_at(&mut bad_left, 19, RM_MASKS[1]);
+        assert_eq!(decode_dual_for(60, &bad_left), None);
+        let mut bad_right = errors.clone();
+        xor_mask_at(&mut bad_right, 60 + 19, RM_MASKS[1]);
+        assert_eq!(decode_dual_for(60, &bad_right), None);
+
+        let mut erasures = code.clone();
+        for block in 0..38 {
+            flip_prefix_at(&mut erasures, block, 8);
+            flip_prefix_at(&mut erasures, 60 + block, 8);
+        }
+        assert_eq!(decode_dual_for(60, &erasures), Some((payload, 76)));
+        flip_prefix_at(&mut erasures, 60 + 38, 8);
+        assert_eq!(decode_dual_for(60, &erasures), None);
     }
 
     fn xor_mask_at(bits: &mut [u8], block: usize, mask: u32) {

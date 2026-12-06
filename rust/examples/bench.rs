@@ -11,14 +11,12 @@ use isograph::Preset;
 fn main() {
     bench_preset(Preset::Ephemeral);
     bench_preset(Preset::Static);
+    bench_preset(Preset::Static256);
 }
 
 fn bench_preset(preset: Preset) {
     let params = preset.params();
-    let name = match preset {
-        Preset::Ephemeral => "ephemeral",
-        Preset::Static => "static",
-    };
+    let name = params.name;
     println!(
         "\n## {name} preset  n={} m={} k={} L={} pk={} ct={}",
         params.n, params.m, params.k, params.l, params.pk_bytes, params.ct_bytes
@@ -43,7 +41,11 @@ fn bench_preset(preset: Preset) {
         sk,
         z: [9u8; 32],
     };
-    let message = *b"0123456789abcdef";
+    let message: Vec<u8> = if params.payload_bytes == 16 {
+        b"0123456789abcdef".to_vec()
+    } else {
+        b"0123456789abcdef0123456789ABCDEF".to_vec()
+    };
 
     let to_bytes = time_median(10, || black_box(pk.to_bytes()).len());
     let wire = pk.to_bytes();
@@ -60,7 +62,7 @@ fn bench_preset(preset: Preset) {
 
     let mut encaps_cold = Vec::with_capacity(30);
     for trial in 0..30u8 {
-        let mut payload = message;
+        let mut payload = message.clone();
         payload[0] = trial;
         let started = Instant::now();
         let (ct, ss) = cold_pk.encaps_seeded(black_box(&payload)).expect("encaps");
@@ -69,7 +71,7 @@ fn bench_preset(preset: Preset) {
     }
     let mut encaps_cached = Vec::with_capacity(30);
     for trial in 0..30u8 {
-        let mut payload = message;
+        let mut payload = message.clone();
         payload[0] = trial.wrapping_add(100);
         let started = Instant::now();
         let (ct, ss) = cached_pk
