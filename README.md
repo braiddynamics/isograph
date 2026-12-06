@@ -1,14 +1,14 @@
 # Isograph
 
-**Isograph** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)` and concatenated erasure decoding with **no lattices, no rings, and no algebraic code structure** in the public key.
+**Isograph** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)` and concatenated erasure decoding, with **no lattices, no rings, and no algebraic code structure** in the public key.
 
 ### Highlights
 
-* **81% smaller public keys (5.4×) and 98.8% smaller ciphertexts (80×)** than an unstructured binary Dual-LPN baseline at the Ephemeral preset and **78% smaller keys (4.5×) / 98.5% smaller ciphertexts (68×)** at the Static KEM preset (`DFR < 2⁻⁶⁴`).
-* **40% tighter wire encoding** via fixed-length Elias–Fano combinadic packing (`ISOG`/`ISGS`/`ISGK` v1) compared to flat row serialization, with bit-exact Rust/Python interoperability.
-* **4.3× faster key generation** from parallel `rayon` host construction (and **>160× faster** than the Python reference), plus **4.3–4.5× faster encapsulation** with the optional sender cache and sub-millisecond constant-time PKE decryption.
+* **81% smaller public keys (5.4x) and 98.8% smaller ciphertexts (80x)** than an unstructured binary Dual-LPN baseline at the Ephemeral preset, and **78% smaller keys (4.5x) / 98.5% smaller ciphertexts (68x)** at the Static KEM preset (`DFR < 2^-64`).
+* **40% tighter wire encoding** via fixed-length Elias-Fano combinadic packing (`ISOG`/`ISGS`/`ISGK` v1) compared to flat row serialization, with bit-exact Rust/Python interoperability.
+* **4.3x faster key generation** from parallel `rayon` host construction (over **160x faster** than the Python reference), plus **4.3-4.5x faster encapsulation** with the optional sender cache and sub-millisecond constant-time PKE decryption.
 * **128-bit classical security target with +15 to +19 bits of audited ISD headroom** (and +6 to +20 bits over internal Dumer and peeling models) confirmed independently via `CryptographicEstimators` 2.1.1.
-* **Verified constant-time online execution & machine-checked math:** Compiled `--release` online operations pass Valgrind Timecop taint checks (**0 errors**, gated in CI) and **8/8** DudeCT statistical timing tests, backed by **70** zero-`sorry` Lean 4 + Mathlib theorems across 5 modules.
+* **Verified constant-time online execution and machine-checked math:** Compiled `--release` online operations pass Valgrind Timecop taint checks (**0 errors**, gated in CI) and **8/8** DudeCT statistical timing tests, backed by **70** zero-`sorry` Lean 4 + Mathlib theorems across 5 modules.
 
 ---
 
@@ -78,7 +78,7 @@ Release medians on seed 101 (`cargo run --release --manifest-path rust/Cargo.tom
 | 2-Core peeling + residual ISD | `143.2` / `161.8` | `157.0` / `176.3` *(at `q* = 0.48`)* |
 | Non-commuting Kikuchi (`ell* = 10 / 11`) | `128.8` / `143.3` | — |
 
-Detailed classical/quantum security analyses, 50-key distinguisher batteries, exact small-`n` Kikuchi spectra, sub-GV CryptoMiniSat ladders, and formal hardness assumptions live in [`docs/SECURITY_ASSUMPTIONS.md`](https://www.google.com/search?q=docs/SECURITY_ASSUMPTIONS.md) and [`docs/RESEARCH_NOTES.md`](https://www.google.com/search?q=docs/RESEARCH_NOTES.md).
+Detailed classical/quantum security analyses, 50-key distinguisher batteries, exact small-`n` Kikuchi spectra, sub-GV CryptoMiniSat ladders, and formal hardness assumptions live in [`docs/SECURITY_ASSUMPTIONS.md`](docs/SECURITY_ASSUMPTIONS.md) and [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md).
 
 ---
 
@@ -126,14 +126,14 @@ cd formal && lake exe cache get && lake build && lake env lean CheckAxioms.lean
 
 | Path | Description |
 | --- | --- |
-| [`rust/`](https://www.google.com/search?q=rust/) | Native Rust core: `RM-RS` codec, bit-packed `GF(2)` solver, girth-`8` graph engine, `ISOG`/`ISGS`/`ISGK` wire formats, constant-time FO-KEM, Valgrind/DudeCT harnesses, and benchmarks |
-| [`formal/`](https://www.google.com/search?q=formal/) | Lean 4.36.0 + Mathlib formalization: 5 modules, 70 audited theorems (graph kernel, projection, `Ω(λ²)` scaling wall, wire codec, constant-time `GF(64)` arithmetic) |
-| [`python/src/`](https://www.google.com/search?q=python/src/) | Python reference PKE, wire codec, work-factor sizing models, graph and spectral diagnostics, and archived constructions |
-| [`python/tests/`](https://www.google.com/search?q=python/tests/) | 76-test `pytest` suite covering coding, graph invariants, PKE round trips, wire parity, and audit math |
-| [`experiments/`](https://www.google.com/search?q=experiments/) | Rust/Python interop verifier, independent `CryptographicEstimators` audit, active Kikuchi/SAT cryptanalysis runners, 50-key audit, and telemetry snapshot |
-| [`docs/SECURITY_ASSUMPTIONS.md`](https://www.google.com/search?q=docs/SECURITY_ASSUMPTIONS.md) | Public-key distribution, wire and FO-KEM definitions, independent classical/quantum audits, compiled-binary CT verification, and open questions |
-| [`docs/RESEARCH_NOTES.md`](https://www.google.com/search?q=docs/RESEARCH_NOTES.md) | Cryptanalytic findings, scaling bounds, ruled-out design branches, and experiment run provenance |
+| [`rust/`](rust/) | Native Rust core: `RM-RS` codec, bit-packed `GF(2)` solver, girth-`8` graph engine, `ISOG`/`ISGS`/`ISGK` wire formats, constant-time FO-KEM, Valgrind/DudeCT harnesses, and benchmarks |
+| [`formal/`](formal/) | Lean 4.36.0 + Mathlib formalization: 5 modules, 70 audited theorems (graph kernel, projection, `Ω(λ²)` scaling wall, wire codec, constant-time `GF(64)` arithmetic) |
+| [`python/src/`](python/src/) | Python reference PKE, wire codec, work-factor sizing models, graph and spectral diagnostics, and archived constructions |
+| [`python/tests/`](python/tests/) | 76-test `pytest` suite covering coding, graph invariants, PKE round trips, wire parity, and audit math |
+| [`experiments/`](experiments/) | Rust/Python interop verifier, independent `CryptographicEstimators` audit, active Kikuchi/SAT cryptanalysis runners, 50-key audit, and telemetry snapshot |
+| [`docs/SECURITY_ASSUMPTIONS.md`](docs/SECURITY_ASSUMPTIONS.md) | Public-key distribution, wire and FO-KEM definitions, independent classical/quantum audits, compiled-binary CT verification, and open questions |
+| [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | Cryptanalytic findings, scaling bounds, ruled-out design branches, and experiment run provenance |
 
 ## License
 
-[MIT](https://www.google.com/search?q=LICENSE)
+[MIT](LICENSE)
