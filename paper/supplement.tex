@@ -1,0 +1,1487 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+\documentclass[
+  12pt,
+  letterpaper,
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\newenvironment{Shaded}{}{}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.49,0.56,0.16}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.53,0.00,0.00}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.56,0.13,0.00}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.73,0.13,0.13}{\textit{#1}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.02,0.16,0.49}{#1}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{\textbf{#1}}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.40,0.40,0.40}{#1}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.74,0.48,0.00}{#1}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.73,0.40,0.53}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.10,0.09,0.49}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{fvextra}
+\setmonofont{DejaVuSansMono.ttf}[Path=fonts/]
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}
+\AddToHook{begindocument/end}{\renewcommand{\formalrunningtitle}{Isograph Computational Supplement}}
+\usepackage{fancyhdr}
+\usepackage{orcidlink}
+\pagestyle{fancy}
+\fancyhf{}
+\makeatletter
+\AtBeginDocument{%
+  \protected@edef\formalrunningtitle{\@title}%
+  \fancyhead[R]{\footnotesize\formalrunningtitle\quad\textbf{\thepage}}%
+}
+\makeatother
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+}
+\skip\footins=\dimexpr\skip\footins\relax plus 1fil
+\makeatletter
+\def\@fnsymbol#1{\ensuremath{\ifcase#1\or \dagger\or \ddagger\or \mathsection\or \mathparagraph\or \|\or **\or \dagger\dagger\or \ddagger\ddagger\else\@ctrerr\fi}}
+\makeatother
+
+% Common Physics & Math Macros
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\tr}{\operatorname{Tr}}
+\newcommand{\bra}[1]{\langle #1 |}
+\newcommand{\ket}[1]{| #1 \rangle}
+\newcommand{\braket}[2]{\langle #1 | #2 \rangle}
+\newcommand{\expectation}[1]{\langle #1 \rangle}
+\newcommand{\vvec}[1]{\vec{#1}}
+
+% Fix XeLaTeX / unicode-math \neq font glyph extraction issue
+% In unicode-math \ne is defined as \neq; do not do \let\neq\ne as it forms an infinite circular loop.
+
+% Allow line breaking at underscores in texttt and inline identifiers
+\renewcommand{\_}{\textunderscore\allowbreak}
+
+% Prevent float overruns past section boundaries
+\usepackage{placeins}
+
+% Table layout, inter-row vertical separation, and typography
+\usepackage{booktabs}
+\usepackage{array}
+\renewcommand{\arraystretch}{1.25}
+
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={Computational Supplement to ``Isograph: Binary Public-Key Encryption from High-Girth Planted Covers over GF(2)'': Complete Lean 4 + Mathlib Formalization},
+  pdfauthor={R. Fisher },
+  colorlinks=true,
+  linkcolor={Maroon},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={Blue},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Computational Supplement to ``Isograph: Binary Public-Key
+Encryption from High-Girth Planted Covers over GF(2)'': Complete Lean 4
++ Mathlib Formalization}
+\author{R. Fisher
+\orcidlink{0009-0006-2441-3282}\texorpdfstring{\\[0.35em]{\small Braid Dynamics Applied Research Group}}{}}
+\date{December 6, 2026}
+
+\begin{document}
+\maketitle
+
+{
+\setcounter{tocdepth}{1}
+\tableofcontents
+}
+\section{S1. Verification Environment \& Build
+Configuration}\label{s1.-verification-environment-build-configuration}
+
+Use the Lean version in \texttt{lean-toolchain} and the Mathlib revision
+in \texttt{lakefile.toml}.
+
+\subsection{Testbed and Reproduction
+Commands}\label{testbed-and-reproduction-commands}
+
+The local desktop workstation has an AMD Ryzen 5 5500 with 12 logical
+processors and runs Microsoft Windows 26H2 (build 26300.9974). The
+installed compiler reports
+\texttt{rustc\ 1.100.1\ (20ddd0171\ 2026-11-25)}. The reported Timecop
+audit used Linux (\texttt{x86\_64-unknown-linux-gnu}),
+\texttt{rustc\ 1.100.1}, and Valgrind 3.22.0.
+
+Run the Rust benchmarks and DudeCT from the project root.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}example}\NormalTok{ bench}
+\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect}
+\end{Highlighting}
+\end{Shaded}
+
+Run the Timecop audit from the project root on Linux.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\VariableTok{CARGO\_PROFILE\_RELEASE\_DEBUG}\OperatorTok{=}\NormalTok{2 }\ExtensionTok{cargo}\NormalTok{ build }\AttributeTok{{-}{-}release} \DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}example}\NormalTok{ ct\_valgrind}
+\FunctionTok{valgrind} \AttributeTok{{-}{-}tool}\OperatorTok{=}\NormalTok{memcheck }\AttributeTok{{-}{-}error{-}exitcode}\OperatorTok{=}\NormalTok{1 }\AttributeTok{{-}{-}track{-}origins}\OperatorTok{=}\NormalTok{yes }\DataTypeTok{\textbackslash{}}
+\NormalTok{  rust/target/release/examples/ct\_valgrind}
+\end{Highlighting}
+\end{Shaded}
+
+Run the Lean verification from the directory containing
+\texttt{lakefile.toml}. The cache command fetches prebuilt Mathlib
+artifacts. The last command reproduces the audit in Section S7.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ExtensionTok{lake}\NormalTok{ exe cache get}
+\ExtensionTok{lake}\NormalTok{ build}
+\ExtensionTok{lake}\NormalTok{ env lean CheckAxioms.lean}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{\texorpdfstring{\texttt{lean-toolchain}}{lean-toolchain}}\label{lean-toolchain}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{leanprover/lean4:v4.36.0}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{\texorpdfstring{\texttt{lakefile.toml}}{lakefile.toml}}\label{lakefile.toml}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DataTypeTok{name} \OperatorTok{=} \StringTok{"isograph{-}formal"}
+\DataTypeTok{version} \OperatorTok{=} \StringTok{"0.1.0"}
+\DataTypeTok{defaultTargets} \OperatorTok{=} \OperatorTok{[}\StringTok{"Formal"}\OperatorTok{]}
+
+\KeywordTok{[[require]]}
+\DataTypeTok{name} \OperatorTok{=} \StringTok{"mathlib"}
+\DataTypeTok{scope} \OperatorTok{=} \StringTok{"leanprover{-}community"}
+\DataTypeTok{git} \OperatorTok{=} \StringTok{"https://github.com/leanprover{-}community/mathlib4.git"}
+\DataTypeTok{rev} \OperatorTok{=} \StringTok{"fc4f59e577feb1a4956671bc04ac18aaaf8cd842"}
+
+\KeywordTok{[[lean\_lib]]}
+\DataTypeTok{name} \OperatorTok{=} \StringTok{"Formal"}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{\texorpdfstring{\texttt{Formal.lean}}{Formal.lean}}\label{formal.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{public import Formal.GraphKernel}
+\NormalTok{public import Formal.Projection}
+\NormalTok{public import Formal.ScalingWall}
+\NormalTok{public import Formal.WireCodec}
+\NormalTok{public import Formal.FieldCT}
+\end{Highlighting}
+\end{Shaded}
+
+\section{S2. Host Incidence-Matrix
+Kernels}\label{s2.-host-incidence-matrix-kernels}
+
+This module formalizes Theorem 2 of the main paper.
+
+\subsection{\texorpdfstring{\texttt{Formal/GraphKernel.lean}}{Formal/GraphKernel.lean}}\label{formalgraphkernel.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{public import Mathlib.Data.Matrix.Mul}
+\NormalTok{public import Mathlib.Basic.Real.Basic}
+\NormalTok{public import Mathlib.Data.ZMod.Basic}
+\NormalTok{import Mathlib.Tactic.FinCases}
+\NormalTok{import Mathlib.Tactic.LinearCombination}
+
+\NormalTok{public section}
+
+\NormalTok{open scoped BigOperators}
+
+\NormalTok{namespace Isograph}
+
+\NormalTok{variable \{k E : ℕ\}}
+
+\NormalTok{@[expose] def incidenceMatrix (R : Type*) [Semiring R] (edges : Fin E → Fin k × Fin k) :}
+\NormalTok{    Matrix (Fin k) (Fin E) R :=}
+\NormalTok{  fun v e =\textgreater{} (if v = (edges e).1 then 1 else 0) + (if v = (edges e).2 then 1 else 0)}
+
+\NormalTok{inductive Walk (edges : Fin E → Fin k × Fin k) : ℕ → Fin k → Fin k → Prop}
+\NormalTok{  | nil (u) : Walk edges 0 u u}
+\NormalTok{  | step \{len u v w\} (e : Fin E)}
+\NormalTok{      (he : (edges e = (u, v)) ∨ (edges e = (v, u)))}
+\NormalTok{      (tail : Walk edges len v w) : Walk edges (len + 1) u w}
+
+\NormalTok{variable \{edges : Fin E → Fin k × Fin k\}}
+
+\NormalTok{private theorem incidence\_vecMul\_apply \{R : Type*\} [Semiring R]}
+\NormalTok{    (w : Fin k → R) (e : Fin E) :}
+\NormalTok{    (Matrix.vecMul w (incidenceMatrix R edges)) e = w (edges e).1 + w (edges e).2 := by}
+\NormalTok{  simp [Matrix.vecMul, dotProduct, incidenceMatrix, mul\_add, Finset.sum\_add\_distrib, mul\_ite]}
+
+\NormalTok{private theorem Walk.values\_eq \{u v : Fin k\} \{len : ℕ\} (p : Walk edges len u v)}
+\NormalTok{    \{A : Type*\} (f : Fin k → A) (edge\_eq : ∀ e, f (edges e).1 = f (edges e).2) :}
+\NormalTok{    f u = f v := by}
+\NormalTok{  induction p with}
+\NormalTok{  | nil =\textgreater{} rfl}
+\NormalTok{  | step e he \_ ih =\textgreater{}}
+\NormalTok{      have h := edge\_eq e}
+\NormalTok{      rcases he with he | he}
+\NormalTok{      · exact Eq.trans (by simpa [he] using h) ih}
+\NormalTok{      · exact Eq.trans (by simpa [he] using h.symm) ih}
+
+\NormalTok{theorem connected\_f2\_left\_kernel\_trivial}
+\NormalTok{    (connected : ∀ u v : Fin k, ∃ len, Walk edges len u v)}
+\NormalTok{    (w : Fin k → ZMod 2) (hw : Matrix.vecMul w (incidenceMatrix (ZMod 2) edges) = 0) :}
+\NormalTok{    ∀ u v, w u = w v := by}
+\NormalTok{  intro u v}
+\NormalTok{  obtain ⟨\_, p⟩ := connected u v}
+\NormalTok{  apply p.values\_eq w}
+\NormalTok{  intro e}
+\NormalTok{  have h := congrFun hw e}
+\NormalTok{  rw [incidence\_vecMul\_apply] at h}
+\NormalTok{  change w (edges e).1 + w (edges e).2 = 0 at h}
+\NormalTok{  have add\_eq\_zero (a b : ZMod 2) : a + b = 0 → a = b := by}
+\NormalTok{    have all : ∀ a b : ZMod 2, a + b = 0 → a = b := by decide}
+\NormalTok{    exact all a b}
+\NormalTok{  exact add\_eq\_zero \_ \_ h}
+
+\NormalTok{theorem connected\_f2\_left\_kernel\_iff}
+\NormalTok{    (connected : ∀ u v : Fin k, ∃ len, Walk edges len u v)}
+\NormalTok{    (w : Fin k → ZMod 2) :}
+\NormalTok{    Matrix.vecMul w (incidenceMatrix (ZMod 2) edges) = 0 ↔ w = 0 ∨ w = 1 := by}
+\NormalTok{  constructor}
+\NormalTok{  · intro hw}
+\NormalTok{    by\_cases hk : k = 0}
+\NormalTok{    · subst k}
+\NormalTok{      exact Or.inl (funext fun i =\textgreater{} Fin.elim0 i)}
+\NormalTok{    · let v : Fin k := ⟨0, Nat.pos\_of\_ne\_zero hk⟩}
+\NormalTok{      have h := connected\_f2\_left\_kernel\_trivial connected w hw}
+\NormalTok{      have he : w v = 0 ∨ w v = 1 := by}
+\NormalTok{        have all : ∀ a : ZMod 2, a = 0 ∨ a = 1 := by decide}
+\NormalTok{        exact all (w v)}
+\NormalTok{      rcases he with he | he}
+\NormalTok{      · exact Or.inl (funext fun i =\textgreater{} (h i v).trans he)}
+\NormalTok{      · exact Or.inr (funext fun i =\textgreater{} (h i v).trans he)}
+\NormalTok{  · rintro (rfl | rfl)}
+\NormalTok{    · exact Matrix.zero\_vecMul \_}
+\NormalTok{    · funext e}
+\NormalTok{      rw [incidence\_vecMul\_apply]}
+\NormalTok{      change (1 : ZMod 2) + 1 = 0}
+\NormalTok{      decide}
+
+\NormalTok{private theorem Walk.alternates \{u v : Fin k\} \{len : ℕ\} (p : Walk edges len u v)}
+\NormalTok{    (w : Fin k → ℝ) (edge\_zero : ∀ e, w (edges e).1 + w (edges e).2 = 0) :}
+\NormalTok{    w u = if len \% 2 = 0 then w v else {-}w v := by}
+\NormalTok{  induction p with}
+\NormalTok{  | nil =\textgreater{} simp}
+\NormalTok{  | @step len u v z e he \_ ih =\textgreater{}}
+\NormalTok{      have hz : w u + w v = 0 := by}
+\NormalTok{        have hh := edge\_zero e}
+\NormalTok{        rcases he with he | he}
+\NormalTok{        · simpa [he] using hh}
+\NormalTok{        · simpa [he, add\_comm] using hh}
+\NormalTok{      by\_cases hp : len \% 2 = 0}
+\NormalTok{      · have hn : (len + 1) \% 2 ≠ 0 := by omega}
+\NormalTok{        simp [hp] at ih}
+\NormalTok{        rw [ite\_eq\_right hn]}
+\NormalTok{        linear\_combination hz {-} ih}
+\NormalTok{      · have hn : (len + 1) \% 2 = 0 := by omega}
+\NormalTok{        simp [hp] at ih}
+\NormalTok{        rw [ite\_eq\_left hn]}
+\NormalTok{        linear\_combination hz {-} ih}
+
+\NormalTok{theorem connected\_nonbipartite\_real\_left\_kernel\_zero}
+\NormalTok{    (connected : ∀ u v : Fin k, ∃ len, Walk edges len u v)}
+\NormalTok{    (odd : ∃ u len, len \% 2 = 1 ∧ Walk edges len u u)}
+\NormalTok{    (w : Fin k → ℝ) (hw : Matrix.vecMul w (incidenceMatrix ℝ edges) = 0) : w = 0 := by}
+\NormalTok{  have edge\_zero (e : Fin E) : w (edges e).1 + w (edges e).2 = 0 := by}
+\NormalTok{    rw [← incidence\_vecMul\_apply, hw]}
+\NormalTok{    rfl}
+\NormalTok{  obtain ⟨u, len, hlen, cycle⟩ := odd}
+\NormalTok{  have hu := cycle.alternates w edge\_zero}
+\NormalTok{  rw [ite\_eq\_right (by omega)] at hu}
+\NormalTok{  have hu0 : w u = 0 := by linear\_combination hu / 2}
+\NormalTok{  funext v}
+\NormalTok{  obtain ⟨\_, p⟩ := connected v u}
+\NormalTok{  simpa [hu0] using p.alternates w edge\_zero}
+
+\NormalTok{theorem bipartite\_has\_nonzero\_real\_left\_kernel (c : Fin k → Bool)}
+\NormalTok{    (hc : ∀ e, c (edges e).1 ≠ c (edges e).2) (hk : 0 \textless{} k) :}
+\NormalTok{    let w : Fin k → ℝ := fun v =\textgreater{} if c v then 1 else {-}1}
+\NormalTok{    w ≠ 0 ∧ Matrix.vecMul w (incidenceMatrix ℝ edges) = 0 := by}
+\NormalTok{  dsimp only}
+\NormalTok{  constructor}
+\NormalTok{  · intro h}
+\NormalTok{    have hv := congrFun h (⟨0, hk⟩ : Fin k)}
+\NormalTok{    change (if c ⟨0, hk⟩ then (1 : ℝ) else {-}1) = 0 at hv}
+\NormalTok{    split at hv \textless{};\textgreater{} norm\_num at hv}
+\NormalTok{  · funext e}
+\NormalTok{    rw [incidence\_vecMul\_apply]}
+\NormalTok{    have he := hc e}
+\NormalTok{    cases h₁ : c (edges e).1 \textless{};\textgreater{} cases h₂ : c (edges e).2 \textless{};\textgreater{}}
+\NormalTok{      simp\_all}
+
+\NormalTok{end Isograph}
+\end{Highlighting}
+\end{Shaded}
+
+\section{S3. Projection Cancellation and Bernoulli
+Piling-Up}\label{s3.-projection-cancellation-and-bernoulli-piling-up}
+
+This module formalizes Lemma 1 and Proposition 1 of the main paper.
+
+\subsection{\texorpdfstring{\texttt{Formal/Projection.lean}}{Formal/Projection.lean}}\label{formalprojection.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{public import Mathlib.Algebra.BigOperators.Ring.Finset}
+\NormalTok{public import Mathlib.Data.Matrix.Mul}
+\NormalTok{public import Mathlib.Basic.Real.Basic}
+\NormalTok{public import Mathlib.Data.ZMod.Basic}
+\NormalTok{import Mathlib.Tactic.FinCases}
+\NormalTok{import Mathlib.Tactic.Linarith}
+\NormalTok{import Mathlib.Tactic.Ring}
+
+\NormalTok{public section}
+
+\NormalTok{open scoped BigOperators}
+
+\NormalTok{namespace Isograph}
+
+\NormalTok{theorem projection\_cancels\_mask \{L m n t d\_msg : ℕ\}}
+\NormalTok{    (V : Matrix (Fin L) (Fin m) (ZMod 2)) (H : Matrix (Fin m) (Fin n) (ZMod 2))}
+\NormalTok{    (R1 : Matrix (Fin m) (Fin t) (ZMod 2)) (P\_tilde : Matrix (Fin t) (Fin d\_msg) (ZMod 2))}
+\NormalTok{    (G\_ECC : Matrix (Fin L) (Fin d\_msg) (ZMod 2))}
+\NormalTok{    (hH : V * H = 0) (hG : V * (R1 * P\_tilde) = G\_ECC)}
+\NormalTok{    (x : Fin n → ZMod 2) (μ : Fin d\_msg → ZMod 2) (e : Fin m → ZMod 2) :}
+\NormalTok{    V.mulVec (H.mulVec x + (R1 * P\_tilde).mulVec μ + e) =}
+\NormalTok{      G\_ECC.mulVec μ + V.mulVec e := by}
+\NormalTok{  simp only [Matrix.mulVec\_add, Matrix.mulVec\_mulVec, hH, hG, Matrix.zero\_mulVec, zero\_add]}
+
+\NormalTok{private def bernWeight (η : ℝ) (b : ZMod 2) : ℝ :=}
+\NormalTok{  if b = 1 then η else 1 {-} η}
+
+\NormalTok{def bernProb \{k : ℕ\} (η : ℝ) (v : Fin k → ZMod 2) : ℝ :=}
+\NormalTok{  ∏ i, bernWeight η (v i)}
+
+\NormalTok{private def parityChar (b : ZMod 2) : ℝ :=}
+\NormalTok{  if b = 0 then 1 else {-}1}
+
+\NormalTok{private theorem parityChar\_add (a b : ZMod 2) :}
+\NormalTok{    parityChar (a + b) = parityChar a * parityChar b := by}
+\NormalTok{  have cases₂ : ∀ b : ZMod 2, b = 0 ∨ b = 1 := by decide}
+\NormalTok{  have h : (0 : ZMod 2) ≠ 1 := by decide}
+\NormalTok{  have h11 : (1 : ZMod 2) + 1 = 0 := by decide}
+\NormalTok{  rcases cases₂ a with rfl | rfl \textless{};\textgreater{} rcases cases₂ b with rfl | rfl \textless{};\textgreater{}}
+\NormalTok{    simp [parityChar, h.symm, h11]}
+
+\NormalTok{private theorem parityChar\_sum \{ι : Type*\} (s : Finset ι) (v : ι → ZMod 2) :}
+\NormalTok{    parityChar (∑ i ∈ s, v i) = ∏ i ∈ s, parityChar (v i) := by}
+\NormalTok{  classical}
+\NormalTok{  induction s using Finset.induction\_on with}
+\NormalTok{  | empty =\textgreater{} simp [parityChar]}
+\NormalTok{  | insert a s ha ih =\textgreater{}}
+\NormalTok{    rw [Finset.sum\_insert ha, Finset.prod\_insert ha, parityChar\_add, ih]}
+
+\NormalTok{private theorem sum\_zmod\_two (f : ZMod 2 → ℝ) : (∑ b, f b) = f 0 + f 1 := by}
+\NormalTok{  classical}
+\NormalTok{  have h : (Finset.univ : Finset (ZMod 2)) = \{0, 1\} := by decide}
+\NormalTok{  rw [h]}
+\NormalTok{  have hn : (0 : ZMod 2) ≠ 1 := by decide}
+\NormalTok{  simp [hn]}
+
+\NormalTok{theorem bernProb\_normalized (η : ℝ) (k : ℕ) :}
+\NormalTok{    ∑ v : Fin k → ZMod 2, bernProb η v = 1 := by}
+\NormalTok{  unfold bernProb}
+\NormalTok{  rw [← Fintype.prod\_sum (fun (\_ : Fin k) b =\textgreater{} bernWeight η b)]}
+\NormalTok{  simp only [sum\_zmod\_two]}
+\NormalTok{  have h : (0 : ZMod 2) ≠ 1 := by decide}
+\NormalTok{  simp [bernWeight, h]}
+
+\NormalTok{theorem bernoulli\_parity\_character\_sum (η : ℝ) (k : ℕ) :}
+\NormalTok{    ∑ v : Fin k → ZMod 2, bernProb η v * (if (∑ i, v i) = 0 then 1 else {-}1) =}
+\NormalTok{      (1 {-} 2 * η) \^{} k := by}
+\NormalTok{  change ∑ v : Fin k → ZMod 2, bernProb η v * parityChar (∑ i, v i) = \_}
+\NormalTok{  simp only [bernProb, parityChar\_sum, ← Finset.prod\_mul\_distrib]}
+\NormalTok{  rw [← Fintype.prod\_sum (fun (\_ : Fin k) b =\textgreater{} bernWeight η b * parityChar b)]}
+\NormalTok{  simp only [sum\_zmod\_two]}
+\NormalTok{  have h : (0 : ZMod 2) ≠ 1 := by decide}
+\NormalTok{  have hsum : bernWeight η 0 * parityChar 0 + bernWeight η 1 * parityChar 1 = 1 {-} 2 * η := by}
+\NormalTok{    simp [bernWeight, parityChar, h, h.symm]}
+\NormalTok{    ring}
+\NormalTok{  rw [hsum]}
+\NormalTok{  simp}
+
+\NormalTok{theorem bernoulli\_xor\_piling\_up (η : ℝ) (k : ℕ) :}
+\NormalTok{    ∑ v : Fin k → ZMod 2, (if (∑ i, v i) = 1 then bernProb η v else 0) =}
+\NormalTok{      (1 {-} (1 {-} 2 * η) \^{} k) / 2 := by}
+\NormalTok{  have hpoint (b : ZMod 2) (p : ℝ) :}
+\NormalTok{      p * parityChar b = p {-} 2 * (if b = 1 then p else 0) := by}
+\NormalTok{    have h : (0 : ZMod 2) ≠ 1 := by decide}
+\NormalTok{    have cases₂ : ∀ b : ZMod 2, b = 0 ∨ b = 1 := by decide}
+\NormalTok{    rcases cases₂ b with rfl | rfl}
+\NormalTok{    · simp [parityChar, h]}
+\NormalTok{    · simp [parityChar, h.symm]}
+\NormalTok{      ring}
+\NormalTok{  have hchar := bernoulli\_parity\_character\_sum η k}
+\NormalTok{  change ∑ v : Fin k → ZMod 2, bernProb η v * parityChar (∑ i, v i) = \_ at hchar}
+\NormalTok{  simp\_rw [hpoint] at hchar}
+\NormalTok{  rw [Finset.sum\_sub\_distrib, ← Finset.mul\_sum, bernProb\_normalized] at hchar}
+\NormalTok{  linarith}
+
+\NormalTok{end Isograph}
+\end{Highlighting}
+\end{Shaded}
+
+\section{S4. Single-Projection Quadratic Scaling
+Wall}\label{s4.-single-projection-quadratic-scaling-wall}
+
+This module formalizes Theorem 1 of the main paper.
+
+\subsection{\texorpdfstring{\texttt{Formal/ScalingWall.lean}}{Formal/ScalingWall.lean}}\label{formalscalingwall.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{public import Mathlib.Analysis.SpecialFunctions.Log.Basic}
+\NormalTok{public import Mathlib.Algebra.Order.Ring.Pow}
+\NormalTok{import Mathlib.Tactic.Linarith}
+\NormalTok{import Mathlib.Tactic.Positivity}
+\NormalTok{import Mathlib.Tactic.Ring}
+
+\NormalTok{public section}
+
+\NormalTok{namespace Isograph}
+
+\NormalTok{theorem single\_projection\_quadratic\_wall\_log}
+\NormalTok{    (lam η ρ₀ c₁ c₃ m : ℝ) (k : ℕ)}
+\NormalTok{    (hlam : 0 ≤ lam) (hη : 0 ≤ η) (hη\textquotesingle{} : 2 * η ≤ 1)}
+\NormalTok{    (hρ : 0 \textless{} ρ₀) (hρ\textquotesingle{} : ρ₀ \textless{} 1) (hc₁ : 0 ≤ c₁) (hm : 0 ≤ m)}
+\NormalTok{    (hweight : c₁ * lam ≤ (k : ℝ)) (hbias : ρ₀ ≤ (1 {-} 2 * η) \^{} k)}
+\NormalTok{    (hnoise : c₃ * lam ≤ m * η) :}
+\NormalTok{    2 * c₁ * c₃ * lam \^{} 2 / Real.log (1 / ρ₀) ≤ m := by}
+\NormalTok{  have hexp : 1 {-} 2 * η ≤ Real.exp ({-}2 * η) := by}
+\NormalTok{    linarith [Real.add\_one\_le\_exp ({-}2 * η)]}
+\NormalTok{  have hp := hbias.trans (pow\_le\_pow\_left₀ (by linarith) hexp k)}
+\NormalTok{  rw [← Real.exp\_nat\_mul] at hp}
+\NormalTok{  have hlog := Real.log\_le\_log hρ hp}
+\NormalTok{  rw [Real.log\_exp] at hlog}
+\NormalTok{  have hden : Real.log (1 / ρ₀) = {-}Real.log ρ₀ := by}
+\NormalTok{    rw [Real.log\_div one\_ne\_zero hρ.ne\textquotesingle{}, Real.log\_one, zero\_sub]}
+\NormalTok{  have hdenpos : 0 \textless{} Real.log (1 / ρ₀) := by}
+\NormalTok{    rw [hden, neg\_pos]}
+\NormalTok{    exact Real.log\_neg hρ hρ\textquotesingle{}}
+\NormalTok{  apply (div\_le\_iff₀ hdenpos).mpr}
+\NormalTok{  calc}
+\NormalTok{    2 * c₁ * c₃ * lam \^{} 2 = (2 * (c₁ * lam)) * (c₃ * lam) := by ring}
+\NormalTok{    \_ ≤ (2 * (c₁ * lam)) * (m * η) := mul\_le\_mul\_of\_nonneg\_left hnoise (by positivity)}
+\NormalTok{    \_ ≤ (2 * (k : ℝ)) * (m * η) := mul\_le\_mul\_of\_nonneg\_right (by linarith) (by positivity)}
+\NormalTok{    \_ = m * (2 * (k : ℝ) * η) := by ring}
+\NormalTok{    \_ ≤ m * Real.log (1 / ρ₀) := mul\_le\_mul\_of\_nonneg\_left (by rw [hden]; linarith) hm}
+
+\NormalTok{theorem single\_projection\_quadratic\_wall\_alg}
+\NormalTok{    (lam η ρ₀ c₁ c₃ m : ℝ) (k : ℕ)}
+\NormalTok{    (hlam : 0 ≤ lam) (hη : 0 ≤ η) (hη\textquotesingle{} : 2 * η ≤ 1)}
+\NormalTok{    (hρ : 0 ≤ ρ₀) (hρ\textquotesingle{} : ρ₀ \textless{} 1) (hc₁ : 0 ≤ c₁) (hm : 0 ≤ m)}
+\NormalTok{    (hweight : c₁ * lam ≤ (k : ℝ)) (hbias : ρ₀ ≤ (1 {-} 2 * η) \^{} k)}
+\NormalTok{    (hnoise : c₃ * lam ≤ m * η) :}
+\NormalTok{    2 * ρ₀ * c₁ * c₃ * lam \^{} 2 / (1 {-} ρ₀) ≤ m := by}
+\NormalTok{  let a : ℝ := 2 * η}
+\NormalTok{  have ha : 0 ≤ a := by dsimp [a]; positivity}
+\NormalTok{  have hb : 0 ≤ 1 {-} a := by dsimp [a]; linarith}
+\NormalTok{  have hfactor : (1 + (k : ℝ) * a) * (1 {-} a) \^{} k ≤ 1 := by}
+\NormalTok{    calc}
+\NormalTok{      \_ ≤ (1 + a) \^{} k * (1 {-} a) \^{} k :=}
+\NormalTok{        mul\_le\_mul\_of\_nonneg\_right (one\_add\_mul\_le\_pow (by linarith) k) (pow\_nonneg hb \_)}
+\NormalTok{      \_ = ((1 + a) * (1 {-} a)) \^{} k := (mul\_pow \_ \_ \_).symm}
+\NormalTok{      \_ ≤ 1 \^{} k := pow\_le\_pow\_left₀ (mul\_nonneg (by linarith) hb) (by nlinarith) \_}
+\NormalTok{      \_ = 1 := one\_pow \_}
+\NormalTok{  have hproduct := (mul\_le\_mul\_of\_nonneg\_left hbias}
+\NormalTok{    (show 0 ≤ 1 + (k : ℝ) * a by positivity)).trans hfactor}
+\NormalTok{  have hbound : (2 * ρ₀ * (k : ℝ)) * η ≤ 1 {-} ρ₀ := by}
+\NormalTok{    dsimp [a] at hproduct}
+\NormalTok{    linarith only [hproduct]}
+\NormalTok{  apply (div\_le\_iff₀ (sub\_pos.mpr hρ\textquotesingle{})).mpr}
+\NormalTok{  calc}
+\NormalTok{    2 * ρ₀ * c₁ * c₃ * lam \^{} 2 = (2 * ρ₀ * (c₁ * lam)) * (c₃ * lam) := by ring}
+\NormalTok{    \_ ≤ (2 * ρ₀ * (c₁ * lam)) * (m * η) := mul\_le\_mul\_of\_nonneg\_left hnoise (by positivity)}
+\NormalTok{    \_ ≤ (2 * ρ₀ * (k : ℝ)) * (m * η) :=}
+\NormalTok{      mul\_le\_mul\_of\_nonneg\_right (mul\_le\_mul\_of\_nonneg\_left hweight (by positivity)) (by positivity)}
+\NormalTok{    \_ = m * ((2 * ρ₀ * (k : ℝ)) * η) := by ring}
+\NormalTok{    \_ ≤ m * (1 {-} ρ₀) := mul\_le\_mul\_of\_nonneg\_left hbound hm}
+
+\NormalTok{end Isograph}
+\end{Highlighting}
+\end{Shaded}
+
+\section{S5. Combinadic Ranking Bijection and Elias-Fano
+Injectivity}\label{s5.-combinadic-ranking-bijection-and-elias-fano-injectivity}
+
+This module formalizes Proposition 3 of the main paper.
+
+\subsection{\texorpdfstring{\texttt{Formal/WireCodec.lean}}{Formal/WireCodec.lean}}\label{formalwirecodec.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{public import Mathlib.Data.Nat.Choose.Basic}
+\NormalTok{public import Mathlib.Order.Fin.Basic}
+\NormalTok{public import Mathlib.Order.Monotone.Basic}
+\NormalTok{public import Mathlib.Order.Prod.Lex.Basic}
+
+\NormalTok{public section}
+
+\NormalTok{namespace Isograph}
+
+\NormalTok{theorem binom2\_eq\_choose (x : ℕ) : x * (x {-} 1) / 2 = x.choose 2 :=}
+\NormalTok{  (Nat.choose\_two\_right x).symm}
+
+\NormalTok{theorem binom3\_eq\_choose (x : ℕ) : x * (x {-} 1) * (x {-} 2) / 6 = x.choose 3 := by}
+\NormalTok{  have h := Nat.descFactorial\_eq\_factorial\_mul\_choose x 3}
+\NormalTok{  rw [Nat.descFactorial\_succ x 2, Nat.descFactorial\_succ x 1, Nat.descFactorial\_one] at h}
+\NormalTok{  change (x {-} 2) * ((x {-} 1) * x) = 6 * x.choose 3 at h}
+\NormalTok{  rw [show x * (x {-} 1) * (x {-} 2) = (x {-} 2) * ((x {-} 1) * x) by ac\_rfl, h]}
+\NormalTok{  omega}
+
+\NormalTok{@[expose] def StrictTriple (n : ℕ) :=}
+\NormalTok{  \{ t : Fin n × Fin n × Fin n // t.1 \textless{} t.2.1 ∧ t.2.1 \textless{} t.2.2 \}}
+
+\NormalTok{open Prod.Lex in}
+\NormalTok{@[expose] def tripleKey \{n : ℕ\} (t : StrictTriple n) : Fin n ×ₗ (Fin n ×ₗ Fin n) :=}
+\NormalTok{  toLex (t.val.1, toLex t.val.2)}
+
+\NormalTok{instance \{n : ℕ\} : LinearOrder (StrictTriple n) :=}
+\NormalTok{  LinearOrder.lift\textquotesingle{} tripleKey (fun \_ \_ h =\textgreater{} Subtype.ext h)}
+
+\NormalTok{@[expose] def lexRank (n : ℕ) (t : StrictTriple n) : ℕ :=}
+\NormalTok{  n.choose 3 {-} 1 {-}}
+\NormalTok{    ((n {-} 1 {-} t.val.1.val).choose 3 + (n {-} 1 {-} t.val.2.1.val).choose 2 +}
+\NormalTok{      (n {-} 1 {-} t.val.2.2.val))}
+
+\NormalTok{private theorem choose2\_succ (b : ℕ) : (b + 1).choose 2 = b.choose 2 + b := by}
+\NormalTok{  rw [Nat.choose\_succ\_succ\textquotesingle{}, Nat.choose\_one\_right, Nat.add\_comm]}
+
+\NormalTok{private theorem choose3\_succ (a : ℕ) : (a + 1).choose 3 = a.choose 3 + a.choose 2 := by}
+\NormalTok{  rw [Nat.choose\_succ\_succ\textquotesingle{}, Nat.add\_comm]}
+
+\NormalTok{private theorem dual\_lt\_next \{a b c : ℕ\} (hba : b \textless{} a) (hcb : c \textless{} b) :}
+\NormalTok{    a.choose 3 + b.choose 2 + c \textless{} (a + 1).choose 3 := by}
+\NormalTok{  have h := Nat.choose\_le\_choose 2 (show b + 1 ≤ a by omega)}
+\NormalTok{  rw [choose2\_succ] at h}
+\NormalTok{  rw [choose3\_succ]}
+\NormalTok{  omega}
+
+\NormalTok{private theorem reflected\_order \{n : ℕ\} (t : StrictTriple n) :}
+\NormalTok{    n {-} 1 {-} t.val.2.1.val \textless{} n {-} 1 {-} t.val.1.val ∧}
+\NormalTok{    n {-} 1 {-} t.val.2.2.val \textless{} n {-} 1 {-} t.val.2.1.val := by}
+\NormalTok{  have h₁ : t.val.1.val \textless{} t.val.2.1.val := t.property.1}
+\NormalTok{  have h₂ : t.val.2.1.val \textless{} t.val.2.2.val := t.property.2}
+\NormalTok{  have h₃ := t.val.2.2.isLt}
+\NormalTok{  omega}
+
+\NormalTok{private theorem dual\_lt\_universe \{n : ℕ\} (t : StrictTriple n) :}
+\NormalTok{    (n {-} 1 {-} t.val.1.val).choose 3 + (n {-} 1 {-} t.val.2.1.val).choose 2 +}
+\NormalTok{      (n {-} 1 {-} t.val.2.2.val) \textless{} n.choose 3 := by}
+\NormalTok{  have hn := t.val.1.isLt}
+\NormalTok{  have h := Nat.choose\_le\_choose 3 (show (n {-} 1 {-} t.val.1.val) + 1 ≤ n by omega)}
+\NormalTok{  exact (dual\_lt\_next (reflected\_order t).1 (reflected\_order t).2).trans\_le h}
+
+\NormalTok{theorem lexRank\_lt \{n : ℕ\} (t : StrictTriple n) : lexRank n t \textless{} n.choose 3 := by}
+\NormalTok{  have h := dual\_lt\_universe t}
+\NormalTok{  unfold lexRank}
+\NormalTok{  omega}
+
+\NormalTok{theorem lexRank\_strictMono (n : ℕ) : StrictMono (lexRank n) := by}
+\NormalTok{  intro s t hst}
+\NormalTok{  change tripleKey s \textless{} tripleKey t at hst}
+\NormalTok{  have hs := dual\_lt\_universe s}
+\NormalTok{  have ht := dual\_lt\_universe t}
+\NormalTok{  obtain ⟨hba, hcb⟩ := reflected\_order t}
+\NormalTok{  simp only [tripleKey, Prod.Lex.toLex\_lt\_toLex] at hst}
+\NormalTok{  dsimp [lexRank]}
+\NormalTok{  rcases hst with h₀ | ⟨h₀, h₁ | ⟨h₁, h₂⟩⟩}
+\NormalTok{  · have hh : t.val.1.val + 1 ≤ n := t.val.1.isLt}
+\NormalTok{    have he : s.val.1.val \textless{} t.val.1.val := h₀}
+\NormalTok{    have h := (dual\_lt\_next hba hcb).trans\_le}
+\NormalTok{      (Nat.choose\_le\_choose 3 (show n {-} 1 {-} t.val.1.val + 1 ≤ n {-} 1 {-} s.val.1.val by omega))}
+\NormalTok{    omega}
+\NormalTok{  · have hh := t.val.2.1.isLt}
+\NormalTok{    have he : s.val.2.1.val \textless{} t.val.2.1.val := h₁}
+\NormalTok{    have h := Nat.choose\_le\_choose 2}
+\NormalTok{      (show n {-} 1 {-} t.val.2.1.val + 1 ≤ n {-} 1 {-} s.val.2.1.val by omega)}
+\NormalTok{    rw [choose2\_succ] at h}
+\NormalTok{    have hv := congrArg Fin.val h₀}
+\NormalTok{    rw [hv] at hs ⊢}
+\NormalTok{    omega}
+\NormalTok{  · have hh := t.val.2.2.isLt}
+\NormalTok{    have he : s.val.2.2.val \textless{} t.val.2.2.val := h₂}
+\NormalTok{    have h₀ := congrArg Fin.val h₀}
+\NormalTok{    have h₁ := congrArg Fin.val h₁}
+\NormalTok{    rw [h₀, h₁] at hs ⊢}
+\NormalTok{    omega}
+
+\NormalTok{/{-}{-} Upper{-}midpoint binary search used by the wire decoder. {-}/}
+\NormalTok{private def largestAtMost (comb : ℕ → ℕ) (target lo hi : ℕ) : ℕ :=}
+\NormalTok{  if lo \textless{} hi then}
+\NormalTok{    let mid := lo + (hi {-} lo + 1) / 2}
+\NormalTok{    if comb mid ≤ target then largestAtMost comb target mid hi}
+\NormalTok{    else largestAtMost comb target lo (mid {-} 1)}
+\NormalTok{  else lo}
+\NormalTok{termination\_by hi {-} lo}
+\NormalTok{decreasing\_by all\_goals omega}
+
+\NormalTok{private theorem largestAtMost\_spec (comb : ℕ → ℕ) (hmono : Monotone comb)}
+\NormalTok{    (target lo hi : ℕ) (hlo : lo ≤ hi) (hfit : comb lo ≤ target) :}
+\NormalTok{    let r := largestAtMost comb target lo hi}
+\NormalTok{    lo ≤ r ∧ r ≤ hi ∧ comb r ≤ target ∧ ∀ j, r \textless{} j → j ≤ hi → target \textless{} comb j := by}
+\NormalTok{  rw [largestAtMost]}
+\NormalTok{  split}
+\NormalTok{  · rename\_i hlt}
+\NormalTok{    dsimp only}
+\NormalTok{    let mid := lo + (hi {-} lo + 1) / 2}
+\NormalTok{    by\_cases hf : comb mid ≤ target}
+\NormalTok{    · rw [ite\_eq\_left (show comb (lo + (hi {-} lo + 1) / 2) ≤ target from hf)]}
+\NormalTok{      obtain ⟨hr₀, hr₁, hr₂, hr₃⟩ :=}
+\NormalTok{        largestAtMost\_spec comb hmono target mid hi (by dsimp [mid]; omega) hf}
+\NormalTok{      exact ⟨le\_trans (by dsimp [mid]; omega) hr₀, hr₁, hr₂, hr₃⟩}
+\NormalTok{    · rw [ite\_eq\_right (show ¬ comb (lo + (hi {-} lo + 1) / 2) ≤ target from hf)]}
+\NormalTok{      obtain ⟨hr₀, hr₁, hr₂, hr₃⟩ :=}
+\NormalTok{        largestAtMost\_spec comb hmono target lo (mid {-} 1) (by dsimp [mid]; omega) hfit}
+\NormalTok{      refine ⟨hr₀, le\_trans hr₁ (by dsimp [mid]; omega), hr₂, ?\_⟩}
+\NormalTok{      intro j hrj hj}
+\NormalTok{      by\_cases hjm : j ≤ mid {-} 1}
+\NormalTok{      · exact hr₃ j hrj hjm}
+\NormalTok{      · exact (lt\_of\_not\_ge hf).trans\_le (hmono (by dsimp [mid] at *; omega))}
+\NormalTok{  · exact ⟨le\_rfl, hlo, hfit, fun \_ \_ \_ =\textgreater{} by omega⟩}
+\NormalTok{termination\_by hi {-} lo}
+\NormalTok{decreasing\_by all\_goals omega}
+
+\NormalTok{private def decodeDual (n d : ℕ) (hd : d \textless{} n.choose 3) :}
+\NormalTok{    \{t : StrictTriple n // lexRank n t = n.choose 3 {-} 1 {-} d\} := by}
+\NormalTok{  have hn : 3 ≤ n := by}
+\NormalTok{    by\_contra! h}
+\NormalTok{    have hz := Nat.choose\_eq\_zero\_of\_lt h}
+\NormalTok{    omega}
+\NormalTok{  let a := largestAtMost (·.choose 3) d 2 (n {-} 1)}
+\NormalTok{  obtain ⟨ha₂, han, ha, hamax⟩ :=}
+\NormalTok{    largestAtMost\_spec (·.choose 3) (Nat.choose\_mono 3) d 2 (n {-} 1) (by omega) (by simp)}
+\NormalTok{  change 2 ≤ a at ha₂}
+\NormalTok{  change a ≤ n {-} 1 at han}
+\NormalTok{  change a.choose 3 ≤ d at ha}
+\NormalTok{  have ha\textquotesingle{} : d \textless{} (a + 1).choose 3 := by}
+\NormalTok{    by\_cases h : a + 1 ≤ n {-} 1}
+\NormalTok{    · exact hamax (a + 1) (by change a \textless{} a + 1; omega) h}
+\NormalTok{    · rwa [show a + 1 = n by omega]}
+\NormalTok{  let rem₁ := d {-} a.choose 3}
+\NormalTok{  have hrem₁ : rem₁ \textless{} a.choose 2 := by}
+\NormalTok{    rw [choose3\_succ] at ha\textquotesingle{}}
+\NormalTok{    dsimp [rem₁]}
+\NormalTok{    omega}
+\NormalTok{  let b := largestAtMost (·.choose 2) rem₁ 1 (a {-} 1)}
+\NormalTok{  obtain ⟨hb₁, hba, hb, hbmax⟩ :=}
+\NormalTok{    largestAtMost\_spec (·.choose 2) (Nat.choose\_mono 2) rem₁ 1 (a {-} 1) (by omega) (by simp)}
+\NormalTok{  change 1 ≤ b at hb₁}
+\NormalTok{  change b ≤ a {-} 1 at hba}
+\NormalTok{  change b.choose 2 ≤ rem₁ at hb}
+\NormalTok{  have hb\textquotesingle{} : rem₁ \textless{} (b + 1).choose 2 := by}
+\NormalTok{    by\_cases h : b + 1 ≤ a {-} 1}
+\NormalTok{    · exact hbmax (b + 1) (by change b \textless{} b + 1; omega) h}
+\NormalTok{    · rwa [show b + 1 = a by omega]}
+\NormalTok{  let c := rem₁ {-} b.choose 2}
+\NormalTok{  have hcb : c \textless{} b := by}
+\NormalTok{    rw [choose2\_succ] at hb\textquotesingle{}}
+\NormalTok{    dsimp [c]}
+\NormalTok{    omega}
+\NormalTok{  let t : StrictTriple n :=}
+\NormalTok{    ⟨(⟨n {-} 1 {-} a, by omega⟩, ⟨n {-} 1 {-} b, by omega⟩, ⟨n {-} 1 {-} c, by omega⟩),}
+\NormalTok{      by change n {-} 1 {-} a \textless{} n {-} 1 {-} b ∧ n {-} 1 {-} b \textless{} n {-} 1 {-} c; omega⟩}
+\NormalTok{  refine ⟨t, ?\_⟩}
+\NormalTok{  change n.choose 3 {-} 1 {-} ((n {-} 1 {-} (n {-} 1 {-} a)).choose 3 +}
+\NormalTok{    (n {-} 1 {-} (n {-} 1 {-} b)).choose 2 + (n {-} 1 {-} (n {-} 1 {-} c))) = n.choose 3 {-} 1 {-} d}
+\NormalTok{  rw [show n {-} 1 {-} (n {-} 1 {-} a) = a by omega,}
+\NormalTok{    show n {-} 1 {-} (n {-} 1 {-} b) = b by omega, show n {-} 1 {-} (n {-} 1 {-} c) = c by omega]}
+\NormalTok{  have hrem₁\_eq : rem₁ = d {-} a.choose 3 := rfl}
+\NormalTok{  have hc\_eq : c = rem₁ {-} b.choose 2 := rfl}
+\NormalTok{  omega}
+
+\NormalTok{def lexUnrank (n : ℕ) (r : Fin (n.choose 3)) : StrictTriple n :=}
+\NormalTok{  (decodeDual n (n.choose 3 {-} 1 {-} r.val) (by have := r.isLt; omega)).val}
+
+\NormalTok{theorem lexRank\_lexUnrank (n : ℕ) (r : Fin (n.choose 3)) :}
+\NormalTok{    lexRank n (lexUnrank n r) = r.val := by}
+\NormalTok{  unfold lexUnrank}
+\NormalTok{  rw [(decodeDual \_ \_ \_).property]}
+\NormalTok{  have := r.isLt}
+\NormalTok{  omega}
+
+\NormalTok{def lexRankEquiv (n : ℕ) : StrictTriple n ≃ Fin (n.choose 3) where}
+\NormalTok{  toFun t := ⟨lexRank n t, lexRank\_lt t⟩}
+\NormalTok{  invFun := lexUnrank n}
+\NormalTok{  left\_inv t := (lexRank\_strictMono n).injective (lexRank\_lexUnrank n ⟨lexRank n t, lexRank\_lt t⟩)}
+\NormalTok{  right\_inv r := Fin.ext (lexRank\_lexUnrank n r)}
+
+\NormalTok{@[expose] def efPos \{m : ℕ\} (lowBits : ℕ) (r : Fin m → ℕ) (i : Fin m) : ℕ :=}
+\NormalTok{  r i / 2 \^{} lowBits + i.val}
+
+\NormalTok{theorem efPos\_strictMono \{m : ℕ\} (lowBits : ℕ) \{r : Fin m → ℕ\} (hr : Monotone r) :}
+\NormalTok{    StrictMono (efPos lowBits r) := by}
+\NormalTok{  intro i j hij}
+\NormalTok{  exact Nat.add\_lt\_add\_of\_le\_of\_lt (Nat.div\_le\_div\_right (hr hij.le)) hij}
+
+\NormalTok{theorem eliasFano\_injective \{m : ℕ\} (lowBits : ℕ) :}
+\NormalTok{    Function.Injective (fun r : Fin m → ℕ =\textgreater{} ((fun i =\textgreater{} r i \% 2 \^{} lowBits), efPos lowBits r)) := by}
+\NormalTok{  intro r s h}
+\NormalTok{  funext i}
+\NormalTok{  have hlow := congrFun (congrArg Prod.fst h) i}
+\NormalTok{  change r i \% 2 \^{} lowBits = s i \% 2 \^{} lowBits at hlow}
+\NormalTok{  have hhigh := congrFun (congrArg Prod.snd h) i}
+\NormalTok{  change r i / 2 \^{} lowBits + i.val = s i / 2 \^{} lowBits + i.val at hhigh}
+\NormalTok{  have hdiv := Nat.add\_right\_cancel hhigh}
+\NormalTok{  calc}
+\NormalTok{    r i = r i \% 2 \^{} lowBits + 2 \^{} lowBits * (r i / 2 \^{} lowBits) := (Nat.mod\_add\_div \_ \_).symm}
+\NormalTok{    \_ = s i \% 2 \^{} lowBits + 2 \^{} lowBits * (s i / 2 \^{} lowBits) := by rw [hlow, hdiv]}
+\NormalTok{    \_ = s i := Nat.mod\_add\_div \_ \_}
+
+\NormalTok{end Isograph}
+
+
+
+\end{Highlighting}
+\end{Shaded}
+
+\section{\texorpdfstring{S6. \(\mathbb{F}_{64}\) Algebra and
+Constant-Time
+Primitives}{S6. \textbackslash mathbb\{F\}\_\{64\} Algebra and Constant-Time Primitives}}\label{s6.-mathbbf_64-algebra-and-constant-time-primitives}
+
+This module formalizes the results in Proposition 2 and Section 6.2 of
+the main paper.
+
+\subsection{\texorpdfstring{\texttt{Formal/FieldCT.lean}}{Formal/FieldCT.lean}}\label{formalfieldct.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{public import Mathlib.Algebra.CharP.Two}
+\NormalTok{public import Mathlib.Algebra.Field.TransferInstance}
+\NormalTok{public import Mathlib.Data.Fintype.Card}
+\NormalTok{public import Mathlib.FieldTheory.Finite.Extension}
+\NormalTok{import Mathlib.Tactic.ComputeDegree}
+\NormalTok{import Mathlib.Tactic.IntervalCases}
+\NormalTok{import Mathlib.Tactic.Ring}
+
+\NormalTok{public section}
+
+\NormalTok{open Polynomial Module}
+\NormalTok{open scoped BigOperators}
+
+\NormalTok{namespace Isograph}
+
+\NormalTok{@[expose] def ctMaskU8 (bit : UInt8) : UInt8 := 0 {-} (bit \&\&\& 1)}
+
+\NormalTok{@[expose] def ctIsZeroU8 (value : UInt8) : UInt8 :=}
+\NormalTok{  let v := value.toUInt32}
+\NormalTok{  (((v ||| (0 {-} v)) \textgreater{}\textgreater{}\textgreater{} 31).toUInt8) \^{}\^{}\^{} 1}
+
+\NormalTok{@[expose] def selectU8 (mask yes no : UInt8) : UInt8 :=}
+\NormalTok{  (yes \&\&\& mask) ||| (no \&\&\& \textasciitilde{}\textasciitilde{}\textasciitilde{}mask)}
+
+\NormalTok{private def xtime (x : UInt8) : UInt8 :=}
+\NormalTok{  ((x \textless{}\textless{}\textless{} 1) \^{}\^{}\^{} ((0x43 : UInt8) \&\&\& ctMaskU8 (x \textgreater{}\textgreater{}\textgreater{} 5))) \&\&\& 0x3F}
+
+\NormalTok{/{-}{-} The six Rust accumulator rounds, with the final shift omitted. {-}/}
+\NormalTok{def gfMulCt (x y : UInt8) : UInt8 :=}
+\NormalTok{  let acc := (0 : UInt8) \^{}\^{}\^{} (x \&\&\& ctMaskU8 y)}
+\NormalTok{  let x := xtime x}
+\NormalTok{  let y := y \textgreater{}\textgreater{}\textgreater{} 1}
+\NormalTok{  let acc := acc \^{}\^{}\^{} (x \&\&\& ctMaskU8 y)}
+\NormalTok{  let x := xtime x}
+\NormalTok{  let y := y \textgreater{}\textgreater{}\textgreater{} 1}
+\NormalTok{  let acc := acc \^{}\^{}\^{} (x \&\&\& ctMaskU8 y)}
+\NormalTok{  let x := xtime x}
+\NormalTok{  let y := y \textgreater{}\textgreater{}\textgreater{} 1}
+\NormalTok{  let acc := acc \^{}\^{}\^{} (x \&\&\& ctMaskU8 y)}
+\NormalTok{  let x := xtime x}
+\NormalTok{  let y := y \textgreater{}\textgreater{}\textgreater{} 1}
+\NormalTok{  let acc := acc \^{}\^{}\^{} (x \&\&\& ctMaskU8 y)}
+\NormalTok{  let x := xtime x}
+\NormalTok{  let y := y \textgreater{}\textgreater{}\textgreater{} 1}
+\NormalTok{  acc \^{}\^{}\^{} (x \&\&\& ctMaskU8 y)}
+
+\NormalTok{def gfInvCt (x : UInt8) : UInt8 :=}
+\NormalTok{  let x2 := gfMulCt x x}
+\NormalTok{  let x4 := gfMulCt x2 x2}
+\NormalTok{  let x8 := gfMulCt x4 x4}
+\NormalTok{  let x16 := gfMulCt x8 x8}
+\NormalTok{  let x32 := gfMulCt x16 x16}
+\NormalTok{  gfMulCt (gfMulCt (gfMulCt (gfMulCt x2 x4) x8) x16) x32}
+
+\NormalTok{{-}{-} Evaluate closed finite propositions in the kernel.}
+\NormalTok{private theorem allBytes (P : UInt8 → Prop)}
+\NormalTok{    (h : ∀ i : Fin 256, P (UInt8.ofNat i.val)) (x : UInt8) : P x := by}
+\NormalTok{  simpa using h ⟨x.toNat, x.toNat\_lt⟩}
+
+\NormalTok{set\_option maxRecDepth 4096 in}
+\NormalTok{theorem ctMaskU8\_spec (bit : UInt8) :}
+\NormalTok{    ctMaskU8 bit = if bit \&\&\& 1 = 0 then 0 else 255 :=}
+\NormalTok{  allBytes (fun a =\textgreater{} ctMaskU8 a = if a \&\&\& 1 = 0 then 0 else 255) (by decide +kernel) bit}
+
+\NormalTok{set\_option maxRecDepth 4096 in}
+\NormalTok{theorem ctIsZeroU8\_spec (value : UInt8) :}
+\NormalTok{    ctIsZeroU8 value = if value = 0 then 1 else 0 :=}
+\NormalTok{  allBytes (fun a =\textgreater{} ctIsZeroU8 a = if a = 0 then 1 else 0) (by decide +kernel) value}
+
+\NormalTok{theorem selectU8\_spec (mask yes no : UInt8) (i : Fin 8) :}
+\NormalTok{    (selectU8 mask yes no).toBitVec.getLsbD i.val =}
+\NormalTok{      if mask.toBitVec.getLsbD i.val then yes.toBitVec.getLsbD i.val}
+\NormalTok{      else no.toBitVec.getLsbD i.val := by}
+\NormalTok{  simp only [selectU8, UInt8.toBitVec\_or, UInt8.toBitVec\_and, UInt8.toBitVec\_not,}
+\NormalTok{    BitVec.getLsbD\_or, BitVec.getLsbD\_and, BitVec.getLsbD\_not, i.isLt]}
+\NormalTok{  cases mask.toBitVec.getLsbD i.val \textless{};\textgreater{} simp}
+
+\NormalTok{theorem selectU8\_ctMaskU8 (bit yes no : UInt8) :}
+\NormalTok{    selectU8 (ctMaskU8 bit) yes no = if bit \&\&\& 1 = 0 then no else yes := by}
+\NormalTok{  apply UInt8.toBitVec\_inj.mp}
+\NormalTok{  apply BitVec.eq\_of\_getLsbD\_eq}
+\NormalTok{  intro i hi}
+\NormalTok{  rw [selectU8\_spec (i := ⟨i, hi⟩)]}
+\NormalTok{  have h₀ : ∀ j : Fin 8, (0 : UInt8).toBitVec.getLsbD j.val = false := by decide}
+\NormalTok{  have h₁ : ∀ j : Fin 8, (255 : UInt8).toBitVec.getLsbD j.val = true := by decide}
+\NormalTok{  by\_cases h : bit \&\&\& 1 = 0}
+\NormalTok{  · simp only [ctMaskU8\_spec, ite\_eq\_left h, h₀ ⟨i, hi⟩, Bool.false\_eq\_true, ite\_false]}
+\NormalTok{  · simp only [ctMaskU8\_spec, ite\_eq\_right h, h₁ ⟨i, hi⟩, ite\_true]}
+
+\NormalTok{theorem berlekamp\_guard\_equiv (step nsym erase\_count : ℕ) :}
+\NormalTok{    step + erase\_count \textless{} nsym ↔ step \textless{} nsym {-} erase\_count := by omega}
+
+\NormalTok{@[expose] noncomputable def primPoly : Polynomial (ZMod 2) := X \^{} 6 + X + 1}
+
+\NormalTok{private theorem primPoly\_degree : primPoly.natDegree = 6 := by}
+\NormalTok{  unfold primPoly}
+\NormalTok{  compute\_degree; norm\_num}
+
+\NormalTok{private theorem primPoly\_monic : primPoly.Monic := by}
+\NormalTok{  show primPoly.leadingCoeff = 1}
+\NormalTok{  rw [leadingCoeff, primPoly\_degree]}
+\NormalTok{  simp [primPoly, coeff\_X\_pow, coeff\_X, coeff\_one]}
+
+\NormalTok{private theorem small\_frobenius\_coprime (d : ℕ) (hd : 0 \textless{} d) (hd\textquotesingle{} : d ≤ 3) :}
+\NormalTok{    IsCoprime primPoly (X \^{} Nat.card (ZMod 2) \^{} d {-} X) := by}
+\NormalTok{  have hc : Nat.card (ZMod 2) = 2 := by simp [Nat.card\_eq\_fintype\_card]}
+\NormalTok{  have htwo : (2 : Polynomial (ZMod 2)) = 0 := CharP.cast\_eq\_zero \_ 2}
+\NormalTok{  rw [hc, sub\_eq\_add\_neg, CharTwo.neg\_eq]}
+\NormalTok{  interval\_cases d}
+\NormalTok{  · refine ⟨1, X \^{} 4 + X \^{} 3 + X \^{} 2 + X + 1, ?\_⟩}
+\NormalTok{    unfold primPoly}
+\NormalTok{    ring\_nf}
+\NormalTok{    simp [htwo]}
+\NormalTok{  · refine ⟨X \^{} 3 + X \^{} 2 + 1, X \^{} 5 + X \^{} 4 + X + 1, ?\_⟩}
+\NormalTok{    unfold primPoly}
+\NormalTok{    ring\_nf}
+\NormalTok{    simp [htwo]}
+\NormalTok{  · refine ⟨X \^{} 6 + X \^{} 4 + X \^{} 3 + X + 1, X \^{} 4 + X \^{} 2 + X, ?\_⟩}
+\NormalTok{    unfold primPoly}
+\NormalTok{    ring\_nf}
+\NormalTok{    simp [htwo]}
+
+\NormalTok{theorem primPoly\_irreducible : Irreducible primPoly := by}
+\NormalTok{  have hu : ¬ IsUnit primPoly :=}
+\NormalTok{    Polynomial.not\_isUnit\_of\_natDegree\_pos \_ (by rw [primPoly\_degree]; decide)}
+\NormalTok{  apply (Polynomial.irreducible\_iff\_lt\_natDegree\_lt primPoly\_monic.ne\_zero hu).mpr}
+\NormalTok{  · intro q \_ hq hdvd}
+\NormalTok{    simp only [Finset.mem\_Ioc, primPoly\_degree] at hq}
+\NormalTok{    obtain ⟨f, hf, hfq⟩ := Polynomial.exists\_irreducible\_of\_natDegree\_pos hq.1}
+\NormalTok{    have hfd : f.natDegree ≤ 3 :=}
+\NormalTok{      (Polynomial.natDegree\_le\_of\_dvd hfq (Polynomial.ne\_zero\_of\_natDegree\_gt hq.1)).trans hq.2}
+\NormalTok{    have hpow := (hf.natDegree\_dvd\_iff\_dvd\_X\_pow\_card\_pow\_sub\_X).mp (dvd\_refl f.natDegree)}
+\NormalTok{    exact hf.not\_isUnit}
+\NormalTok{      ((small\_frobenius\_coprime f.natDegree hf.natDegree\_pos hfd).isUnit\_of\_dvd\textquotesingle{} (hfq.trans hdvd) hpow)}
+
+\NormalTok{abbrev GF64Quot := AdjoinRoot primPoly}
+
+\NormalTok{instance : Fact (Irreducible primPoly) := ⟨primPoly\_irreducible⟩}
+
+\NormalTok{theorem primPoly\_span\_maximal :}
+\NormalTok{    (Ideal.span \{primPoly\} : Ideal (Polynomial (ZMod 2))).IsMaximal := inferInstance}
+
+\NormalTok{noncomputable instance : Field GF64Quot := inferInstanceAs (Field (AdjoinRoot primPoly))}
+
+\NormalTok{private noncomputable def θ : GF64Quot := AdjoinRoot.root primPoly}
+
+\NormalTok{private theorem theta\_six : θ \^{} 6 = θ + 1 := by}
+\NormalTok{  have h : θ \^{} 6 + θ + 1 = 0 := by}
+\NormalTok{    change AdjoinRoot.mk primPoly X \^{} 6 + AdjoinRoot.mk primPoly X + 1 = 0}
+\NormalTok{    rw [← map\_pow, ← map\_add, ← map\_one (AdjoinRoot.mk primPoly), ← map\_add]}
+\NormalTok{    exact AdjoinRoot.mk\_self}
+\NormalTok{  have hh : θ \^{} 6 + (θ + 1) = 0 := by rwa [← add\_assoc]}
+\NormalTok{  let : CharP GF64Quot 2 := charP\_of\_injective\_ringHom (AdjoinRoot.of primPoly).injective 2}
+\NormalTok{  exact (eq\_neg\_of\_add\_eq\_zero\_left hh).trans (CharTwo.neg\_eq \_)}
+
+\NormalTok{private def bitFlag (x i : UInt8) : Bool := x.toBitVec.getLsbD i.toNat}
+
+\NormalTok{private def boolCoeff (b : Bool) : ZMod 2 := if b then 1 else 0}
+
+\NormalTok{private def bitCoeff (x i : UInt8) : ZMod 2 := boolCoeff (bitFlag x i)}
+
+\NormalTok{private theorem bitFlag\_xor (x y i : UInt8) :}
+\NormalTok{    bitFlag (x \^{}\^{}\^{} y) i = xor (bitFlag x i) (bitFlag y i) := by}
+\NormalTok{  simp [bitFlag, UInt8.toBitVec\_xor, BitVec.getLsbD\_xor]}
+
+\NormalTok{private theorem coeff\_xor (x y i : UInt8) :}
+\NormalTok{    bitCoeff (x \^{}\^{}\^{} y) i = bitCoeff x i + bitCoeff y i := by}
+\NormalTok{  unfold bitCoeff}
+\NormalTok{  rw [bitFlag\_xor]}
+\NormalTok{  cases bitFlag x i \textless{};\textgreater{} cases bitFlag y i \textless{};\textgreater{} decide}
+
+\NormalTok{private noncomputable def ofCoeff : ZMod 2 →+* GF64Quot := AdjoinRoot.of primPoly}
+
+\NormalTok{noncomputable def encodeByte (x : UInt8) : GF64Quot :=}
+\NormalTok{  ofCoeff (bitCoeff x 0) + ofCoeff (bitCoeff x 1) * θ + ofCoeff (bitCoeff x 2) * θ \^{} 2 +}
+\NormalTok{    ofCoeff (bitCoeff x 3) * θ \^{} 3 + ofCoeff (bitCoeff x 4) * θ \^{} 4 +}
+\NormalTok{    ofCoeff (bitCoeff x 5) * θ \^{} 5}
+
+\NormalTok{private theorem encodeByte\_xor (x y : UInt8) :}
+\NormalTok{    encodeByte (x \^{}\^{}\^{} y) = encodeByte x + encodeByte y := by}
+\NormalTok{  simp only [encodeByte, coeff\_xor, map\_add]}
+\NormalTok{  ring}
+
+\NormalTok{private theorem encodeByte\_zero : encodeByte 0 = 0 := by}
+\NormalTok{  simp [encodeByte, bitCoeff, bitFlag, boolCoeff]}
+
+\NormalTok{private theorem encodeByte\_one : encodeByte 1 = 1 := by}
+\NormalTok{  simp [encodeByte, bitCoeff, bitFlag, boolCoeff]}
+
+\NormalTok{set\_option maxRecDepth 4096 in}
+\NormalTok{private theorem mask\_zero\_iff (y : UInt8) : y \&\&\& 1 = 0 ↔ bitFlag y 0 = false :=}
+\NormalTok{  allBytes (fun a =\textgreater{} a \&\&\& 1 = 0 ↔ bitFlag a 0 = false) (by decide +kernel) y}
+
+\NormalTok{private theorem encodeByte\_mask (x y : UInt8) :}
+\NormalTok{    encodeByte (x \&\&\& ctMaskU8 y) = encodeByte x * ofCoeff (bitCoeff y 0) := by}
+\NormalTok{  have h := selectU8\_ctMaskU8 y x 0}
+\NormalTok{  have hs : selectU8 (ctMaskU8 y) x 0 = x \&\&\& ctMaskU8 y := by}
+\NormalTok{    apply UInt8.toBitVec\_inj.mp}
+\NormalTok{    simp [selectU8]}
+\NormalTok{  rw [hs] at h}
+\NormalTok{  simp only [mask\_zero\_iff] at h}
+\NormalTok{  rw [h]}
+\NormalTok{  cases hb : bitFlag y 0 \textless{};\textgreater{} simp [hb, bitCoeff, boolCoeff, encodeByte\_zero]}
+
+\NormalTok{set\_option maxRecDepth 4096 in}
+\NormalTok{private theorem bitCoeff\_shift (x : UInt8) :}
+\NormalTok{    bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 0 = bitCoeff x 1 ∧ bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 1 = bitCoeff x 2 ∧}
+\NormalTok{    bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 2 = bitCoeff x 3 ∧ bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 3 = bitCoeff x 4 ∧}
+\NormalTok{    bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 4 = bitCoeff x 5 :=}
+\NormalTok{  allBytes (fun x =\textgreater{}}
+\NormalTok{    bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 0 = bitCoeff x 1 ∧ bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 1 = bitCoeff x 2 ∧}
+\NormalTok{    bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 2 = bitCoeff x 3 ∧ bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 3 = bitCoeff x 4 ∧}
+\NormalTok{    bitCoeff (x \textgreater{}\textgreater{}\textgreater{} 1) 4 = bitCoeff x 5) (by decide +kernel) x}
+
+\NormalTok{set\_option maxRecDepth 4096 in}
+\NormalTok{private theorem xtime\_bits (x : UInt8) :}
+\NormalTok{    bitFlag (xtime x) 0 = bitFlag x 5 ∧}
+\NormalTok{    bitFlag (xtime x) 1 = xor (bitFlag x 0) (bitFlag x 5) ∧}
+\NormalTok{    bitFlag (xtime x) 2 = bitFlag x 1 ∧}
+\NormalTok{    bitFlag (xtime x) 3 = bitFlag x 2 ∧}
+\NormalTok{    bitFlag (xtime x) 4 = bitFlag x 3 ∧}
+\NormalTok{    bitFlag (xtime x) 5 = bitFlag x 4 :=}
+\NormalTok{  allBytes (fun x =\textgreater{}}
+\NormalTok{    bitFlag (xtime x) 0 = bitFlag x 5 ∧}
+\NormalTok{    bitFlag (xtime x) 1 = xor (bitFlag x 0) (bitFlag x 5) ∧}
+\NormalTok{    bitFlag (xtime x) 2 = bitFlag x 1 ∧}
+\NormalTok{    bitFlag (xtime x) 3 = bitFlag x 2 ∧}
+\NormalTok{    bitFlag (xtime x) 4 = bitFlag x 3 ∧}
+\NormalTok{    bitFlag (xtime x) 5 = bitFlag x 4) (by decide +kernel) x}
+
+\NormalTok{private theorem encodeByte\_xtime (x : UInt8) : encodeByte (xtime x) = encodeByte x * θ := by}
+\NormalTok{  obtain ⟨h₀, h₁, h₂, h₃, h₄, h₅⟩ := xtime\_bits x}
+\NormalTok{  have h (a b : Bool) : boolCoeff (xor a b) = boolCoeff a + boolCoeff b := by}
+\NormalTok{    cases a \textless{};\textgreater{} cases b \textless{};\textgreater{} decide}
+\NormalTok{  simp only [encodeByte, bitCoeff, h₀, h₁, h₂, h₃, h₄, h₅, h, map\_add]}
+\NormalTok{  calc}
+\NormalTok{    \_ = ofCoeff (boolCoeff (bitFlag x 0)) * θ + ofCoeff (boolCoeff (bitFlag x 1)) * θ \^{} 2 +}
+\NormalTok{        ofCoeff (boolCoeff (bitFlag x 2)) * θ \^{} 3 + ofCoeff (boolCoeff (bitFlag x 3)) * θ \^{} 4 +}
+\NormalTok{        ofCoeff (boolCoeff (bitFlag x 4)) * θ \^{} 5 +}
+\NormalTok{        ofCoeff (boolCoeff (bitFlag x 5)) * (θ + 1) := by ring}
+\NormalTok{    \_ = \_ := by rw [← theta\_six]; ring}
+
+\NormalTok{private theorem encodeByte\_mul\_ct (x y : UInt8) :}
+\NormalTok{    encodeByte (gfMulCt x y) = encodeByte x * encodeByte y := by}
+\NormalTok{  simp only [gfMulCt, encodeByte\_xor, encodeByte\_zero, zero\_add, encodeByte\_mask,}
+\NormalTok{    encodeByte\_xtime]}
+\NormalTok{  simp only [(bitCoeff\_shift \_).1, (bitCoeff\_shift \_).2.1, (bitCoeff\_shift \_).2.2.1,}
+\NormalTok{    (bitCoeff\_shift \_).2.2.2.1, (bitCoeff\_shift \_).2.2.2.2]}
+\NormalTok{  conv\_rhs =\textgreater{} arg 2; rw [encodeByte]}
+\NormalTok{  ring}
+
+\NormalTok{@[expose] def GF64Bits := Fin 64}
+
+\NormalTok{@[expose] def gf64Byte (x : GF64Bits) : UInt8 := UInt8.ofNat (show Fin 64 from x).val}
+
+\NormalTok{private theorem byte\_lt (x : GF64Bits) : gf64Byte x \textless{} 64 := by}
+\NormalTok{  change UInt8.ofNat (show Fin 64 from x).val \textless{} UInt8.ofNat 64}
+\NormalTok{  exact (UInt8.lt\_ofNat\_iff (by decide)).mpr (by}
+\NormalTok{    rw [UInt8.toNat\_ofNat\_of\_lt\textquotesingle{} ((show Fin 64 from x).isLt.trans (by decide))]}
+\NormalTok{    exact (show Fin 64 from x).isLt)}
+
+\NormalTok{private theorem byte\_injective : Function.Injective gf64Byte := by}
+\NormalTok{  intro x y h}
+\NormalTok{  apply Fin.ext}
+\NormalTok{  have h\textquotesingle{} := congrArg UInt8.toNat h}
+\NormalTok{  change (UInt8.ofNat (show Fin 64 from x).val).toNat =}
+\NormalTok{    (UInt8.ofNat (show Fin 64 from y).val).toNat at h\textquotesingle{}}
+\NormalTok{  rwa [UInt8.toNat\_ofNat\_of\_lt\textquotesingle{} ((show Fin 64 from x).isLt.trans (by decide)),}
+\NormalTok{    UInt8.toNat\_ofNat\_of\_lt\textquotesingle{} ((show Fin 64 from y).isLt.trans (by decide))] at h\textquotesingle{}}
+
+\NormalTok{private def coeffs (x : Fin 64) (i : Fin 6) : ZMod 2 := bitCoeff (gf64Byte x) (UInt8.ofNat i.val)}
+
+\NormalTok{set\_option maxRecDepth 4096 in}
+\NormalTok{private theorem high\_bits\_zero (x : UInt8) (hx : x \textless{} 64) :}
+\NormalTok{    x.toBitVec.getLsbD 6 = false ∧ x.toBitVec.getLsbD 7 = false :=}
+\NormalTok{  allBytes (fun a =\textgreater{} a \textless{} 64 → a.toBitVec.getLsbD 6 = false ∧ a.toBitVec.getLsbD 7 = false)}
+\NormalTok{    (by decide +kernel) x hx}
+
+\NormalTok{private theorem coeffs\_injective : Function.Injective coeffs := by}
+\NormalTok{  intro x y h}
+\NormalTok{  apply byte\_injective}
+\NormalTok{  apply UInt8.toBitVec\_inj.mp}
+\NormalTok{  apply BitVec.eq\_of\_getLsbD\_eq}
+\NormalTok{  intro i hi}
+\NormalTok{  by\_cases hsmall : i \textless{} 6}
+\NormalTok{  · have hinj : Function.Injective boolCoeff := by decide}
+\NormalTok{    have hbit := hinj (congrFun h ⟨i, hsmall⟩)}
+\NormalTok{    simpa [bitFlag, UInt8.toNat\_ofNat\_of\_lt\textquotesingle{} (hsmall.trans (by decide : 6 \textless{} UInt8.size))]}
+\NormalTok{      using hbit}
+\NormalTok{  · obtain ⟨hx₆, hx₇⟩ := high\_bits\_zero \_ (byte\_lt x)}
+\NormalTok{    obtain ⟨hy₆, hy₇⟩ := high\_bits\_zero \_ (byte\_lt y)}
+\NormalTok{    have hlast : i = 6 ∨ i = 7 := by omega}
+\NormalTok{    rcases hlast with rfl | rfl}
+\NormalTok{    · exact hx₆.trans hy₆.symm}
+\NormalTok{    · exact hx₇.trans hy₇.symm}
+
+\NormalTok{private noncomputable def coeffEquiv : Fin 64 ≃ (Fin 6 → ZMod 2) :=}
+\NormalTok{  Equiv.ofBijective coeffs ((Fintype.bijective\_iff\_injective\_and\_card \_).mpr}
+\NormalTok{    ⟨coeffs\_injective, by simp⟩)}
+
+\NormalTok{private noncomputable def quotientBasis : Basis (Fin 6) (ZMod 2) GF64Quot :=}
+\NormalTok{  (AdjoinRoot.powerBasis\textquotesingle{} primPoly\_monic).basis.reindex (finCongr primPoly\_degree)}
+
+\NormalTok{private theorem quotientBasis\_apply (i : Fin 6) : quotientBasis i = θ \^{} i.val := by}
+\NormalTok{  simp only [quotientBasis, Basis.reindex\_apply, PowerBasis.basis\_eq\_pow]}
+\NormalTok{  rfl}
+
+\NormalTok{noncomputable def byteEquiv : GF64Bits ≃ GF64Quot :=}
+\NormalTok{  coeffEquiv.trans quotientBasis.equivFun.symm.toEquiv}
+
+\NormalTok{private theorem byteEquiv\_apply (x : GF64Bits) : byteEquiv x = encodeByte (gf64Byte x) := by}
+\NormalTok{  change quotientBasis.equivFun.symm (coeffs x) = \_}
+\NormalTok{  rw [Basis.equivFun\_symm\_apply]}
+\NormalTok{  simp only [quotientBasis\_apply, Algebra.smul\_def, Fin.sum\_univ\_succ, Fin.sum\_univ\_zero]}
+\NormalTok{  change ofCoeff (bitCoeff (gf64Byte x) 0) * θ \^{} 0 + \_ = \_}
+\NormalTok{  simp [coeffs, encodeByte, ofCoeff, AdjoinRoot.algebraMap\_eq]}
+\NormalTok{  ring}
+
+\NormalTok{noncomputable instance : Field GF64Bits := byteEquiv.field}
+
+\NormalTok{noncomputable def gf64Equiv : GF64Bits ≃+* GF64Quot := byteEquiv.ringEquiv}
+
+\NormalTok{private def ofByte (b : UInt8) (h : b \textless{} 64) : GF64Bits :=}
+\NormalTok{  ⟨b.toNat, (UInt8.lt\_ofNat\_iff (by decide)).mp h⟩}
+
+\NormalTok{private theorem byte\_ofByte (b : UInt8) (h : b \textless{} 64) : gf64Byte (ofByte b h) = b :=}
+\NormalTok{  UInt8.ofNat\_toNat}
+
+\NormalTok{private theorem xor\_lt (x y : UInt8) (hx : x \textless{} 64) (hy : y \textless{} 64) : x \^{}\^{}\^{} y \textless{} 64 := by}
+\NormalTok{  rw [UInt8.lt\_iff\_toNat\_lt, UInt8.toNat\_xor]}
+\NormalTok{  exact Nat.xor\_lt\_two\_pow (n := 6) hx hy}
+
+\NormalTok{private theorem mask\_lt (x y : UInt8) (hx : x \textless{} 64) : x \&\&\& y \textless{} 64 := by}
+\NormalTok{  rw [UInt8.lt\_iff\_toNat\_lt, UInt8.toNat\_and]}
+\NormalTok{  exact lt\_of\_le\_of\_lt Nat.and\_le\_left hx}
+
+\NormalTok{private theorem xtime\_lt (x : UInt8) : xtime x \textless{} 64 := by}
+\NormalTok{  unfold xtime}
+\NormalTok{  rw [UInt8.lt\_iff\_toNat\_lt, UInt8.toNat\_and]}
+\NormalTok{  exact Nat.and\_lt\_two\_pow \_ (n := 6) (by decide)}
+
+\NormalTok{private theorem gfMulCt\_lt (x y : UInt8) (hx : x \textless{} 64) : gfMulCt x y \textless{} 64 := by}
+\NormalTok{  unfold gfMulCt}
+\NormalTok{  dsimp only}
+\NormalTok{  repeat\textquotesingle{} first}
+\NormalTok{    | exact xtime\_lt \_}
+\NormalTok{    | apply xor\_lt}
+\NormalTok{    | apply mask\_lt}
+\NormalTok{    | exact hx}
+\NormalTok{    | decide}
+
+\NormalTok{theorem gf64\_add\_xor (x y : GF64Bits) : gf64Byte (x + y) = gf64Byte x \^{}\^{}\^{} gf64Byte y := by}
+\NormalTok{  let z := ofByte (gf64Byte x \^{}\^{}\^{} gf64Byte y) (xor\_lt \_ \_ (byte\_lt x) (byte\_lt y))}
+\NormalTok{  have hz : gf64Byte z = gf64Byte x \^{}\^{}\^{} gf64Byte y := byte\_ofByte \_ \_}
+\NormalTok{  suffices x + y = z by rw [this, hz]}
+\NormalTok{  apply gf64Equiv.injective}
+\NormalTok{  rw [map\_add]}
+\NormalTok{  change byteEquiv x + byteEquiv y = byteEquiv z}
+\NormalTok{  simp only [byteEquiv\_apply, hz, encodeByte\_xor]}
+
+\NormalTok{theorem gf64\_mul\_ct (x y : GF64Bits) : gf64Byte (x * y) = gfMulCt (gf64Byte x) (gf64Byte y) := by}
+\NormalTok{  let z := ofByte (gfMulCt (gf64Byte x) (gf64Byte y)) (gfMulCt\_lt \_ \_ (byte\_lt x))}
+\NormalTok{  have hz : gf64Byte z = gfMulCt (gf64Byte x) (gf64Byte y) := byte\_ofByte \_ \_}
+\NormalTok{  suffices x * y = z by rw [this, hz]}
+\NormalTok{  apply gf64Equiv.injective}
+\NormalTok{  rw [map\_mul]}
+\NormalTok{  change byteEquiv x * byteEquiv y = byteEquiv z}
+\NormalTok{  simp only [byteEquiv\_apply, hz, encodeByte\_mul\_ct]}
+
+\NormalTok{theorem gf64Equiv\_apply (x : GF64Bits) : gf64Equiv x = encodeByte (gf64Byte x) :=}
+\NormalTok{  byteEquiv\_apply x}
+
+\NormalTok{theorem gfMulCt\_agrees\_quotient (x y : UInt8) :}
+\NormalTok{    encodeByte (gfMulCt x y) = encodeByte x * encodeByte y := encodeByte\_mul\_ct x y}
+
+\NormalTok{theorem gfInvCt\_zero : gfInvCt 0 = 0 := by decide}
+
+\NormalTok{theorem gfInvCt\_spec (x : UInt8) (hx : x \textless{} 64) :}
+\NormalTok{    gfMulCt x (gfInvCt x) = if x = 0 then 0 else 1 := by}
+\NormalTok{  have h : ∀ i : Fin 64,}
+\NormalTok{      gfMulCt (UInt8.ofNat i.val) (gfInvCt (UInt8.ofNat i.val)) =}
+\NormalTok{        if UInt8.ofNat i.val = 0 then 0 else 1 := by decide +kernel}
+\NormalTok{  simpa using h ⟨x.toNat, (UInt8.lt\_ofNat\_iff (by decide)).mp hx⟩}
+
+\NormalTok{theorem gfInvCt\_agrees\_quotient (x : UInt8) (hx : x \textless{} 64) :}
+\NormalTok{    encodeByte (gfInvCt x) = (encodeByte x)⁻¹ := by}
+\NormalTok{  by\_cases hz : x = 0}
+\NormalTok{  · simp [hz, gfInvCt\_zero, encodeByte\_zero]}
+\NormalTok{  · apply eq\_inv\_of\_mul\_eq\_one\_right}
+\NormalTok{    rw [← gfMulCt\_agrees\_quotient, gfInvCt\_spec x hx, ite\_eq\_right hz, encodeByte\_one]}
+
+\NormalTok{end Isograph}
+
+\end{Highlighting}
+\end{Shaded}
+
+\section{S7. Programmatic Axiom
+Audit}\label{s7.-programmatic-axiom-audit}
+
+The audit script and its recorded output list the axioms used by the
+checked declarations.
+
+\subsection{\texorpdfstring{\texttt{CheckAxioms.lean}}{CheckAxioms.lean}}\label{checkaxioms.lean}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{module}
+
+\NormalTok{import Formal}
+\NormalTok{import all Formal.GraphKernel}
+\NormalTok{import all Formal.Projection}
+\NormalTok{import all Formal.ScalingWall}
+\NormalTok{import all Formal.WireCodec}
+\NormalTok{import all Formal.FieldCT}
+\NormalTok{import Lean.Elab.Print}
+
+\NormalTok{open Lean Elab Command}
+
+\NormalTok{/{-} Print the axiom report for the five modules, including their private lemmas.}
+\NormalTok{    Reject unexpected assumptions and axiom declarations. {-}/}
+\NormalTok{run\_cmd do}
+\NormalTok{  let env ← getEnv}
+\NormalTok{  let moduleNames := \#[\textasciigrave{}Formal.GraphKernel, \textasciigrave{}Formal.Projection, \textasciigrave{}Formal.ScalingWall,}
+\NormalTok{    \textasciigrave{}Formal.WireCodec, \textasciigrave{}Formal.FieldCT]}
+\NormalTok{  let modules := moduleNames.filterMap env.getModuleIdx?}
+\NormalTok{  unless modules.size == moduleNames.size do}
+\NormalTok{    throwError "The axiom audit requires all five formalization modules"}
+\NormalTok{  let allowed := \#[\textasciigrave{}propext, \textasciigrave{}Quot.sound, \textasciigrave{}Classical.choice]}
+\NormalTok{  let mut theorems := \#[\textasciigrave{}Isograph.lexRankEquiv, \textasciigrave{}Isograph.gf64Equiv]}
+\NormalTok{  for (name, info) in env.constants do}
+\NormalTok{    if (env.getModuleIdxFor? name).any modules.contains then}
+\NormalTok{      match info with}
+\NormalTok{      | .axiomInfo \_ =\textgreater{} throwError "Unexpected axiom declaration: \{name\}"}
+\NormalTok{      | .thmInfo \_ =\textgreater{} theorems := theorems.push name}
+\NormalTok{      | \_ =\textgreater{} pure ()}
+\NormalTok{  for name in (theorems.qsort Name.lt) do}
+\NormalTok{    let axioms ← collectAxioms name}
+\NormalTok{    for axiomName in axioms do}
+\NormalTok{      unless allowed.contains axiomName do}
+\NormalTok{        throwError "\{name\} depends on unexpected axiom \{axiomName\}"}
+\NormalTok{    let id := mkCIdent name}
+\NormalTok{    elabCommand (← \textasciigrave{}(\#print axioms $id))}
+
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{\texorpdfstring{\texttt{AxiomReport.txt}}{AxiomReport.txt}}\label{axiomreport.txt}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{\textquotesingle{}Isograph.berlekamp\_guard\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.bernProb\_normalized\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.bernoulli\_parity\_character\_sum\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.bernoulli\_xor\_piling\_up\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.binom2\_eq\_choose\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}Isograph.binom3\_eq\_choose\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.bipartite\_has\_nonzero\_real\_left\_kernel\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.connected\_f2\_left\_kernel\_iff\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.connected\_f2\_left\_kernel\_trivial\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.connected\_nonbipartite\_real\_left\_kernel\_zero\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.ctIsZeroU8\_spec\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.ctMaskU8\_spec\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.efPos\_strictMono\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.eliasFano\_injective\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gf64Equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gf64Equiv\_apply\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gf64\_add\_xor\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gf64\_mul\_ct\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gfInvCt\_agrees\_quotient\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gfInvCt\_spec\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gfInvCt\_zero\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.gfMulCt\_agrees\_quotient\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFactIrreduciblePolynomialZModOfNatNatPrimPoly\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.lexRankEquiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.lexRank\_lexUnrank\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.lexRank\_lt\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.lexRank\_strictMono\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.primPoly\_irreducible\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.primPoly\_span\_maximal\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.projection\_cancels\_mask\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.selectU8\_ctMaskU8\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.selectU8\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.single\_projection\_quadratic\_wall\_alg\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.single\_projection\_quadratic\_wall\_log\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.allBytes\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitCoeff\_shift\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitFlag\_xor\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byteEquiv\_apply\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byte\_injective\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byte\_lt\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byte\_ofByte\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeff\_xor\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffs\_injective\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_mask\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_mul\_ct\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_one\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_xor\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_xtime\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_zero\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.gfMulCt\_lt\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.high\_bits\_zero\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.mask\_lt\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.mask\_zero\_iff\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.primPoly\_degree\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.primPoly\_monic\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.quotientBasis\_apply\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.small\_frobenius\_coprime\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.theta\_six\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.xor\_lt\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.xtime\_bits\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.xtime\_lt\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.incidence\_vecMul\_apply\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.parityChar\_add\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.parityChar\_sum\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.sum\_zmod\_two\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.choose2\_succ\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.choose3\_succ\textquotesingle{} does not depend on any axioms}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_next\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_universe\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.reflected\_order\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}AdjoinRoot.powerBasis\textquotesingle{}.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.Walk.brecOn\textquotesingle{} does not depend on any axioms}
+\NormalTok{\textquotesingle{}Isograph.incidenceMatrix.eq\_1\textquotesingle{} does not depend on any axioms}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_10\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_11\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_12\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_13\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_3\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_4\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_5\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_6\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_7\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_8\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_9\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.instLinearOrderStrictTriple.\_proof\_1\textquotesingle{} depends on axioms: [Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.primPoly.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.selectU8.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}Isograph.tripleKey.eq\_1\textquotesingle{} depends on axioms: [Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.berlekamp\_guard\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitCoeff.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitCoeff\_shift.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitFlag.eq\_1\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.boolCoeff.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byteEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byteEquiv.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffs.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffs\_injective.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ctIsZeroU8\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ctMaskU8\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_mask.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.gfInvCt\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.gfMulCt.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.high\_bits\_zero.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.mask\_zero\_iff.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ofByte.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ofCoeff.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.primPoly\_irreducible.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.quotientBasis.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.xtime\_bits.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.alternates\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.values\_eq\textquotesingle{} does not depend on any axioms}
+\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.connected\_nonbipartite\_real\_left\_kernel\_zero.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.bernProb.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.bernWeight.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.bernoulli\_parity\_character\_sum.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.parityChar.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.binom3\_eq\_choose.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_10\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_11\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_12\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_13\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_14\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_15\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_16\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_17\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_18\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_19\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_20\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_21\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_22\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_23\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_24\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_25\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_26\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_27\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_28\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_29\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_8\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_9\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_next.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_next.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_universe.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.eq\_def\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_unary\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRankEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRankEquiv.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRankEquiv.\_proof\_3\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_lexUnrank.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_lt.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexUnrank.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexUnrank.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.reflected\_order.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.PSigma.casesOn.\_arg\_pusher\textquotesingle{} does not depend on any axioms}
+\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.alternates.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.alternates.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.\_unary.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.\_unary.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.\_unary.eq\_def\textquotesingle{} depends on axioms: [propext, Quot.sound]}
+\end{Highlighting}
+\end{Shaded}
+
+
+\end{document}
