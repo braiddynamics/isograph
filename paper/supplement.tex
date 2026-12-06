@@ -81,6 +81,15 @@
 \setlength{\emergencystretch}{3em} % prevent overfull lines
 \providecommand{\tightlist}{%
   \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{titlesec}
+\newcommand{\isographheading}{\raggedright\hyphenpenalty=10000\relax}
+\titleformat{\section}{\large\bfseries\isographheading}{}{0em}{}
+\titleformat{\subsection}{\normalsize\bfseries\isographheading}{}{0em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape\isographheading}{}{0em}{}
+\titlespacing*{\section}{0pt}{1.6em plus 0.4em minus 0.2em}{0.65em}
+\titlespacing*{\subsection}{0pt}{1.25em plus 0.3em minus 0.2em}{0.45em}
+\titlespacing*{\subsubsection}{0pt}{1.0em plus 0.2em minus 0.15em}{0.35em}
+
 \usepackage{fvextra}
 \setmonofont{DejaVuSansMono.ttf}[Path=fonts/]
 \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}
@@ -145,8 +154,8 @@
 \title{Computational Supplement to ``Isograph: Binary Public-Key
 Encryption from High-Girth Planted Covers over GF(2)'': Complete Lean 4
 + Mathlib Formalization}
-\author{R. Fisher
-\orcidlink{0009-0006-2441-3282}\texorpdfstring{\\[0.35em]{\small Braid Dynamics Applied Research Group}}{}}
+\author{R. Fisher \orcidlink{0009-0006-2441-3282}\footnote{Braid
+  Dynamics Applied Research Group}}
 \date{December 6, 2026}
 
 \begin{document}
@@ -172,23 +181,46 @@ installed compiler reports
 audit used Linux (\texttt{x86\_64-unknown-linux-gnu}),
 \texttt{rustc\ 1.100.1}, and Valgrind 3.22.0.
 
-Run the Rust benchmarks and DudeCT from the project root.
+Run the v0.6 tests, benchmarks, and timing checks from the project root.
 
 \begin{Shaded}
 \begin{Highlighting}[]
-\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}example}\NormalTok{ bench}
-\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect}
+\ExtensionTok{cargo}\NormalTok{ test }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}all{-}features}
+\ExtensionTok{cargo}\NormalTok{ test }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}test}\NormalTok{ kat}
+\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}example}\NormalTok{ bench}
+\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect }\AttributeTok{{-}{-}} \AttributeTok{{-}{-}preset}\NormalTok{ ephemeral }\AttributeTok{{-}{-}samples}\NormalTok{ 4000}
+\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect }\AttributeTok{{-}{-}} \AttributeTok{{-}{-}preset}\NormalTok{ static }\AttributeTok{{-}{-}samples}\NormalTok{ 4000}
+\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect }\AttributeTok{{-}{-}} \AttributeTok{{-}{-}preset}\NormalTok{ static256 }\AttributeTok{{-}{-}samples}\NormalTok{ 500}
 \end{Highlighting}
 \end{Shaded}
 
-Run the Timecop audit from the project root on Linux.
+The known-answer test checks all three presets. Run the 48-check Timecop
+audit from the project root on Linux.
 
 \begin{Shaded}
 \begin{Highlighting}[]
 \VariableTok{CARGO\_PROFILE\_RELEASE\_DEBUG}\OperatorTok{=}\NormalTok{2 }\ExtensionTok{cargo}\NormalTok{ build }\AttributeTok{{-}{-}release} \DataTypeTok{\textbackslash{}}
-  \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}example}\NormalTok{ ct\_valgrind}
+  \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}example}\NormalTok{ ct\_valgrind}
 \FunctionTok{valgrind} \AttributeTok{{-}{-}tool}\OperatorTok{=}\NormalTok{memcheck }\AttributeTok{{-}{-}error{-}exitcode}\OperatorTok{=}\NormalTok{1 }\AttributeTok{{-}{-}track{-}origins}\OperatorTok{=}\NormalTok{yes }\DataTypeTok{\textbackslash{}}
 \NormalTok{  rust/target/release/examples/ct\_valgrind}
+\end{Highlighting}
+\end{Shaded}
+
+The default CLI feature supports \texttt{keygen}, \texttt{encaps},
+\texttt{decaps}, \texttt{inspect}, and \texttt{bench}. Install the CLI
+from the checkout and run a Static256 exchange.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ExtensionTok{cargo}\NormalTok{ install }\AttributeTok{{-}{-}path}\NormalTok{ rust}
+\ExtensionTok{isograph}\NormalTok{ keygen }\AttributeTok{{-}{-}preset}\NormalTok{ static256 }\AttributeTok{{-}{-}pk}\NormalTok{ pk.isog }\AttributeTok{{-}{-}sk}\NormalTok{ sk.isgk}
+\ExtensionTok{isograph}\NormalTok{ encaps }\AttributeTok{{-}{-}pk}\NormalTok{ pk.isog }\AttributeTok{{-}{-}ct}\NormalTok{ ct.bin }\AttributeTok{{-}{-}ss{-}out}\NormalTok{ sender.key}
+\ExtensionTok{isograph}\NormalTok{ decaps }\AttributeTok{{-}{-}sk}\NormalTok{ sk.isgk }\AttributeTok{{-}{-}ct}\NormalTok{ ct.bin }\AttributeTok{{-}{-}ss{-}out}\NormalTok{ receiver.key}
+\ExtensionTok{isograph}\NormalTok{ inspect pk.isog}
+\ExtensionTok{isograph}\NormalTok{ bench }\AttributeTok{{-}{-}preset}\NormalTok{ static256 }\AttributeTok{{-}{-}trials}\NormalTok{ 3}
 \end{Highlighting}
 \end{Shaded}
 

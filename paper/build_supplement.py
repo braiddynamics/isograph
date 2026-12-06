@@ -7,10 +7,19 @@ FORMAL = PAPER.parent / "formal"
 
 FRONTMATTER = r'''---
 title: 'Computational Supplement to "Isograph: Binary Public-Key Encryption from High-Girth Planted Covers over GF(2)": Complete Lean 4 + Mathlib Formalization'
-author: 'R. Fisher \orcidlink{0009-0006-2441-3282}\texorpdfstring{\\[0.35em]{\small Braid Dynamics Applied Research Group}}{}'
+author: 'R. Fisher \orcidlink{0009-0006-2441-3282}^[Braid Dynamics Applied Research Group]'
 date: December 6, 2026
 numbersections: false
 header-includes:
+  - |
+    \usepackage{titlesec}
+    \newcommand{\isographheading}{\raggedright\hyphenpenalty=10000\relax}
+    \titleformat{\section}{\large\bfseries\isographheading}{}{0em}{}
+    \titleformat{\subsection}{\normalsize\bfseries\isographheading}{}{0em}{}
+    \titleformat{\subsubsection}{\normalsize\bfseries\itshape\isographheading}{}{0em}{}
+    \titlespacing*{\section}{0pt}{1.6em plus 0.4em minus 0.2em}{0.65em}
+    \titlespacing*{\subsection}{0pt}{1.25em plus 0.3em minus 0.2em}{0.45em}
+    \titlespacing*{\subsubsection}{0pt}{1.0em plus 0.2em minus 0.15em}{0.35em}
   - '\usepackage{fvextra}'
   - '\setmonofont{DejaVuSansMono.ttf}[Path=fonts/]'
   - '\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}'
@@ -27,20 +36,40 @@ The installed compiler reports `rustc 1.100.1 (20ddd0171 2026-11-25)`.
 The reported Timecop audit used Linux (`x86_64-unknown-linux-gnu`),
 `rustc 1.100.1`, and Valgrind 3.22.0.
 
-Run the Rust benchmarks and DudeCT from the project root.
+Run the v0.6 tests, benchmarks, and timing checks from the project root.
 
 ```sh
-cargo run --release --manifest-path rust/Cargo.toml --example bench
-cargo run --release --manifest-path rust/Cargo.toml --example ct_dudect
+cargo test --release --manifest-path rust/Cargo.toml --all-features
+cargo test --release --manifest-path rust/Cargo.toml --features hazmat --test kat
+cargo run --release --manifest-path rust/Cargo.toml --features hazmat --example bench
+cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
+  --example ct_dudect -- --preset ephemeral --samples 4000
+cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
+  --example ct_dudect -- --preset static --samples 4000
+cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
+  --example ct_dudect -- --preset static256 --samples 500
 ```
 
-Run the Timecop audit from the project root on Linux.
+The known-answer test checks all three presets. Run the 48-check Timecop
+audit from the project root on Linux.
 
 ```sh
 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --release \
-  --manifest-path rust/Cargo.toml --example ct_valgrind
+  --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind
 valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
   rust/target/release/examples/ct_valgrind
+```
+
+The default CLI feature supports `keygen`, `encaps`, `decaps`, `inspect`,
+and `bench`. Install the CLI from the checkout and run a Static256 exchange.
+
+```sh
+cargo install --path rust
+isograph keygen --preset static256 --pk pk.isog --sk sk.isgk
+isograph encaps --pk pk.isog --ct ct.bin --ss-out sender.key
+isograph decaps --sk sk.isgk --ct ct.bin --ss-out receiver.key
+isograph inspect pk.isog
+isograph bench --preset static256 --trials 3
 ```
 
 Run the Lean verification from the directory containing `lakefile.toml`.

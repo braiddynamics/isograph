@@ -1,8 +1,7 @@
 """Generate publication-grade vector figures for the Isograph manuscript.
 
-All numerical values are taken directly from the verified v0.5 repository
-sources (`README.md`, `docs/SECURITY_ASSUMPTIONS.md`, and the Stage 4 empirical
-cryptanalysis audits).
+The figures use the preset sizes, published comparison sizes, and verified
+work factors and empirical results reported in the manuscript.
 
 Usage:
     python paper/make_figures.py
@@ -58,7 +57,7 @@ def configure_rc() -> None:
 
 def make_fig1_size_frontier(out_path: Path) -> None:
     """Figure 1: Log-log scatter of Public Key (KiB) vs. Ciphertext (KiB)."""
-    fig, ax = plt.subplots(figsize=(7.0, 4.6))
+    fig, (ax, ax5) = plt.subplots(2, 1, figsize=(7.0, 8.5), height_ratios=(1.2, 1))
 
     # Structured / lattice reference schemes (README.md lines 19-22)
     structured = [
@@ -237,13 +236,43 @@ def make_fig1_size_frontier(out_path: Path) -> None:
     ax.set_ylim(0.045, 4200.0)
     ax.set_xlabel("Serialized Public Key Size (KiB)")
     ax.set_ylabel("Serialized Ciphertext Size (KiB)")
-    ax.set_title("Category-1 (128-Bit Classical) Key and Ciphertext Footprint", pad=15)
+    ax.set_title("Category-1 (128-Bit Classical) Key and Ciphertext Footprint", pad=10)
     ax.grid(True, which="major", linestyle="-")
     ax.grid(True, which="minor", linestyle=":", alpha=0.18)
     ax.legend(loc="upper left", frameon=True, framealpha=0.95, edgecolor="#CCCCCC")
 
-    fig.subplots_adjust(top=0.88)
-    fig.savefig(out_path, format="pdf", bbox_inches="tight", pad_inches=0.22)
+    category5 = [
+        ("Classic McEliece 8192128 (pc)\n1.29 MiB PK, 240 B CT",
+         1_357_824, 240, "s", PALETTE["blue"], (10, 1)),
+        ("Isograph Static256\n3.71 MiB PK, 108.1 KiB CT",
+         3_887_449, 110_683, "o", PALETTE["green"], (10, -8)),
+        ("Square 2-overlap Dual-LPN\n14.77 MiB PK, 7.38 MiB CT",
+         15_485_493, 7_743_211, "^", PALETTE["orange"], (-10, 8)),
+    ]
+    for label, pk_bytes, ct_bytes, marker, color, offset in category5:
+        point = (pk_bytes / (1 << 20), ct_bytes / 1024)
+        ax5.scatter(*point, marker=marker, s=52, color=color, edgecolor=PALETTE["dark"], zorder=3)
+        ax5.annotate(
+            label, point, xytext=offset, textcoords="offset points",
+            ha="left" if offset[0] > 0 else "right", va="center",
+            fontsize=8.1, color=color if marker == "o" else PALETTE["dark"],
+        )
+
+    static256 = (3_887_449 / (1 << 20), 110_683 / 1024)
+    dual_lpn = (15_485_493 / (1 << 20), 7_743_211 / 1024)
+    ax5.annotate(
+        "", xy=static256, xytext=dual_lpn,
+        arrowprops=dict(arrowstyle="->", linestyle="--", color=PALETTE["grey"]),
+    )
+    ax5.text(7.0, 185, "4.0x smaller PK\n70x smaller CT", fontsize=8.2, color=PALETTE["dark"])
+    ax5.set(xscale="log", yscale="log", xlim=(0.95, 21), ylim=(0.13, 45_000))
+    ax5.set_xticks([1, 2, 4, 8, 16], ["1", "2", "4", "8", "16"])
+    ax5.set_xlabel("Serialized Public Key Size (MiB)")
+    ax5.set_ylabel("Serialized Ciphertext Size (KiB)")
+    ax5.set_title("Category-5 (256-Bit Classical) Key and Ciphertext Footprint", pad=12)
+    ax5.grid(True, which="major")
+    fig.subplots_adjust(top=0.92, hspace=0.38)
+    fig.savefig(out_path, format="pdf", bbox_inches="tight", pad_inches=0.25)
     plt.close(fig)
 
 
@@ -423,18 +452,21 @@ def make_xor_sat_scaling(out_path: Path) -> None:
 
 def make_fig3_security_comparison(out_path: Path) -> None:
     """Figure 3: Grouped horizontal bar chart (Internal vs. CryptographicEstimators 2.1.1)."""
-    fig, ax = plt.subplots(figsize=(7.8, 4.6))
+    fig, ax = plt.subplots(figsize=(7.8, 6.0))
 
     categories = [
+        "Dual Key Recovery (Static256)",
         "Dual Key Recovery (Static)",
         "Dual Key Recovery (Ephemeral)",
+        "2-Core Peeling + ISD (Static256)",
         "2-Core Peeling + ISD (Static)",
         "2-Core Peeling + ISD (Ephemeral)",
+        "Ciphertext ISD (Static256)",
         "Ciphertext ISD (Static)",
         "Ciphertext ISD (Ephemeral)",
     ]
-    internal_vals = np.array([205.89, 181.74, 161.79, 143.16, 132.00, 128.22])
-    sdest_vals = np.array([212.11, 188.39, 176.25, 156.95, 146.80, 143.01])
+    internal_vals = np.array([399.94, 205.89, 181.74, 312.47, 161.79, 143.16, 272.39, 132.00, 128.22])
+    sdest_vals = np.array([405.73, 212.11, 188.39, 331.89, 176.25, 156.95, 287.97, 146.80, 143.01])
 
     y = np.arange(len(categories))
     height = 0.35
@@ -460,20 +492,12 @@ def make_fig3_security_comparison(out_path: Path) -> None:
         zorder=3,
     )
 
-    # 128-bit reference line
-    ax.axvline(128.0, color=PALETTE["vermilion"], linestyle="--", linewidth=1.35, zorder=4)
-    ax.text(
-        128.0 - 1.5,
-        5.82,
-        "128-bit classical\nsecurity target",
-        color=PALETTE["vermilion"],
-        fontsize=8.1,
-        fontweight="bold",
-        ha="right",
-        va="top",
-        bbox=dict(boxstyle="round,pad=0.20", facecolor="white", edgecolor=PALETTE["vermilion"], lw=0.7),
-        zorder=5,
-    )
+    for target, color in [(128, PALETTE["vermilion"]), (256, PALETTE["purple"])]:
+        ax.axvline(target, color=color, linestyle="--", linewidth=1.25, zorder=4)
+        ax.text(
+            target + 2, len(categories) - 0.2, f"{target}-bit target",
+            color=color, fontsize=8.1, va="center", fontweight="bold",
+        )
 
     for b_int, b_sd in zip(bars_int, bars_sd):
         v_i = b_int.get_width()
@@ -497,15 +521,17 @@ def make_fig3_security_comparison(out_path: Path) -> None:
             fontsize=8.0,
             fontweight="bold",
             color=PALETTE["blue"],
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.25),
+            zorder=5,
         )
 
     ax.set_yticks(y)
     ax.set_yticklabels(categories)
-    ax.set_xlim(95.0, 240.0)
-    ax.set_ylim(-0.65, 6.00)
+    ax.set_xlim(0, 485)
+    ax.set_ylim(-0.65, len(categories) + 0.25)
     ax.set_xlabel(r"Classical Work Factor ($\log_2$ bit operations)")
     ax.set_title(
-        "Classical ISD & Peeling Work Factors: Internal Sizing vs. CryptographicEstimators 2.1.1",
+        "Classical Work Factors: Internal Sizing vs. CryptographicEstimators 2.1.1",
         pad=38,
     )
     ax.grid(True, axis="x", linestyle="-")
@@ -519,7 +545,7 @@ def make_fig3_security_comparison(out_path: Path) -> None:
         fontsize=8.1,
     )
 
-    fig.savefig(out_path, format="pdf")
+    fig.savefig(out_path, format="pdf", bbox_inches="tight", pad_inches=0.22)
     plt.close(fig)
 
 
