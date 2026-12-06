@@ -13,32 +13,32 @@ const ALPHA_POW: [u8; FIELD] = {
 
 fn gf_mul_ct(mut x: u8, mut y: u8) -> u8 {
     let mut acc = 0u8;
-    let mask = 0u8.wrapping_sub(y & 1);
+    let mask = ct_mask_u8(y);
     acc ^= x & mask;
-    let hi = 0u8.wrapping_sub((x >> 5) & 1);
+    let hi = ct_mask_u8(x >> 5);
     x = ((x << 1) ^ (0x43 & hi)) & 0x3F;
     y >>= 1;
-    let mask = 0u8.wrapping_sub(y & 1);
+    let mask = ct_mask_u8(y);
     acc ^= x & mask;
-    let hi = 0u8.wrapping_sub((x >> 5) & 1);
+    let hi = ct_mask_u8(x >> 5);
     x = ((x << 1) ^ (0x43 & hi)) & 0x3F;
     y >>= 1;
-    let mask = 0u8.wrapping_sub(y & 1);
+    let mask = ct_mask_u8(y);
     acc ^= x & mask;
-    let hi = 0u8.wrapping_sub((x >> 5) & 1);
+    let hi = ct_mask_u8(x >> 5);
     x = ((x << 1) ^ (0x43 & hi)) & 0x3F;
     y >>= 1;
-    let mask = 0u8.wrapping_sub(y & 1);
+    let mask = ct_mask_u8(y);
     acc ^= x & mask;
-    let hi = 0u8.wrapping_sub((x >> 5) & 1);
+    let hi = ct_mask_u8(x >> 5);
     x = ((x << 1) ^ (0x43 & hi)) & 0x3F;
     y >>= 1;
-    let mask = 0u8.wrapping_sub(y & 1);
+    let mask = ct_mask_u8(y);
     acc ^= x & mask;
-    let hi = 0u8.wrapping_sub((x >> 5) & 1);
+    let hi = ct_mask_u8(x >> 5);
     x = ((x << 1) ^ (0x43 & hi)) & 0x3F;
     y >>= 1;
-    let mask = 0u8.wrapping_sub(y & 1);
+    let mask = ct_mask_u8(y);
     acc ^= x & mask;
     acc
 }
@@ -56,8 +56,9 @@ fn gf_div_ct(x: u8, y: u8) -> u8 {
     gf_mul_ct(x, gf_inv_ct(y))
 }
 
+#[inline(always)]
 fn ct_mask_u8(bit: u8) -> u8 {
-    0u8.wrapping_sub(bit & 1)
+    core::hint::black_box(0u8.wrapping_sub(bit & 1))
 }
 
 fn ct_is_zero_u8(value: u8) -> u8 {
@@ -69,7 +70,9 @@ fn ct_nonzero_u8(value: u8) -> u8 {
     ct_is_zero_u8(value) ^ 1
 }
 
+#[inline(always)]
 fn select_u8(mask: u8, yes: u8, no: u8) -> u8 {
+    let mask = core::hint::black_box(mask);
     (yes & mask) | (no & !mask)
 }
 
@@ -82,8 +85,9 @@ fn ct_eq_bit(left: usize, right: usize) -> u8 {
     (((diff | diff.wrapping_neg()) >> (usize::BITS - 1)) as u8) ^ 1
 }
 
+#[inline(always)]
 fn select_usize(bit: u8, yes: usize, no: usize) -> usize {
-    let mask = 0usize.wrapping_sub(usize::from(bit & 1));
+    let mask = core::hint::black_box(0usize.wrapping_sub(usize::from(bit & 1)));
     (yes & mask) | (no & !mask)
 }
 
@@ -131,7 +135,7 @@ fn rm_decode(bits: &[u8]) -> (u8, usize) {
     let mut best_symbol = 0u8;
     for point in 0..RM_BITS {
         let score = scores[point];
-        let neg = score >> 31;
+        let neg = core::hint::black_box(score >> 31);
         let magnitude = (score ^ neg) - neg;
         let symbol = (point as u8) | ((neg as u8) & 32);
         let mask = RM_MASKS[point] ^ (neg as u32);
@@ -144,7 +148,7 @@ fn rm_decode(bits: &[u8]) -> (u8, usize) {
             let diff = (error as u64).wrapping_sub(best_error as u64);
             0u32.wrapping_sub((diff >> 63) as u32)
         };
-        let update = greater | (equal & smaller_error);
+        let update = core::hint::black_box(greater | (equal & smaller_error));
         best_mag = ((magnitude as u32) & update | (best_mag as u32) & !update) as i32;
         best_error = (error & update) | (best_error & !update);
         best_symbol = select_u8(update as u8, symbol, best_symbol);
@@ -302,9 +306,8 @@ fn berlekamp_ct(
     b[0] = 1;
     let mut len_c = 1usize;
     let mut len_b = 1usize;
-    let limit = nsym.saturating_sub(erase_count);
     for step in 0..nsym {
-        let active = ct_lt_bit(step, limit);
+        let active = ct_lt_bit(step + erase_count, nsym);
         let active_mask = ct_mask_u8(active);
         let mut delta = synd[step];
         for j in 1..MAX_POLY {
