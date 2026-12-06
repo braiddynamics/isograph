@@ -35,6 +35,7 @@ header-includes:
     \newtheorem{theorem}{Theorem}
     \newtheorem{lemma}{Lemma}
     \newtheorem{proposition}{Proposition}
+    \newtheorem{corollary}{Corollary}
     \theoremstyle{definition}
     \newtheorem{definition}{Definition}
   - '\usepackage{graphicx}'
@@ -866,6 +867,36 @@ $$
 
 At $\eta = 0.0006985086$, @eq:piling-up gives $p = 0.11983655$ and $\mathrm{round}(\eta m) = 619$. Evaluating the dual expression gives $\mathrm{DFR}_{\mathrm{dual}} \approx 2.938708 \times 10^{-39} < 2^{-128}$. Both blocks reuse the $\mathbb{F}_{64}$ arithmetic verified in Computational Supplement Section S6.
 
+~~~{=latex}
+\begin{corollary}[Exact decoding failure and worst-case correctness]
+~~~
+
+Fix any valid keypair of a frozen preset, payload $\mu$, and mask $x$. Let $S$ and $E$ be the erased and erroneous non-erased RS positions induced by $Ve$ in one codec block. The decoder returns the transmitted payload with a valid mask if and only if $2|E|+|S|\le n_{\mathrm{sym}}$. For Static256 the test must pass in both halves, each with $n_{\mathrm{sym}}=38$. For independent raw noise $e\sim\mathrm{Bern}_{\eta_q}^m$, where $\eta_q=\lfloor 2^{32}\eta\rfloor/2^{32}$, the failure probability is identical for every valid keypair and payload. Thus $\delta_{\mathrm{wc}}(\eta_q)=\delta(\eta_q)\le\delta(\eta)$, with the single-block rate given by @eq:dfr-exact and the dual-block rate by $D(2-D)$.
+
+~~~{=latex}
+\end{corollary}
+~~~
+
+~~~{=latex}
+\begin{proof}
+~~~
+
+By Proposition 1 the received projected word is the transmitted word plus $Ve$. Translating each inner block by its transmitted codeword permutes the radius-7 balls of the linear RM code. These balls are disjoint because the minimum distance is 16. Outside the balls the decoder erases the symbol, irrespective of any tie. Inside a ball, the symbol is wrong precisely when the ball's center after translation is nonzero. Thus $S$ and $E$ depend only on $Ve$.
+
+Write $r=n_{\mathrm{sym}}$, $s=|S|$, and $a=|E|$. With erasures zeroed, the syndromes have the form $S_j=\sum_i b_i X_i^j$, with discrepancy $b_i$ at position $i$ and distinct nonzero locations $X_i=\alpha^{n_{\mathrm{out}}-1-i}$. Each erasure step replaces $S_j$ by $S_{j+1}+X_\ell S_j$ for an erased location $\ell$. This removes its contribution and multiplies each surviving coefficient by the nonzero $X_i+X_\ell$. If $2a+s\le r$, the active Berlekamp-Massey steps use $r-s\ge 2a$ modified syndromes. The sequence of $a$ distinct exponentials with nonzero coefficients has minimal recurrence of degree $a$: the equations on the first $a$ shifts reduce by a nonsingular Vandermonde matrix to requiring the recurrence polynomial to vanish at every error location. Thus the locator has inverse roots exactly at $E$. With no errors the locator is constant.
+
+The decoder joins $S$ and $E$ to form $\Lambda(z)=\prod_{i\in S\cup E}(1-X_i z)$. The evaluator $\Omega(z)=\Lambda(z)\sum_{j\ge0}S_j z^j\bmod z^r$ has degree less than $a+s\le r$ when $a+s>0$; if there are no errata, the evaluator is zero. At each inverse location only its own discrepancy term survives. In characteristic two, $b_i=X_i\Omega(X_i^{-1})/\Lambda'(X_i^{-1})$, the implemented Forney update. The denominators are nonzero because the locations are distinct. The recovered word has zero syndromes and the original padding, and the root count and degree satisfy the distance check. The valid mask is therefore `0xFF`.
+
+Conversely, a valid mask and the transmitted payload require the corrected RS word to equal the transmitted word: the padding check fixes all systematic data, and the syndrome check enforces RS membership. The decoder changes only erasures and flagged roots. Every wrong non-erased position therefore contributes to `found_errs`, and the two count checks imply $2a+s\le 2\deg(\Lambda_{\mathrm{err}})+s\le r$. The dual decoder combines the two masks by bitwise AND.
+
+The pairwise-disjoint weight-$k$ rows of $V$ make the projected bits independent with rate $p(\eta_q)$ from @eq:piling-up. The resulting trinomial outcomes have exactly the probabilities used in @eq:dfr-exact. The dual halves are independent, giving $D(2-D)$. For monotonicity, give an inner outcome cost 0, 1, or 2 for success, erasure, or error. The probability of cost at least 1 is the increasing binomial tail outside the transmitted radius-7 ball. Every vector in a wrong ball has weight at least $16-7=9$ relative to the transmitted word. Its mass $p^w(1-p)^{32-w}$ is nondecreasing for $p\le w/32$. Since $p(\eta_q)\le p(\eta)<9/32$ for all three presets, the probability of cost 2 is also nondecreasing. Coupling independent symbol costs by quantiles proves monotonicity of the outer failure event. This yields the worst-case equality and the quantization bound.
+
+~~~{=latex}
+\end{proof}
+~~~
+
+At the quantized threshold, the Static256 rate is approximately $2.938620\times10^{-39}$, or $2^{-128.000057}$.
+
 ## Wire Formats and Combinadic/Elias-Fano Bijectivity {#sec:wire}
 
 Flat serialization of $H$ as $3m$ sixteen-bit column indices would consume $6m$ bytes ($902.58\text{ KiB}$ on Ephemeral). Because the rows of $H$ are canonically sorted in lexicographic order, Isograph maps each strict triple $t = (c_0, c_1, c_2)$ ($0 \le c_0 < c_1 < c_2 < n$) to its lexicographic combinadic rank in $[U]$ where $U = \binom{n}{3}$, then packs the monotone sequence of $m$ ranks using fixed-length Elias-Fano coding [@fano1971; @elias1974], reducing the serialized graph to $523.52\text{ KiB}$ ($42.0\%$ smaller on $H$, and $40.2\%$ smaller on the full public key). Proposition 3 mirrors Computational Supplement Section S5 to prove exact bijectivity, strict monotonicity, binary-search unranking correctness, and Elias-Fano injectivity.
@@ -873,8 +904,10 @@ Flat serialization of $H$ as $3m$ sixteen-bit column indices would consume $6m$ 
 Define `StrictTriple(n)` $= \{(c_0, c_1, c_2) \in [n]^3 : c_0 < c_1 < c_2\}$ ordered lexicographically, and define the reflected dual combinadic map and lexicographic rank by
 
 $$
-\mathrm{dual}_n(c_0, c_1, c_2) = \binom{n - 1 - c_0}{3} + \binom{n - 1 - c_1}{2} + (n - 1 - c_2), \qquad
-\mathrm{lexRank}_n(t) = \binom{n}{3} - 1 - \mathrm{dual}_n(t).
+\begin{aligned}
+\mathrm{dual}_n(c_0, c_1, c_2) &= \binom{n - 1 - c_0}{3} + \binom{n - 1 - c_1}{2} + (n - 1 - c_2), \\
+\mathrm{lexRank}_n(t) &= \binom{n}{3} - 1 - \mathrm{dual}_n(t).
+\end{aligned}
 $$ {#eq:lex-rank}
 
 For any $m$-element sequence $r : [m] \to \mathbb{N}$ and low-bit width $\ell \in \mathbb{N}$, define the Elias-Fano upper bit position by
@@ -1021,15 +1054,15 @@ The implicit-rejection Fujisaki-Okamoto KEM uses null-terminated domain tags $\m
 
 ## Formal Hardness Assumptions
 
-Because Isograph's public key publishes both the canonically sorted $(3, 12)$-biregular matrix $H \in \mathbb{F}_2^{m \times n}$ and the sparse-factored injection pair $(r_{\mathrm{seed}}, \tilde{P}) \in \{0,1\}^{256} \times \mathbb{F}_2^{2L \times 128}$ coupled to $V$ via $(V R_1)\tilde{P} = G_{\mathrm{ECC}}$, a sound IND-CPA security reduction cannot assume hardness of $H$ in isolation from $(r_{\mathrm{seed}}, \tilde{P})$. We state the joint public-key indistinguishability assumption explicitly alongside decisional 3-Sparse LPN on canonically sorted $(3, c)$-biregular graphs.
+Fix a preset and let $d_{\mathrm{msg}}\in\{128,256\}$ be its payload width. Because Isograph's public key publishes both the canonically sorted $(3, 12)$-biregular matrix $H \in \mathbb{F}_2^{m \times n}$ and the sparse-factored injection pair $(r_{\mathrm{seed}}, \tilde{P}) \in \{0,1\}^{256} \times \mathbb{F}_2^{2L \times d_{\mathrm{msg}}}$ coupled to $V$ via $(V R_1)\tilde{P} = G_{\mathrm{ECC}}$, a sound IND-CPA security reduction cannot assume hardness of $H$ in isolation from $(r_{\mathrm{seed}}, \tilde{P})$. We state the joint public-key indistinguishability assumption explicitly alongside decisional 3-Sparse LPN on canonically sorted $(3, c)$-biregular graphs.
 
 Let $\mathcal{D}_{\mathrm{null}}(n, m, c)$ denote the reference distribution over canonically sorted simple $(3, c)$-biregular matrices $H^\star \in \mathbb{F}_2^{m \times n}$ obtained by pairing $c$ stubs per column across $3m = cn$ row half-edges uniformly with within-row duplicate repair and lexicographic row sorting. Define the idealized unplanted public-key distribution $\mathcal{D}_{\mathrm{ideal}}(n, m, c, L)$ as the product distribution
 
 $$
-\mathcal{D}_{\mathrm{ideal}}(n, m, c, L) = \mathcal{D}_{\mathrm{null}}(n, m, c) \times \mathcal{U}\bigl(\{0,1\}^{256}\bigr) \times \mathcal{U}\bigl(\mathbb{F}_2^{2L \times 128}\bigr),
+\mathcal{D}_{\mathrm{ideal}}(n, m, c, L) = \mathcal{D}_{\mathrm{null}}(n, m, c) \times \mathcal{U}\bigl(\{0,1\}^{256}\bigr) \times \mathcal{U}\bigl(\mathbb{F}_2^{2L \times d_{\mathrm{msg}}}\bigr),
 $$ {#eq:d-ideal}
 
-which samples $H^\star \leftarrow \mathcal{D}_{\mathrm{null}}(n, m, c)$, an independent seed $r_{\mathrm{seed}}^\star \leftarrow \{0,1\}^{256}$, and an independent uniform matrix $\tilde{P}^\star \leftarrow \mathbb{F}_2^{2L \times 128}$.
+which samples $H^\star \leftarrow \mathcal{D}_{\mathrm{null}}(n, m, c)$, an independent seed $r_{\mathrm{seed}}^\star \leftarrow \{0,1\}^{256}$, and an independent uniform matrix $\tilde{P}^\star \leftarrow \mathbb{F}_2^{2L \times d_{\mathrm{msg}}}$.
 
 ~~~{=latex}
 \begin{definition}[Planted Bethe Cover Indistinguishability, $\mathrm{PBC}_{n,m,c,k,L}$]
@@ -1072,7 +1105,7 @@ where in the first probability $H^\star \leftarrow \mathcal{D}_{\mathrm{null}}(n
 Let $\Pi_{\mathrm{PKE}} = (\mathrm{KeyGen}, \mathrm{Enc}, \mathrm{Dec})$ denote Isograph PKE with idealized encryption randomness $(x, e) \leftarrow \mathcal{U}(\mathbb{F}_2^n) \times \mathrm{Bern}_\eta^m$ (when $(x, e)$ are expanded from $s_{\mathrm{enc}} \in \{0,1\}^{256}$ via domain-separated SHAKE-256 modeled as a random oracle, an additional statistical/PRF term $q_{\mathrm{RO}} / 2^{256} + m \cdot 2^{-32}$ accounts for seed guessing and 32-bit threshold quantization of $\eta$). In the standard single-challenge $\mathrm{IND\text{-}CPA}$ experiment $\mathrm{Exp}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{A})$:
 
 1. The challenger samples $(\mathrm{pk}, \mathrm{sk}) \leftarrow \mathrm{KeyGen}()$ and a uniform bit $b \leftarrow \mathcal{U}(\{0, 1\})$.
-2. $(\mu_0, \mu_1, \mathrm{st}) \leftarrow \mathcal{A}_1(\mathrm{pk})$ with $\mu_0, \mu_1 \in \mathbb{F}_2^{128}$.
+2. $(\mu_0, \mu_1, \mathrm{st}) \leftarrow \mathcal{A}_1(\mathrm{pk})$ with $\mu_0, \mu_1 \in \mathbb{F}_2^{d_{\mathrm{msg}}}$.
 3. The challenger samples $x \leftarrow \mathcal{U}(\mathbb{F}_2^n)$ and $e \leftarrow \mathrm{Bern}_\eta^m$, computes $C^\star = H x \oplus (R_1 \tilde{P})\mu_b \oplus e$, and obtains $b' \leftarrow \mathcal{A}_2(\mathrm{st}, C^\star)$.
 
 Define the bit-guessing advantage $\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{A}) = \bigl|\Pr[b' = b] - \frac{1}{2}\bigr|$ (under the alternative difference-of-ones convention $\widetilde{\mathrm{Adv}}(\mathcal{A}) = \bigl|\Pr[b' = 1 \mid b = 1] - \Pr[b' = 1 \mid b = 0]\bigr|$, conditioning on $b \in \{0, 1\}$ gives $\Pr[b' = b] = \frac{1}{2}\Pr[b' = 1 \mid b = 1] + \frac{1}{2}(1 - \Pr[b' = 1 \mid b = 0]) = \frac{1}{2} + \frac{1}{2}(\Pr[b' = 1 \mid b = 1] - \Pr[b' = 1 \mid b = 0])$, so $\widetilde{\mathrm{Adv}}(\mathcal{A}) = 2\,\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{A})$ identically).
@@ -1109,7 +1142,7 @@ $$
 \bigl|\Pr[S_0] - \Pr[S_1]\bigr| = \mathrm{Adv}_{n,m,c,k,L}^{\mathrm{PBC}}(\mathcal{B}_1).
 $$ {#eq:hop-01}
 
-*Step 2 ($G_1 \to G_2$, reduction $\mathcal{B}_2$).* Construct $\mathcal{B}_2$ on input $(H^\star, y) \in \mathbb{F}_2^{m \times n} \times \mathbb{F}_2^m$ as follows: $\mathcal{B}_2$ samples $r_{\mathrm{seed}}^\star \leftarrow \mathcal{U}(\{0,1\}^{256})$, $\tilde{P}^\star \leftarrow \mathcal{U}(\mathbb{F}_2^{2L \times 128})$, and $b \leftarrow \mathcal{U}(\{0, 1\})$ independently, invokes $(\mu_0, \mu_1, \mathrm{st}) \leftarrow \mathcal{A}_1(H^\star, r_{\mathrm{seed}}^\star, \tilde{P}^\star)$, computes $C^\star = y \oplus (\mathrm{Expand}_{R_1}(r_{\mathrm{seed}}^\star)\tilde{P}^\star)\mu_b$ using the associative/commutative reorder $(H^\star x \oplus e) \oplus z = H^\star x \oplus z \oplus e$ in $\mathbb{F}_2^m$, runs $b' \leftarrow \mathcal{A}_2(\mathrm{st}, C^\star)$, and outputs $1$ if $b' = b$ and $0$ otherwise. When $y = H^\star x \oplus e$, $\mathcal{B}_2$ reproduces $G_1$ exactly, so $\Pr[\mathcal{B}_2(H^\star, H^\star x \oplus e) = 1] = \Pr[S_1]$. When $y = u \leftarrow \mathcal{U}(\mathbb{F}_2^m)$, $\mathcal{B}_2$ reproduces $G_2$ exactly, so $\Pr[\mathcal{B}_2(H^\star, u) = 1] = \Pr[S_2]$. Substituting into @eq:adv-slpn yields
+*Step 2 ($G_1 \to G_2$, reduction $\mathcal{B}_2$).* Construct $\mathcal{B}_2$ on input $(H^\star, y) \in \mathbb{F}_2^{m \times n} \times \mathbb{F}_2^m$ as follows: $\mathcal{B}_2$ samples $r_{\mathrm{seed}}^\star \leftarrow \mathcal{U}(\{0,1\}^{256})$, $\tilde{P}^\star \leftarrow \mathcal{U}(\mathbb{F}_2^{2L \times d_{\mathrm{msg}}})$, and $b \leftarrow \mathcal{U}(\{0, 1\})$ independently, invokes $(\mu_0, \mu_1, \mathrm{st}) \leftarrow \mathcal{A}_1(H^\star, r_{\mathrm{seed}}^\star, \tilde{P}^\star)$, computes $C^\star = y \oplus (\mathrm{Expand}_{R_1}(r_{\mathrm{seed}}^\star)\tilde{P}^\star)\mu_b$ using the associative/commutative reorder $(H^\star x \oplus e) \oplus z = H^\star x \oplus z \oplus e$ in $\mathbb{F}_2^m$, runs $b' \leftarrow \mathcal{A}_2(\mathrm{st}, C^\star)$, and outputs $1$ if $b' = b$ and $0$ otherwise. When $y = H^\star x \oplus e$, $\mathcal{B}_2$ reproduces $G_1$ exactly, so $\Pr[\mathcal{B}_2(H^\star, H^\star x \oplus e) = 1] = \Pr[S_1]$. When $y = u \leftarrow \mathcal{U}(\mathbb{F}_2^m)$, $\mathcal{B}_2$ reproduces $G_2$ exactly, so $\Pr[\mathcal{B}_2(H^\star, u) = 1] = \Pr[S_2]$. Substituting into @eq:adv-slpn yields
 
 $$
 \bigl|\Pr[S_1] - \Pr[S_2]\bigr| = \mathrm{Adv}_{n,m,c,\eta}^{\mathrm{3\text{-}SLPN}}(\mathcal{B}_2).
@@ -1151,27 +1184,17 @@ establishing @eq:ind-cpa-bound. Multiplying both sides by $2 > 0$ gives the $\wi
 
 ## IND-CCA2 Security of Isograph FO-KEM
 
-Isograph's KEM instantiates the implicit-rejection Fujisaki-Okamoto transformation $\mathrm{FO}^{\not\perp}$ ($U^{\not\perp} \circ T$ with ciphertext-bound session-key derivation $K = H_{\mathrm{RO}}(\bar{k}, C)$ and public-key-bound randomness $G(h_{\mathrm{pk}}, \mu)$) analyzed by Hofheinz, Hövelmanns, and Kiltz [@hofheinz2017]. To apply their modular bound without unverified side conditions, we first prove an unconditional min-entropy ($\gamma$-spreadness) bound on Isograph ciphertexts.
-
-Recall from [@hofheinz2017] that a PKE scheme is *$\gamma$-spread* if for every keypair $(\mathrm{pk}, \mathrm{sk})$ in the support of $\mathrm{KeyGen}$, every message $\mu \in \mathcal{M}$, and every candidate ciphertext $C \in \{0,1\}^m$, the encryption randomness $r$ satisfies $\Pr_r[\mathrm{Enc}(\mathrm{pk}, \mu; r) = C] \le 2^{-\gamma}$.
+The reduction uses implicit-rejection FO with ciphertext-bound key derivation [@hofheinz2017]. First we bound point probabilities for independent encryption coins.
 
 ~~~{=latex}
 \begin{lemma}[Unconditional Ciphertext Spreadness of Isograph PKE]
 ~~~
 
-Let $\eta \in (0, 1/2)$. For every matrix $H \in \mathbb{F}_2^{m \times n}$, every injection matrix $T \in \mathbb{F}_2^{m \times 128}$, every payload $\mu \in \mathbb{F}_2^{128}$, and every target vector $C \in \mathbb{F}_2^m$, independent encryption randomness $(x, e) \sim \mathcal{U}(\mathbb{F}_2^n) \times \mathrm{Bern}_\eta^m$ satisfies
+Let $H\in\mathbb F_2^{m\times n}$, $T\in\mathbb F_2^{m\times d_{\mathrm{msg}}}$, $\mu\in\mathbb F_2^{d_{\mathrm{msg}}}$, and $C\in\mathbb F_2^m$, with $d_{\mathrm{msg}}\in\{128,256\}$. For independent $x$ uniform on $\mathbb F_2^n$ and $e\sim\mathrm{Bern}_{\theta}^m$ with $0\le\theta\le 1/2$,
 
 $$
-\Pr_{x, e}\bigl[H x \oplus T\mu \oplus e = C\bigr] \le (1 - \eta)^m \le e^{-m\eta}.
+\Pr_{x,e}[Hx\oplus T\mu\oplus e=C]\le (1-\theta)^m\le e^{-m\theta}.
 $$ {#eq:gamma-ideal}
-
-When $(x, e)$ are deterministically expanded from a uniform 256-bit seed $s_{\mathrm{enc}} \leftarrow \mathcal{U}(\{0,1\}^{256})$ modeled as an ideal random expander $E_{\mathrm{XOF}}$, any ciphertext $C$ satisfies
-
-$$
-\Pr_{s_{\mathrm{enc}}}[\mathrm{Enc}(\mathrm{pk}, \mu; s_{\mathrm{enc}}) = C] \le 2^{-256} + (1 - \eta)^m
-$$
-
-in expectation over $E_{\mathrm{XOF}}$.
 
 ~~~{=latex}
 \end{lemma}
@@ -1181,45 +1204,34 @@ in expectation over $E_{\mathrm{XOF}}$.
 \begin{proof}
 ~~~
 
-Fix arbitrary $H, T, \mu, C$, and let $Y = H x \oplus T\mu \in \mathbb{F}_2^m$. Since $x$ and $e$ are independent, conditioning on $Y = y$ gives
+Set $Y=Hx\oplus T\mu$. Independence gives
 
 $$
-\Pr_{x, e}\bigl[Y \oplus e = C\bigr] = \sum_{y \in \mathbb{F}_2^m} \Pr_x[Y = y]\,\Pr_e[e = C \oplus y].
+\Pr[Y\oplus e=C]=\sum_y\Pr[Y=y]\Pr[e=C\oplus y].
 $$ {#eq:spread-sum}
 
-Because $0 < \eta < 1/2$, subtracting $\eta$ gives $0 < \eta < 1 - \eta$. Hence for every vector $z = C \oplus y \in \mathbb{F}_2^m$ of Hamming weight $w = \mathrm{wt}(z) \in \{0, 1, \dots, m\}$, $\eta^w \le (1 - \eta)^w$, and multiplying by $(1 - \eta)^{m - w} > 0$ gives
-
-$$
-\Pr_e[e = z] = \eta^w (1 - \eta)^{m - w} \le (1 - \eta)^w (1 - \eta)^{m - w} = (1 - \eta)^m.
-$$
-
-Substituting $\Pr_e[e = C \oplus y] \le (1 - \eta)^m$ (which is independent of $y$) into @eq:spread-sum and using $\Pr_x[Y = y] \ge 0$ with $\sum_{y \in \mathbb{F}_2^m} \Pr_x[Y = y] = 1$, followed by $1 - \eta \le e^{-\eta}$ raised to the $m$-th power on $1 - \eta > 0$, yields
-
-$$
-\Pr_{x, e}\bigl[Y \oplus e = C\bigr] \le \sum_{y \in \mathbb{F}_2^m} \Pr_x[Y = y]\,(1 - \eta)^m = (1 - \eta)^m \le \bigl(e^{-\eta}\bigr)^m = e^{-m\eta}.
-$$
-
-Under seed space $s_{\mathrm{enc}} \in \{0,1\}^{256}$, for any two seeds $s_1 \neq s_2$, $E_{\mathrm{XOF}}(s_1)$ and $E_{\mathrm{XOF}}(s_2)$ are independent draws, so $\mathbb{E}_{E_{\mathrm{XOF}}}\bigl[\Pr_{s_{\mathrm{enc}}}[\mathrm{Enc}(\mathrm{pk}, \mu; s_{\mathrm{enc}}) = C]\bigr] = 2^{-256}\cdot 1 + (1 - 2^{-256})\Pr_{x, e}[Hx \oplus T\mu \oplus e = C] \le 2^{-256} + (1 - \eta)^m$.
+A word of weight $w$ has noise mass $\theta^w(1-\theta)^{m-w}\le(1-\theta)^m$. Substitution and $\sum_y\Pr[Y=y]=1$ give the first bound. The inequality $1-\theta\le e^{-\theta}$ gives the second.
 
 ~~~{=latex}
 \end{proof}
 ~~~
 
-Numerically, $e^{-m\eta} = e^{-275.50} = 2^{-397.46}$ on `Preset::Ephemeral` and $e^{-284.48} = 2^{-410.42}$ on `Preset::Static` (even accounting for 32-bit threshold quantization $\eta_q = \lfloor \eta \cdot 2^{32}\rfloor / 2^{32}$, $(1 - \eta_q)^m$ changes by $< 10^{-4}$ bits), so spreadness is governed purely by the 256-bit seed space ($\gamma \approx 256$ bits).
-
-For Static256, Lemma 2 instead gives $e^{-m\eta} \approx e^{-618.50} \approx 2^{-892.31}$ under independent randomness. The 256-bit seed space still governs the modeled seeded spreadness exponent, $\gamma \approx 256$.
+Take $\theta=\eta_q$ for the 32-bit threshold, or $\theta=\eta$ for nominal noise. Under the quantized threshold, $(1-\eta_q)^m$ is at most $2^{-397.46}$, $2^{-410.42}$, and $2^{-892.31}$ for Ephemeral, Static, and Static256, respectively.
 
 ~~~{=latex}
 \begin{theorem}[ROM IND-CCA2 Security of Isograph FO-KEM]
 ~~~
 
-Model the domain-separated SHAKE-256 instances $G(\cdot) = \mathrm{SHAKE256}_{64}(\mathrm{DOM}_G \| \cdot)$, $H_{\mathrm{RO}}(\cdot) = \mathrm{SHAKE256}_{32}(\mathrm{DOM}_H \| \cdot)$, and $J(\cdot) = \mathrm{SHAKE256}_{32}(\mathrm{DOM}_J \| \cdot)$ (plus collision-resistant $h_{\mathrm{pk}} = \mathrm{SHAKE256}_{32}(\mathrm{pk})$) as independent random oracles, and assume $\Pi_{\mathrm{PKE}}$ is $\delta$-correct ($\delta_{\mathrm{Eph}} = 9.093 \times 10^{-13} < 2^{-40}$, $\delta_{\mathrm{Sta}} = 5.386 \times 10^{-20} < 2^{-64}$) and $\gamma$-spread ($\gamma = 256$). For any classical $\mathrm{IND\text{-}CCA2}$ adversary $\mathcal{A}$ issuing at most $q_G$ queries to $G$, $q_H$ queries to $H_{\mathrm{RO}}$, $q_J$ queries to $J$, and $q_D$ decapsulation queries against $\Pi_{\mathrm{KEM}}$ over payload space $|\mathcal{M}| = 2^{128}$ and rejection-seed space $|\mathcal{Z}| = 2^{256}$, there exists an $\mathrm{IND\text{-}CPA}$ adversary $\mathcal{B}$ against $\Pi_{\mathrm{PKE}}$ (hence $\mathcal{B}_1, \mathcal{B}_2$ via Theorem 3) running in essentially the same time as $\mathcal{A}$ such that [@hofheinz2017, Theorems 3.2 and 3.4]
+Fix a frozen preset. Model the domain-separated SHAKE-256 instances $G$, $H_{\mathrm{RO}}$, $J$, and $E_{\mathrm{XOF}}$ as independent random oracles. The $G$ oracle returns an independent uniform 256-bit encryption seed and 256-bit pre-key. The encryption expander $E_{\mathrm{XOF}}$ models the null-terminated `Isograph Encrypt v1` domain, mapping a 256-bit seed to the independent coin distributions $\mathcal U(\mathbb F_2^n)$ and $\mathrm{Bern}_{\eta_q}^m$. Let $q_G,q_H,q_J,q_E$ bound the respective direct oracle queries, and $q_D$ bound decapsulation queries. Put $Q=q_G+q_D+1$, $N=2^{256}$, and $\delta=\delta_{\mathrm{wc}}(\eta_q)$ from Corollary 1. For $|\mathcal M|\in\{2^{128},2^{256}\}$ and $|\mathcal Z|=N$, there exist adversaries $\mathcal B_1,\mathcal B_2$ for PBC and quantized 3-Sparse LPN such that
 
 $$
 \begin{aligned}
-\mathrm{Adv}_{\Pi_{\mathrm{KEM}}}^{\mathrm{IND\text{-}CCA2}}(\mathcal{A})
-  &\le 2\Bigl(\mathrm{Adv}_{n,m,c,k,L}^{\mathrm{PBC}}(\mathcal{B}_1) + \mathrm{Adv}_{n,m,c,\eta}^{\mathrm{3\text{-}SLPN}}(\mathcal{B}_2)\Bigr) \\
-  &\quad + (q_G + q_H + 1)\,\delta + \frac{q_D}{2^\gamma} + \frac{2(q_G + q_H)}{|\mathcal{M}|} + \frac{q_J}{|\mathcal{Z}|}.
+\mathrm{Adv}_{\Pi_{\mathrm{KEM}}}^{\mathrm{IND\text{-}CCA2}}(\mathcal A)
+ &\le 2\Bigl(\mathrm{Adv}_{n,m,c,k,L}^{\mathrm{PBC}}(\mathcal B_1)
+      +\mathrm{Adv}_{n,m,c,\eta_q}^{\mathrm{3\text{-}SLPN}}(\mathcal B_2)\Bigr) \\
+ &\quad +(q_G+q_H+1)\delta + q_D(1-\eta_q)^m \\
+ &\quad +\frac{Qq_E+\binom{Q}{2}}{N} +\frac{2(q_G+q_H)}{|\mathcal M|}
+      +\frac{q_J}{|\mathcal Z|}.
 \end{aligned}
 $$ {#eq:fo-rom-bound}
 
@@ -1231,67 +1243,59 @@ $$ {#eq:fo-rom-bound}
 \begin{proof}
 ~~~
 
-We construct an explicit four-game hybrid sequence $H_0 \to H_1 \to H_2 \to H_3$ plus an explicit $\mathrm{IND\text{-}CPA}$ reduction $\mathcal{B}$, writing $W_i$ for the event $b' = b$ in game $H_i$ (where $b \leftarrow \mathcal{U}(\{0, 1\})$ selects whether the challenge session key is the real key $K_0^\star$ or an independent uniform key $K_1^\star \leftarrow \mathcal{U}(\{0,1\}^{256})$):
+The adversary receives a single challenge before making oracle calls. Write $W_i$ for correctly guessing the challenge bit in $H_i$.
 
-- **Game $H_0$:** The real $\mathrm{IND\text{-}CCA2}$ KEM experiment against $\mathcal{A}$ with random oracles $G, H_{\mathrm{RO}}, J$, challenge payload $\mu^\star \leftarrow \mathcal{U}(\mathcal{M})$, $(s^\star_{\mathrm{enc}}, \bar{k}^\star) = G(h_{\mathrm{pk}}, \mu^\star)$, $C^\star = \mathrm{Enc}(\mathrm{pk}, \mu^\star; s^\star_{\mathrm{enc}})$, and $K_0^\star = H_{\mathrm{RO}}(\bar{k}^\star, C^\star)$. By definition, $\mathrm{Adv}_{\Pi_{\mathrm{KEM}}}^{\mathrm{IND\text{-}CCA2}}(\mathcal{A}) = \bigl|\Pr[W_0] - \frac{1}{2}\bigr|$.
-- **Game $H_1$ (PRF replacement of implicit-rejection oracle $J$):** Replace $K_{\mathrm{rej}} = J(z, C)$ inside `decaps(C)` ($C \neq C^\star$) with a lazily sampled independent uniform function $R_{\mathrm{rej}}(C) \in \{0,1\}^{256}$. Because $z \leftarrow \mathcal{U}(\{0,1\}^{256})$ is independent of $(\mathrm{pk}, \mathrm{sk})$ and never appears outside $J(z, \cdot)$, $H_0$ and $H_1$ are identical unless $\mathcal{A}$ directly queries $J$ on some pair $(z', C)$ with $z' = z$. Across at most $q_J$ queries to $J$, the union bound over uniform $z \in \mathcal{Z}$ ($|\mathcal{Z}| = 2^{256}$) gives
+**Game $H_0$ to $H_1$: rejection key.** The real game $H_0$ encrypts uniform $\mu^\star$ with coins from $E_{\mathrm{XOF}}(s^\star)$, where $(s^\star,\bar k^\star)=G(h_{\mathrm{pk}},\mu^\star)$. The real challenge key is $H_{\mathrm{RO}}(\bar k^\star,C^\star)$. Game $H_1$ replaces the rejection value $J(z,C)$ by an independent, consistent random function of $C$. The games can differ only if a direct $J$ query uses the hidden, uniform rejection seed $z$, which is independent of the ideal transcript. Thus
 
 $$
-\bigl|\Pr[W_0] - \Pr[W_1]\bigr| \le \frac{q_J}{|\mathcal{Z}|}.
+\bigl|\Pr[W_0]-\Pr[W_1]\bigr|\le q_J/|\mathcal Z|.
 $$ {#eq:fo-h01}
 
-- **Game $H_2$ (Keyless decapsulation simulation via the $G$-oracle log $\mathcal{L}_G$):** Modify `decaps(C)` ($C \neq C^\star$) so it no longer invokes $\mathrm{sk}$: instead, scan the list $\mathcal{L}_G$ of prior oracle queries $(h_{\mathrm{pk}}, \mu) \mapsto (s_{\mathrm{enc}}, \bar{k})$; if there exists a record in $\mathcal{L}_G$ with $\mathrm{Enc}(\mathrm{pk}, \mu; s_{\mathrm{enc}}) = C$, return $H_{\mathrm{RO}}(\bar{k}, C)$, and otherwise return $R_{\mathrm{rej}}(C)$. Note that if two distinct payloads $\mu \neq \mu'$ encrypted to the same $C$, deterministic decryption $\mathrm{Dec}(\mathrm{sk}, C)$ could match at most one of them, which is already counted in the correctness-error event below. Disagreement between $H_1$ and $H_2$ on any decapsulation query $C \neq C^\star$ requires one of two events:
-  1. *Queried-payload decryption failure ($\mathsf{Fail}$):* Some queried $(h_{\mathrm{pk}}, \mu) \in \mathcal{L}_G$ (or the challenge $\mu^\star$, or an implicit session-key consistency check across $q_H$ queries) produced $C = \mathrm{Enc}(\mathrm{pk}, \mu; s_{\mathrm{enc}})$, yet $\mathrm{Dec}_{\mathrm{ct}}(C, \mathrm{sk}) \neq (\mu, \texttt{0xFF})$. Because $s_{\mathrm{enc}}$ is sampled uniformly when $G(h_{\mathrm{pk}}, \mu)$ is first defined, $\Pr_{s_{\mathrm{enc}}}[\mathrm{Dec}_{\mathrm{ct}}(\mathrm{Enc}(\mathrm{pk}, \mu; s_{\mathrm{enc}}), \mathrm{sk}) \neq (\mu, \texttt{0xFF})] \le \delta$ for each evaluation. By the union bound across the at most $q_G + q_H + 1$ evaluations, $\Pr[\mathsf{Fail}] \le (q_G + q_H + 1)\delta$.
-  2. *Unqueried-payload validity forgery ($\mathsf{Forge}$):* On some decapsulation query $C \neq C^\star$, $H_1$'s `decrypt_ct(C, sk)` returns $(\mu', \texttt{0xFF})$ with $(h_{\mathrm{pk}}, \mu') \notin \mathcal{L}_G$, and re-encryption accepts ($\mathrm{Enc}(\mathrm{pk}, \mu'; s'_{\mathrm{enc}}) = C$). Because $(h_{\mathrm{pk}}, \mu')$ has not yet been queried to $G$, $s'_{\mathrm{enc}}$ is freshly uniform on $\{0,1\}^{256}$ independent of $C$, so Lemma 2 ($\gamma$-spreadness) gives $\Pr_{s'_{\mathrm{enc}}}[\mathrm{Enc}(\mathrm{pk}, \mu'; s'_{\mathrm{enc}}) = C] \le 2^{-\gamma}$. Across $q_D$ decapsulation queries, the union bound gives $\Pr[\mathsf{Forge}] \le q_D / 2^\gamma$.
+**Game $H_1$ to $H_2$: decouple encryption coins.** Assign each distinct $G$ input a seed, pre-key, and independent coin pair; repeated inputs reuse their record. Challenge encryption and re-encryption use the pair from the corresponding record. Keep a log $\mathcal L_E$ of direct expander queries. On a fresh direct query to a seed that $G$ has publicly disclosed, return the corresponding pair; if several records share the seed, use the first disclosed record. For other fresh direct queries, sample independent coins. Repeat queries return the logged response.
 
-  Combining both subcases yields
+Couple $H_1$ and $H_2$ by binding the expander at each fresh $G$ seed to that record's coins. Direct queries after public disclosure of the seed are consistent in the two games. A discrepancy can occur if two distinct $G$ inputs receive the same seed, or a direct expander query hits a record's seed before disclosure, including queries before creation of the record. At most $Q$ distinct $G$ entries are created, including the challenge and the internal decapsulation evaluations. Their seeds may be sampled independently in advance, so the first event has probability at most $\binom Q2/N$. For the second, fix a potential seed slot in the unconditioned ideal game. Until disclosure, the slot's value is unused in the visible transcript because internal operations use its independent coins and pre-key. Hence the list of at most $q_E$ expander inputs up to that disclosure is independent of its seed. This includes guesses of the challenge seed. The union bound gives
 
 $$
-\bigl|\Pr[W_1] - \Pr[W_2]\bigr| \le (q_G + q_H + 1)\,\delta + \frac{q_D}{2^\gamma},
+\bigl|\Pr[W_1]-\Pr[W_2]\bigr|\le (Qq_E+\tbinom Q2)/N.
+$$
+
+**Game $H_2$ to $H_3$: simulate decapsulation from the public $G$ log.** On $C\ne C^\star$, the simulator scans the direct $G$ log $\mathcal L_G$ at digest $h_{\mathrm{pk}}$. It returns $H_{\mathrm{RO}}(\bar k,C)$ for a matching re-encryption, or the rejection value if there is no match. To compare games, run private shadow evaluations of the original decapsulator on the $H_3$ transcript and the same lazy tables. Shadow evaluations do not affect the visible $H_3$ transcript.
+
+- **Failure.** A public record whose re-encryption matches $C$ may fail to decode to its own payload with a valid mask. Except for the already counted challenge, each record has independent coins at first disclosure, even if a shadow check had evaluated it earlier. Corollary 1 gives failure probability $\delta$. Count the challenge once and union-bound over direct $G$ entries. This also covers inconsistent matches from different payloads, since a deterministic decoder cannot return both. The conservative bound is $(q_G+q_H+1)\delta$.
+
+- **Forgery.** Shadow decryption may return a valid payload $\mu'$ that has no public $G$ record but whose re-encryption equals $C$. If $\mu'=\mu^\star$, the re-encryption is the excluded ciphertext $C^\star$. Otherwise, conditioned on the visible transcript and the fixed secret key, the coins for the selected undisclosed record are independent of $C$. A prior shadow visit to that record does not change this fact, since the transcript does not contain shadow results. Lemma 2 bounds each matching probability by $(1-\eta_q)^m$.
+
+The decapsulation rules agree unless one of these events occurs. Therefore
+
+$$
+\bigl|\Pr[W_2]-\Pr[W_3]\bigr|
+ \le (q_G+q_H+1)\delta + q_D(1-\eta_q)^m.
 $$ {#eq:fo-h12}
 
-  and Game $H_2$ executes without ever accessing $\mathrm{sk}$.
-
-- **Game $H_3$ (Decoupling challenge oracle outputs):** Sample $(s^\star_{\mathrm{enc}}, \bar{k}^\star) \leftarrow \mathcal{U}(\{0,1\}^{512})$ and $K_0^\star \leftarrow \mathcal{U}(\{0,1\}^{256})$ independently *without* recording $(h_{\mathrm{pk}}, \mu^\star)$ in $G$ or $(\bar{k}^\star, C^\star)$ in $H_{\mathrm{RO}}$. In $H_3$, $K_0^\star$ and $K_1^\star$ have the exact same uniform distribution $\mathcal{U}(\{0,1\}^{256})$ independent of $\mathcal{A}$'s entire view, so $\Pr[W_3] = \frac{1}{2}$. Moreover, $H_2$ and $H_3$ proceed identically unless $\mathcal{A}$ queries $G$ on $(h_{\mathrm{pk}}, \mu^\star)$ (event $\mathsf{Ask}_G$) or queries $H_{\mathrm{RO}}$ on $(\bar{k}^\star, C^\star)$ before $\mathsf{Ask}_G$ (event $\mathsf{Ask}_H \land \neg\mathsf{Ask}_G$). Conditioned on $\neg\mathsf{Ask}_G$, $\bar{k}^\star \in \{0,1\}^{256}$ is statistically independent of $(\mathrm{pk}, C^\star)$ and all oracle responses, so $\Pr[\mathsf{Ask}_H \land \neg\mathsf{Ask}_G] \le \frac{q_H}{2^{256}} \le \frac{q_H}{|\mathcal{M}|}$ (since $|\mathcal{M}| = 2^{128} < 2^{256}$). Thus
+**Game $H_3$ to $H_4$: decouple the challenge.** Encrypt $\mu^\star$ with independent PKE coins, leave its $G$ entry unprogrammed, and replace the real session key by uniform bits. In $H_3$ the hidden seed already has no effect on direct expander replies before disclosure. The games can differ when a direct $G$ query asks $(h_{\mathrm{pk}},\mu^\star)$, or when a direct $H_{\mathrm{RO}}$ query guesses $(\bar k^\star,C^\star)$ before that event. Simulated decapsulation excludes $C^\star$. In $H_4$, the pre-key is independent of the transcript before a $G$ hit, giving total guessing probability at most $q_H/N$. Both possible challenge keys in $H_4$ are uniform and independent of the view. Write $\mathsf{Ask}_G$ for the hit in $H_4$; then
 
 $$
-\left|\Pr[W_2] - \frac{1}{2}\right| = \bigl|\Pr[W_2] - \Pr[W_3]\bigr| \le \Pr[\mathsf{Ask}_G] + \frac{q_H}{|\mathcal{M}|}.
+\bigl|\Pr[W_3]-\tfrac12\bigr|
+ \le \Pr_{H_4}[\mathsf{Ask}_G]+q_H/N.
 $$ {#eq:fo-h23}
 
-- **Reduction $\mathcal{B}$ from $\mathsf{Ask}_G$ to $\mathrm{IND\text{-}CPA}$ of $\Pi_{\mathrm{PKE}}$:** Construct $\mathcal{B}$ on input $\mathrm{pk}$: $\mathcal{B}$ samples two independent uniform messages $\mu_0, \mu_1 \leftarrow \mathcal{U}(\mathcal{M})$, submits $(\mu_0, \mu_1)$ to its $\mathrm{IND\text{-}CPA}$ challenger (which picks $d \leftarrow \mathcal{U}(\{0, 1\})$ and returns $C^\star = \mathrm{Enc}(\mathrm{pk}, \mu_d; s^\star_{\mathrm{enc}})$), samples a uniform session key $K^\star \leftarrow \mathcal{U}(\{0,1\}^{256})$, and runs $\mathcal{A}(\mathrm{pk}, C^\star, K^\star)$ simulating $G, H_{\mathrm{RO}}$, and $H_2$'s keyless `decaps` via $\mathcal{L}_G$. When $\mathcal{A}$ halts, $\mathcal{B}$ checks whether $(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G$: if so, $\mathcal{B}$ outputs $d' = 0$; otherwise $\mathcal{B}$ outputs a uniform coin $d' \leftarrow \mathcal{U}(\{0, 1\})$.
-  - Conditioned on $d = 0$, $C^\star$ encrypts $\mu_0$, so $\mathcal{A}$'s view matches $H_3$ with $\mu^\star = \mu_0$ and $\Pr[(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G \mid d = 0] = \Pr[\mathsf{Ask}_G]$. Hence $\Pr[d' = 0 \mid d = 0] = \Pr[\mathsf{Ask}_G] + \frac{1}{2}(1 - \Pr[\mathsf{Ask}_G]) = \frac{1}{2} + \frac{1}{2}\Pr[\mathsf{Ask}_G]$.
-  - Conditioned on $d = 1$, $C^\star$ encrypts $\mu_1$, so $\mu_0 \sim \mathcal{U}(\mathcal{M})$ is completely independent of $\mathcal{A}$'s view, whence $\Pr[(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G \mid d = 1] \le \frac{q_G}{|\mathcal{M}|}$ across the at most $q_G$ entries of $\mathcal{L}_G$. Hence $\Pr[d' = 1 \mid d = 1] = \frac{1}{2}\bigl(1 - \Pr[(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G \mid d = 1]\bigr) \ge \frac{1}{2} - \frac{q_G}{2|\mathcal{M}|}$.
-  - Averaging over $\Pr[d = 0] = \Pr[d = 1] = \frac{1}{2}$ gives
+**IND-CPA reduction.** A PKE adversary $\mathcal B$ submits two independent uniform payloads $\mu_0,\mu_1$ and uses the returned ciphertext, a uniform session key, and its lazy tables to simulate $H_4$. It needs no secret key and can cache one public encryption per relevant $G$ entry. It guesses bit 0 exactly when the public $G$ log contains $(h_{\mathrm{pk}},\mu_0)$. For challenge bit 0 this occurs with probability $\Pr_{H_4}[\mathsf{Ask}_G]$. For bit 1, $\mu_0$ is independent of the transcript, giving probability at most $q_G/|\mathcal M|$. With the bit-guessing convention of Theorem 3,
 
 $$
-\begin{aligned}
-\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{B})
-  &\ge \frac{1}{2}\Pr[d' = 0 \mid d = 0] + \frac{1}{2}\Pr[d' = 1 \mid d = 1] - \frac{1}{2} \\
-  &\ge \frac{1}{2}\left(\frac{1}{2} + \frac{1}{2}\Pr[\mathsf{Ask}_G]\right) + \frac{1}{2}\left(\frac{1}{2} - \frac{q_G}{2|\mathcal{M}|}\right) - \frac{1}{2} \\
-  &= \frac{1}{4}\Pr[\mathsf{Ask}_G] - \frac{q_G}{4|\mathcal{M}|},
-\end{aligned}
+\Pr_{H_4}[\mathsf{Ask}_G]\le
+2\,\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal B)
++q_G/|\mathcal M|.
 $$
 
-  and deterministic guessing ($d' = 0$ iff $(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G$, else $d' = 1$, avoiding the random coin) sharpens the factor of $1/4$ by $2\times$: specifically, with $d' = 0$ iff $(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G$ and $d' = 1$ otherwise, $\Pr[d' = 0 \mid d = 0] = \Pr[\mathsf{Ask}_G]$ and $\Pr[d' = 1 \mid d = 1] = 1 - \Pr[(h_{\mathrm{pk}}, \mu_0) \in \mathcal{L}_G \mid d = 1] \ge 1 - \frac{q_G}{|\mathcal{M}|}$, yielding
-
-$$
-\begin{aligned}
-\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{B}_{\mathrm{det}})
-  &\ge \frac{1}{2}\Pr[\mathsf{Ask}_G] + \frac{1}{2}\left(1 - \frac{q_G}{|\mathcal{M}|}\right) - \frac{1}{2} = \frac{1}{2}\Pr[\mathsf{Ask}_G] - \frac{q_G}{2|\mathcal{M}|},
-\end{aligned}
-$$
-
-  so multiplying by $2 > 0$ gives $\Pr[\mathsf{Ask}_G] \le 2\,\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{B}_{\mathrm{det}}) + \frac{q_G}{|\mathcal{M}|}$.
-
-Summing @eq:fo-h01, @eq:fo-h12, and @eq:fo-h23 via the triangle inequality, noting $\frac{q_G + q_H}{|\mathcal{M}|} \le \frac{2(q_G + q_H)}{|\mathcal{M}|}$, and substituting Theorem 3's @eq:ind-cpa-bound for $\mathrm{Adv}_{\Pi_{\mathrm{PKE}}}^{\mathrm{IND\text{-}CPA}}(\mathcal{B}_{\mathrm{det}})$ yields @eq:fo-rom-bound.
+Apply Theorem 3 to independent coins at $\eta_q$ and sum the game differences. Since $|\mathcal M|\le N$, $2(q_G+q_H)/|\mathcal M|$ is a conservative bound on $q_G/|\mathcal M|+q_H/N$. This gives @eq:fo-rom-bound.
 
 ~~~{=latex}
 \end{proof}
 ~~~
 
-**QROM Implications and Preset Selection.** In the Quantum Random Oracle Model (QROM), generic $\mathrm{FO}^{\not\perp}$ reductions [@hofheinz2017; @jiang2018] replace the classical linear failure term $q_{\mathrm{RO}} \delta$ with quadratic quantum search terms scaling as $O(q_{\mathrm{RO}} \sqrt{\delta})$ (or $O(q_{\mathrm{RO}}^2 \delta)$) when an adversary queries $G$ in superposition to amplify decryption failures and mount key-mismatch oracle attacks on $\mathrm{sk}$. For `Preset::Ephemeral` ($\delta < 2^{-40}$), fresh keypairs are generated per session ($q_D \le 1$, no adaptive decryption-failure oracle reuse), whereas for long-lived static keys exposed to many decapsulation queries, `Preset::Static` lowers the modeled failure rate to $\delta = 5.386 \times 10^{-20} < 2^{-64}$ (so $\sqrt{\delta} < 2^{-32}$) to prevent classical and QROM failure-amplification attacks.
+**QROM implications and preset selection.** Generic quantum reductions have failure terms on the scale of $q_{\mathrm{RO}}\sqrt{\delta}$ [@hofheinz2017; @jiang2018]. At $q_{\mathrm{RO}}=2^{64}$ this expression for Static256's quantized failure rate is nearly one, before constants, and gives no negligible-loss guarantee. At $q_G+q_H+1\simeq 2^{64}$ the classical failure term alone is about $2^{-64}$ for Static256 and about one for Static.
 
-For Static256 the same hybrid argument in Theorem 4 uses $|\mathcal{M}|=2^{256}$ and modeled correctness error $\delta_{\mathrm{Sta256}} \approx 2.939 \times 10^{-39} < 2^{-128}$ under the same explicitly stated hypotheses. The factor $\sqrt{\delta_{\mathrm{Sta256}}}<2^{-64}$ is below the inverse of the $2^{64}$ online-query reference. At that many quantum oracle queries, multiplying by the query count does not by itself give a negligible reduction loss.
+The failure-finding framework of [@hovelmanns2022failing] separates two regimes. In key-independent failure finding (`FFP-NK`), a candidate is selected without the target key and tested on an independently generated key. Searching for unusually large raw noise weight is one possible strategy; its effect is measured over that independent key. In non-generic failure finding (`FFP-NG`), the game compares failure on the exposed public key's own keypair with failure on an independently generated one. Steering projected noise toward planted checks is the corresponding key-dependent concern. Corollary 1 shows that failure depends on $Ve$. Equal fresh-coin failure rates across keys leave open whether a fixed $e$ fails under one key but succeeds under another. A direct reduction to PBC would need to evaluate failure without the secret checks, since Definition 1 supplies only a public key and its ideal distribution has no corresponding secret. Concrete bounds for both quantum failure-finding games remain open.
 
 # Classical and Quantum Concrete Cryptanalysis {#sec:cryptanalysis}
 
