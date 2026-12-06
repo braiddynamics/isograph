@@ -1,6 +1,6 @@
 # Isograph
 
-**Isograph** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)` and concatenated erasure decoding—with **no lattices, no rings, and no algebraic code structure** in the public key.
+**Isograph** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)` and concatenated erasure decoding with **no lattices, no rings, and no algebraic code structure** in the public key.
 
 ### Highlights
 
