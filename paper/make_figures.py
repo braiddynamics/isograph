@@ -67,10 +67,10 @@ def make_fig1_size_frontier(out_path: Path) -> None:
         ("Classic McEliece 348864\n(Binary Goppa code)", 255.00, 0.09, (-10, 8), "right"),
     ]
 
-    # Unstructured binary schemes (README.md lines 23-25)
+    # Unstructured binary schemes (locked v0.7 sizes)
     dual_lpn = ("Dual-LPN (square, 2-overlap)", 3022.0, 1511.0)
-    iso_eph = ("Isograph Ephemeral", 563.57, 18.80)
-    iso_sta = ("Isograph Static KEM", 676.37, 22.21)
+    iso_eph = ("Isograph Ephemeral", 597.47, 19.89)
+    iso_sta = ("Isograph Static KEM", 671.61, 22.06)
 
     # Subtle constant-(PK + CT) reference contours placed away from data labels
     pk_grid = np.logspace(-0.4, 4.1, 500)
@@ -173,7 +173,7 @@ def make_fig1_size_frontier(out_path: Path) -> None:
 
     # Place Isograph Ephemeral centered below its marker, well inside right border
     ax.annotate(
-        "Isograph Ephemeral\n(563.6 KiB PK, 18.8 KiB CT)",
+        "Isograph Ephemeral\n(597.5 KiB PK, 19.9 KiB CT)",
         xy=(iso_eph[1], iso_eph[2]),
         xytext=(6, -28),
         textcoords="offset points",
@@ -186,7 +186,7 @@ def make_fig1_size_frontier(out_path: Path) -> None:
     )
     # Place Isograph Static KEM cleanly above-left in open space
     ax.annotate(
-        "Isograph Static KEM\n(676.4 KiB PK, 22.2 KiB CT)",
+        "Isograph Static KEM\n(671.6 KiB PK, 22.1 KiB CT)",
         xy=(iso_sta[1], iso_sta[2]),
         xytext=(-22, 26),
         textcoords="offset points",
@@ -215,7 +215,7 @@ def make_fig1_size_frontier(out_path: Path) -> None:
     ax.text(
         2550.0,
         175.0,
-        "5.4x smaller PK\n80x smaller CT",
+        "5.1x smaller PK\n76x smaller CT",
         fontsize=8.2,
         fontweight="bold",
         color=PALETTE["vermilion"],
@@ -451,7 +451,7 @@ def make_xor_sat_scaling(out_path: Path) -> None:
 
 
 def make_fig3_security_comparison(out_path: Path) -> None:
-    """Figure 3: Grouped horizontal bar chart (Internal vs. CryptographicEstimators 2.1.1)."""
+    """Figure 3: Grouped horizontal bar chart (v0.7 CryptographicEstimators 2.1.1 bit=0 vs. bit=1)."""
     fig, ax = plt.subplots(figsize=(7.8, 6.0))
 
     categories = [
@@ -465,30 +465,31 @@ def make_fig3_security_comparison(out_path: Path) -> None:
         "Ciphertext ISD (Static)",
         "Ciphertext ISD (Ephemeral)",
     ]
-    internal_vals = np.array([399.94, 205.89, 181.74, 312.47, 161.79, 143.16, 272.39, 132.00, 128.22])
-    sdest_vals = np.array([405.73, 212.11, 188.39, 331.89, 176.25, 156.95, 287.97, 146.80, 143.01])
+    # Verified v0.7 values from experiments/fixed_weight_sizing_results.json
+    bit0_vals = np.array([385.97, 194.62, 194.55, 316.80, 164.25, 164.20, 293.86, 146.43, 128.28])
+    bit1_vals = np.array([405.73, 212.08, 211.87, 331.89, 176.23, 176.24, 313.62, 163.89, 145.59])
 
     y = np.arange(len(categories))
     height = 0.35
 
     bars_int = ax.barh(
         y + height / 2,
-        internal_vals,
+        bit0_vals,
         height=height,
         color=PALETTE["sky"],
         edgecolor=PALETTE["dark"],
         linewidth=0.75,
-        label="Isograph Internal Model (amortized Dumer / analytical peeling)",
+        label="CryptographicEstimators 2.1.1 SDEstimator (bit_complexities=0, word ops)",
         zorder=3,
     )
     bars_sd = ax.barh(
         y - height / 2,
-        sdest_vals,
+        bit1_vals,
         height=height,
         color=PALETTE["blue"],
         edgecolor=PALETTE["dark"],
         linewidth=0.75,
-        label="CryptographicEstimators 2.1.1 SDEstimator (bit_complexities=1)",
+        label="CryptographicEstimators 2.1.1 SDEstimator (bit_complexities=1, bit ops)",
         zorder=3,
     )
 
@@ -529,9 +530,9 @@ def make_fig3_security_comparison(out_path: Path) -> None:
     ax.set_yticklabels(categories)
     ax.set_xlim(0, 485)
     ax.set_ylim(-0.65, len(categories) + 0.25)
-    ax.set_xlabel(r"Classical Work Factor ($\log_2$ bit operations)")
+    ax.set_xlabel(r"Classical Work Factor ($\log_2$ operations)")
     ax.set_title(
-        "Classical Work Factors: Internal Sizing vs. CryptographicEstimators 2.1.1",
+        "v0.7 Classical Work Factors: CryptographicEstimators 2.1.1 (bit=0 vs. bit=1)",
         pad=38,
     )
     ax.grid(True, axis="x", linestyle="-")

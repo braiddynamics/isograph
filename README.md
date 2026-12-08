@@ -1,14 +1,14 @@
 # Isograph
 
-**Isograph v0.6** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)` and concatenated erasure decoding, with **no lattices, no rings, and no algebraic code structure** in the public key.
+**Isograph v0.7** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)`, constant-weight ciphertext noise $e \leftarrow \mathcal{S}_{m, w_{\mathrm{ct}}}$ (`Isograph Encrypt v2`), variable-parity sparse message injection ($d_1 \in \{15, 16\}$), and concatenated erasure decoding—with **no lattices, no rings, and no algebraic code structure** in the public key.
 
 ### Highlights
 
-* **81% smaller public keys (5.4x) and 98.8% smaller ciphertexts (80x)** than an unstructured binary Dual-LPN baseline at the Ephemeral preset, and **78% smaller keys (4.5x) / 98.5% smaller ciphertexts (68x)** at the Static KEM preset (`DFR < 2^-64`). Static256 targets Category 5 with a **3.71 MiB public key and 108.1 KiB ciphertext**, about 4.0x and 70x smaller than the Category-5 binary baseline (`DFR < 2^-128`).
-* **40% smaller Ephemeral public keys** with fixed-length Elias-Fano combinadic packing compared with flat row serialization. The frozen Rust and Python vectors cover `ISOG` v1 and v2, both secret-key formats, and packed ciphertexts.
-* **4.3x faster key generation** from parallel `rayon` host construction (over **160x faster** than the Python reference), plus **4.3-4.5x faster encapsulation** with the optional sender cache and sub-millisecond constant-time PKE decryption for Ephemeral.
-* **Classical security targets of 128 bits for Ephemeral and Static, and 256 bits for Static256.** Ciphertext ISD estimates from `CryptographicEstimators` 2.1.1 (`bit_complexities=1`) are about 15, 19, and 32 bits above those targets, respectively.
-* **Compiled-binary side-channel verification and machine-checked math:** Linux x86-64 release builds passed **48** online Valgrind Timecop checks with **0 errors from 0 contexts** and **12/12** DudeCT timing tests (`max |t| <= 2.57`). The **70** zero-`sorry` Lean 4 + Mathlib theorems across five modules apply unchanged to all three presets.
+* **80% smaller public keys (5.1×) and 98.7% smaller ciphertexts (76×)** than an unstructured binary Dual-LPN baseline at the Ephemeral preset (`DFR_fixed < 2^-40`), and **78% smaller keys (4.5×) / 98.5% smaller ciphertexts (68×)** at the Static KEM preset (`DFR_fixed < 2^-64`). Static256 targets Category 5 / Tier B with a **3.71 MiB public key and 108.09 KiB ciphertext**, about 4.0× and 70× smaller than the Category-5 binary baseline (`DFR_fixed < 2^-128`).
+* **Fixed-length Elias-Fano combinadic packing** compresses the Ephemeral public key by ~40% compared with flat row serialization. The frozen Rust and Python vectors cover `ISOG` v1 and v2 (`d1 = 16`), both secret-key formats (`ISGS`/`ISGK` v1), and packed ciphertexts.
+* **Fast parallel key generation and cached online ops:** `rayon` parallel host generation (`265.1 ms` Ephemeral, `339.3 ms` Static, `1.854 s` Static256), `1.39–13.75 ms` cached encapsulation with the optional `SenderCache`, and `1.83 / 2.44 / 27.58 ms` constant-time PKE decryption.
+* **Classical & post-quantum concrete security:** `CryptographicEstimators` 2.1.1 (`bit_complexities=1`) places `Stern` ciphertext ISD at `145.59 / 163.89 / 313.62` bits, dual key recovery at `211.87 / 212.08 / 405.73` bits, peeling at `176.24 / 176.23 / 331.89` bits, and fixed-ciphertext sparse Gaussian elimination at `149.81 / 168.83 / 320.66` bits ($\ge 320.66$ bits for Static256 Category 5 / Tier B). Tightened quadratic quantum Kikuchi (`0.5×`) clears `64.78 / 65.46 / 132.32` bits across all three presets (with a transparent open warning on hypothetical `0.25×` quartic Kikuchi).
+* **5-layer Rust assurance stack & unified Lean 4.36.0 + `hax` formalization:** `#![forbid(unsafe_code)]`, `cargo-audit` (0 advisories across 36 deps), Miri (13/13 tests, 0 UB), 5-target `cargo-fuzz` (~22.45M+ execs, 0 crashes), AWS Kani CBMC (17/17 MIR harnesses), Valgrind Timecop (48/48 checks, 0 errors), and DudeCT (12/12 pass, $\max |t| \le 3.10 < 4.5$). The unified [`formal/`](formal/) Lean 4.36.0 + Mathlib v4.36.0 workspace verifies **627** zero-`sorry` `Formal` theorems/lemmas across **8 modules** plus **443** Cryspen `hax` verification theorems (**600 declarations across 15 modules**) over **18 extracted pure Rust functions** in `IsographCore`, using standard axioms only.
 
 ---
 
@@ -22,8 +22,8 @@
 | **HQC-128** | Quasi-cyclic binary code | No | Yes | 2.19 KiB | 4.33 KiB | NIST selected |
 | **FrodoKEM-640** | Unstructured LWE | Yes | No | 9.39 KiB | 9.52 KiB | ISO/IEC standard |
 | **Classic McEliece 348864** | Binary Goppa code | No | Yes | 255.00 KiB | 0.09 KiB | NIST Round 4 |
-| **Isograph Ephemeral** | **Sparse `GF(2)` planted covers** | **No** | **No** | **563.57 KiB** | **18.80 KiB** | **DFR `< 2^-40`** |
-| **Isograph Static KEM** | **Sparse `GF(2)` planted covers** | **No** | **No** | **676.37 KiB** | **22.21 KiB** | **DFR `< 2^-64`** |
+| **Isograph Ephemeral** | **Sparse `GF(2)` planted covers** | **No** | **No** | **597.47 KiB** | **19.89 KiB** | **DFR_fixed `< 2^-40`** |
+| **Isograph Static KEM** | **Sparse `GF(2)` planted covers** | **No** | **No** | **671.61 KiB** | **22.06 KiB** | **DFR_fixed `< 2^-64`** |
 | **Dual-LPN** *(square, 2-overlap)* | Unstructured binary LPN | No | No | ~3,022 KiB | ~1,511 KiB | Sizing model |
 
 ### Category-5 Comparison
@@ -43,13 +43,12 @@ All sizes denote serialized wire public keys and ciphertexts. Reference specific
 
 ## How It Works
 
-1. **Plant high-girth parity checks (`VH = 0`).** The public matrix `H` (`m × n`) is a `(3, 12)`-regular bipartite graph with lexicographically sorted rows. The secret key `V` (`L × m`) consists of disjoint even-weight checks: `L = 1,280` checks of weight `88` in Ephemeral, `L = 1,536` of weight `100` in Static, and `L = 3,840` of weight `196` in Static256. Each check is derived from a connected, non-bipartite cubic host repaired to girth `8` with Poisson-matched 4-cycle compensation so that every touched column appears twice and cancels modulo `2`.
-2. **Factor message injection (`V R₁ P̃ = G_ECC`).** A 32-byte `SHAKE-256` seed expands to a 6-sparse matrix `R₁` (`m × 2L`), paired with a compact binary factor `P̃` (`2L × payload_bits`) that maps payload bits directly into the binary generator subspace of the error-correcting code.
-3. **Encrypt and decode with erasures.** Encryption masks the injected payload `μ` with a uniform binary vector `x` and independent Bernoulli noise `e`. Decryption projects the ciphertext with `V`, runs Fast Walsh–Hadamard decoding on each 32-bit `RM(1,5)` block (marking words farther than 7 bits from a codeword as erasures), and recovers the payload with outer Reed-Solomon decoding over `GF(64)`. Ephemeral and Static use `RS(40,22)` and `RS(48,22)` for 16-byte payloads. Static256 uses two `RS(60,22)` blocks for a 32-byte payload.
+1. **Plant high-girth parity checks (`VH = 0`).** The public matrix `H` (`m × n`) is a `(3, 12)`-regular bipartite graph with lexicographically sorted rows. The secret key `V` (`L × m`) consists of disjoint even-weight checks: `L = 1,280` checks of weight `100` in Ephemeral, `L = 1,536` of weight `100` in Static, and `L = 3,840` of weight `196` in Static256. Each check is derived from a connected, non-bipartite cubic host repaired to girth `8` with Poisson-matched 4-cycle compensation so that every touched column appears twice and cancels modulo `2`.
+2. **Factor message injection with variable-parity `R₁` (`V R₁ P̃ = G_ECC`).** A 32-byte `SHAKE-256` seed (`Isograph GF2 R1 v2\0`) expands to a variable-parity sparse matrix `R₁` (`m × 2L`) with row weight `d₁ ∈ {15, 16}` (eliminating the deterministic even-weight kernel vector `1_{2L}` and raising `M = V R₁` density to `27.4%–35.2%`), paired with a compact binary factor `P̃` (`2L × payload_bits`) mapping payload bits directly into the binary generator subspace of the error-correcting code.
+3. **Encrypt with exact constant-weight noise and decode with erasures.** Encryption (`Isograph Encrypt v2\0`) masks the injected payload `μ` with a uniform binary vector `x` and exact constant-weight noise `e ← S_{m, w_ct}` sampled via branchless backward Floyd/Sendrier sampling (`fixed_weight_words_ct`), eliminating offline noise-weight boosting (`FFP-NK`). Decryption projects the ciphertext with `V`, runs Fast Walsh–Hadamard decoding on each 32-bit `RM(1,5)` block (marking words farther than 7 bits from a codeword as erasures), and recovers the payload with outer Reed-Solomon decoding over `GF(64)`. Ephemeral and Static use `RS(40,22)` and `RS(48,22)` for 16-byte payloads; Static256 uses two `RS(60,22)` blocks for a 32-byte payload.
 
 ```math
 C = Hx \oplus R_1 \tilde{P}\mu \oplus e \pmod 2 \qquad \Longrightarrow \qquad VC = G_{\mathrm{ECC}}\mu \oplus Ve \pmod 2
-
 ```
 
 ---
@@ -59,114 +58,133 @@ C = Hx \oplus R_1 \tilde{P}\mu \oplus e \pmod 2 \qquad \Longrightarrow \qquad VC
 | Parameter / Component | Ephemeral | Static KEM | Static256 |
 | --- | --- | --- | --- |
 | Preset ID | 1 | 2 | 3 |
-| Public graph `(n, m)` | `(38,510, 154,040)` | `(45,494, 181,976)` | `(221,366, 885,464)` |
-| Secret checks `(L, k)` | `(1,280, 88)`, `73.12%` planted | `(1,536, 100)`, `84.40%` planted | `(3,840, 196)`, `85.00%` planted |
+| Public graph `(n, m)` | `(40,728, 162,912)` | `(45,178, 180,712)` | `(221,366, 885,464)` |
+| Secret checks `(L, k)` | `(1,280, 100)`, `78.57%` planted | `(1,536, 100)`, `85.00%` planted | `(3,840, 196)`, `85.00%` planted |
+| Sparse expander `R₁` (`t = 2L`, `d₁`) | `(2,560, {15, 16})` | `(3,072, {15, 16})` | `(7,680, {15, 16})` |
 | Payload codec and width | `RM(1,5)-RS(40,22)`, 16 bytes | `RM(1,5)-RS(48,22)`, 16 bytes | Two `RM(1,5)-RS(60,22)` blocks, 32 bytes total |
-| Noise rate / modeled DFR | `η = 0.0017885` / `9.09 × 10⁻¹³` (`< 2⁻⁴⁰`) | `η = 0.0015633` / `5.39 × 10⁻²⁰` (`< 2⁻⁶⁴`) | `η = 0.0006985086` / `2.939 × 10⁻³⁹` (`< 2⁻¹²⁸`) |
-| Wire public key / ciphertext | `577,095 B` / `19,255 B` | `692,598 B` / `22,747 B` | `3,887,449 B` / `110,683 B` |
-| `ISGS` v1 / `ISGK` v1 secret key | `450,576 B` / `1,027,747 B` | `614,416 B` / `1,307,090 B` | `3,010,576 B` / `6,898,101 B` |
-| Public-key breakdown | `523.52` KiB graph + `40.03` KiB factor + `16 B` | `628.32` KiB graph + `48.03` KiB factor + `16 B` | `3,641,641 B` graph + `245,792 B` seed/factor + `16 B` |
-| Optional sender cache `T = R₁P̃` | `2.35 MiB` | `2.78 MiB` | `28,334,848 B` (27.02 MiB) |
+| Fixed noise weight `w_ct` / tilted `DFR_fixed` | `w_ct = 282` / `< 2⁻⁴⁰` (`-40.00` bits) | `w_ct = 327` / `< 2⁻⁶⁴` (`-64.19` bits) | `w_ct = 682` / `< 2⁻¹²⁸` (`-128.14` bits) |
+| Wire public key / ciphertext | `611,808 B` / `20,364 B` | `687,728 B` / `22,589 B` | `3,887,449 B` / `110,683 B` |
+| `ISGS` v1 / `ISGK` v1 secret key | `512,016 B` / `1,123,900 B` | `614,416 B` / `1,302,220 B` | `3,010,576 B` / `6,898,101 B` |
+| Public-key breakdown | `557.42 KiB` graph + `40.00 KiB` factor + `48 B` | `623.56 KiB` graph + `48.00 KiB` factor + `48 B` | `3,641,641 B` graph + `245,760 B` factor + `48 B` |
+| Optional sender cache `T = R₁P̃` | `2,606,592 B` (`2.49 MiB`) | `2,891,392 B` (`2.76 MiB`) | `28,334,848 B` (`27.02 MiB`) |
 
-Ephemeral and Static use `ISOG` v1, which supports up to 65,535 columns and 16-byte payload rows. Static256 uses `ISOG` v2, which supports up to 2,000,000 columns and 32-byte payload rows. The `ISGS` v1 decoder guards against more than 8,000,000 graph rows. `ISGK` v1 recognizes preset IDs `1..=3`. A packed ciphertext occupies `ceil(m / 8)` bytes. The [wire layout](docs/SECURITY_ASSUMPTIONS.md#kem-and-wire-formats) describes the fields.
+Ephemeral and Static use `ISOG` v1 (`n <= 65,535`, 16-byte payload rows, header `d1 = 16`). Static256 uses `ISOG` v2 (`n <= 2,000,000`, 32-byte payload rows, header `d1 = 16`). Legacy `d1 = 6` keys are rejected with `WireError::BadHeader`. The `ISGS` v1 decoder guards against `m > 8,000,000` and validates in space bounded by the input slice. `ISGK` v1 recognizes preset IDs `1..=3`. A packed ciphertext occupies `ceil(m / 8)` bytes. See [wire layout](docs/SECURITY_ASSUMPTIONS.md#kem-and-wire-formats) for details.
 
 ---
 
 ## Performance
 
-Release medians on seed 101 (`cargo run --release --manifest-path rust/Cargo.toml --features hazmat --example bench`, `rayon` parallel key generation, constant-time online operations). Encapsulation and decapsulation ranges run from the cached median to the cold median.
+Release medians on seed 101 (`cargo run --release --manifest-path rust/Cargo.toml --features hazmat --example bench`, 10 keygen trials, `rayon` parallel key generation, constant-time online operations). Encapsulation and decapsulation ranges run from the cached median to the cold median.
 
 | Operation | Ephemeral | Static | Static256 |
 | --- | --- | --- | --- |
-| Key generation | `212.6 ms` | `318.2 ms` | `1.802 s` |
-| Public-key `to_bytes` | `2.31 ms` | `2.72 ms` | `13.29 ms` |
-| Encapsulation | `2.86–12.16 ms` | `3.27–14.63 ms` | `18.01 to 80.27 ms` |
-| Decapsulation | `3.84–13.29 ms` | `4.76–16.00 ms` | `32.82 to 95.45 ms` |
-| `decrypt_ct` | `945.6 µs` | `1.30 ms` | `14.74 ms` |
+| Key generation (`10` trials) | `265.1 ms` | `339.3 ms` | `1.854 s` |
+| Public-key `to_bytes` / `from_bytes` | `2.36 ms` / `18.71 ms` | `2.75 ms` / `21.11 ms` | `13.12 ms` / `114.79 ms` |
+| Sender cache (`compile_sender_cache`) | `32.51 ms` | `35.77 ms` | `218.52 ms` |
+| Encapsulation (cached – cold) | `1.39–33.68 ms` | `1.67–37.99 ms` | `13.75–203.80 ms` |
+| Decapsulation (cached – cold) | `3.30–36.58 ms` | `4.21–39.95 ms` | `41.61–233.16 ms` |
+| `decrypt_ct` | `1.83 ms` | `2.44 ms` | `27.58 ms` |
 
 ---
 
 ## Cryptanalysis & Verification
 
-| Attack Surface | Internal Model (Eph / Static) | `CryptographicEstimators` 2.1.1 (`bit=1`) |
-| --- | --- | --- |
-| Ciphertext decoding (ISD) | `128.2` / `132.0` | `143.0` / `146.8` |
-| Key recovery (Dual ISD) | `181.7` / `205.9` | `188.4` / `212.1` |
-| 2-Core peeling + residual ISD | `143.2` / `161.8` | `157.0` / `176.3` *(at `q* = 0.48`)* |
-| Non-commuting Kikuchi (`ell* = 10 / 11`) | `128.8` / `143.3` | n/a |
+| Attack Surface | Ephemeral (`bit=1` / `bit=0`) | Static (`bit=1` / `bit=0`) | Static256 (`bit=1` / `bit=0`) |
+| --- | ---: | ---: | ---: |
+| Ciphertext ISD (`SDEstimator`, `Stern`) | `145.59` / `128.28` | `163.89` / `146.43` | `313.62` / `293.86` |
+| Fixed-CT Gaussian Elimination (Sparse / Dense) | `149.81` / `159.60` | `168.83` / `178.76` | `320.66` / `332.68` |
+| Key recovery (Dual ISD, `Stern`) | `211.87` / `194.55` | `212.08` / `194.62` | `405.73` / `385.97` |
+| 2-Core peeling sweep (`q* = 0.48` Algebra / `bit=0`) | `176.24` / `164.20` | `176.23` / `164.25` | `331.89` / `316.80` |
+| Planted NC Kikuchi (`ell* = 11 / 11 / 19`, cl / `0.5×`) | `141.71` / `70.86` | `143.21` / `71.60` | `278.31` / `139.16` |
+| Tightened NC Kikuchi (`ell = 10 / 10 / 18`, cl / `0.5×`) | `129.57` / `64.78` | `130.91` / `65.46` | `264.65` / `132.32` |
 
-For Static256, the `bit=1` estimates are 287.97 for ciphertext ISD, 405.73 for dual key recovery, and 331.89 for the peeling sweep. The tightened planted Kikuchi model gives 132.32 under quadratic scaling and 66.16 under hypothetical quartic scaling.
+Under hypothetical quartic (`0.25×`) quantum Kikuchi scaling, planted cover estimates would drop to `35.43 / 35.80 / 69.58` bits (`32.39 / 32.73 / 66.16` tightened); whether guiding-state-free quartic Kikuchi applies to unsigned covers remains an explicit open problem.
 
-The [security assumptions](docs/SECURITY_ASSUMPTIONS.md) describe the current work-factor estimates, structural checks, and formal hardness assumptions. The [historical research notes](docs/RESEARCH_NOTES.md) record the earlier designs and experiments through the v0.5 validation.
+See [security assumptions](docs/SECURITY_ASSUMPTIONS.md) for the v0.7 hardness assumptions, 50-key structural and $M = VR_1$ density audits, classical/quantum tables, and side-channel boundaries. See [historical research notes](docs/RESEARCH_NOTES.md) for archived pre-v0.7 design milestones.
+
+---
+
+## Formal Verification & Implementation Assurance
+
+* **Unified Lean 4.36.0 + Mathlib v4.36.0 + `hax` workspace ([`formal/`](formal/)):**
+  * `Formal` mathematical library: **8 modules**, **627 audited theorems and lemmas** (`GraphKernel`, `Projection`, `ScalingWall`, `WireCodec`, `FieldCT`, `RMCodec`, `RSDecoder`, `FixedWeight`).
+  * `IsographCore` via Cryspen `hax`: **18 mechanically extracted pure Rust functions**, **443 verification theorems across 15 modules (600 declarations)**.
+  * Both layers compile with **0 `sorry`**, **0 `native_decide`**, and depend strictly on standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`).
+* **5-Layer Rust Implementation Assurance:**
+  * `#![forbid(unsafe_code)]` crate-wide and `cargo-audit` (`v0.23.0`, **0 advisories** across 36 dependencies, CI-gated).
+  * **Miri** (`13/13` targeted codec/wire/XOF/GF(2)/PKE tests, **0 UB**).
+  * **5-target `cargo-fuzz` / libFuzzer** (`rust/fuzz/`: `fuzz_isog`, `fuzz_isgs`, `fuzz_isgk`, seeded `fuzz_decrypt_decaps`, seeded `fuzz_codec_decode`; **~22.45M+ total executions, 0 crashes**).
+  * **AWS Kani CBMC** (`kani-verifier 0.68.0` / `CBMC 6.11.0`, **17/17 Rust MIR proof harnesses**, CI-gated).
+  * **Compiled-binary constant-time verification:** **48/48** Valgrind Memcheck Timecop checks (**0 errors from 0 contexts**, CI-gated on `x86_64-unknown-linux-gnu`) and **12/12** DudeCT Welch $t$-tests ($\max |t| \le 3.10 < 4.5$, including 2,000 samples/class on Static256).
 
 ---
 
 ## Quick Start
 
-### Rust Core
+### Rust Core & CLI
 
-Build and install the v0.6 command-line tool from the project root with Rust 1.88 or later. Cargo enables the `cli` feature by default.
+Build and install the v0.7 command-line tool from the project root with Rust 1.88 or later. Cargo enables the `cli` feature by default.
 
-~~~sh
+```sh
 cargo install --path rust
 isograph keygen --preset static256 --pk pk.isog --sk sk.isgk
 isograph encaps --pk pk.isog --ct ct.bin --ss-out sender.key
 isograph decaps --sk sk.isgk --ct ct.bin --ss-out receiver.key
 isograph inspect pk.isog
 isograph bench --preset static256 --trials 3
-~~~
+```
 
-Use `--preset ephemeral` or `--preset static` for the 128-bit payload configurations. The command-line help lists all flags. Enable `--features hazmat` for seeded APIs, the Cargo examples (bench, interop, DudeCT, and Timecop), and the known-answer integration test.
+Use `--preset ephemeral` or `--preset static` for the 128-bit payload configurations. Enable `--features hazmat` for seeded APIs, the Cargo examples (`bench`, `interop`, `ct_dudect`, `ct_valgrind`), and the known-answer integration test.
 
-Run the release Rust suite from the project root. It contains 37 unit tests, one known-answer integration test, and one doctest. The second command runs the three-preset integration test by itself.
+Run the release Rust suite from the project root (`39` unit tests, 1 three-preset KAT integration test, and 1 doctest):
 
-~~~sh
+```sh
 cargo test --release --manifest-path rust/Cargo.toml --all-features
 cargo test --release --manifest-path rust/Cargo.toml --features hazmat --test kat
-~~~
+```
 
-The [frozen KAT vectors](kat/isograph_kat_v1.json) cover both public-key versions, PKE ciphertexts, KEM ciphertexts, and shared secrets.
+The [frozen KAT vectors](kat/isograph_kat_v1.json) cover all three v0.7 presets, both public-key versions, PKE/KEM ciphertexts, and shared secrets.
 
-### Python Reference and Cross-Language Verification
+### Python Reference & Cross-Language Verification
 
-Requires Python 3.11+ (`numpy`, `scipy`, `reedsolo`). The Python package provides the PKE and FO-KEM reference, sizing models, and graph diagnostics. The reference suite has 79 tests. Run the tests and the cross-language wire checks from the project root:
+Requires Python 3.11+ (`numpy`, `scipy`, `reedsolo`). The reference suite has `79` tests:
 
 ```sh
 python -m pip install -e "./python[dev]"
 python -m pytest -v python/tests
 python experiments/rust_interop.py
-
 ```
 
-### Constant-Time & Formal Verification
+### Assurance, Constant-Time & Formal Verification Commands
 
-Run all three DudeCT presets from the project root. The full testbed details and reproduction steps are in [Computational Supplement Section S1](paper/supplement.pdf).
+Run the v0.7 assurance suite and DudeCT / Timecop checks from the project root (see [Computational Supplement Section S1](paper/supplement.pdf) for full testbed details):
 
-~~~sh
+```sh
+cargo audit -f rust/Cargo.lock
+cargo +nightly miri test --manifest-path rust/Cargo.toml --lib
+cargo kani --manifest-path rust/Cargo.toml --features hazmat
+
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
   --example ct_dudect -- --preset ephemeral --samples 4000
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
   --example ct_dudect -- --preset static --samples 4000
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset static256 --samples 500
-~~~
+  --example ct_dudect -- --preset static256 --samples 2000
 
-Run the Timecop audit from the project root on Linux with Valgrind.
-
-~~~sh
 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --release \
   --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind
 valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
   rust/target/release/examples/ct_valgrind
-~~~
+```
 
-Run the Lean verification from `formal/`.
+Run both Lean 4.36.0 + `hax` verification audits from `formal/`:
 
-~~~sh
+```sh
 lake exe cache get
 lake build
 lake env lean CheckAxioms.lean
-~~~
+lake env lean CheckIsographCoreAxioms.lean
+```
 
 ---
 
@@ -174,13 +192,14 @@ lake env lean CheckAxioms.lean
 
 | Path | Description |
 | --- | --- |
-| [`rust/`](rust/) | Native Rust core: `RM-RS` codec, bit-packed `GF(2)` solver, girth-`8` graph engine, `ISOG`/`ISGS`/`ISGK` wire formats, constant-time FO-KEM, Valgrind/DudeCT harnesses, and benchmarks |
-| [`formal/`](formal/) | Lean 4.36.0 + Mathlib formalization: 5 modules, 70 audited theorems (graph kernel, projection, `Ω(λ²)` scaling wall, wire codec, constant-time `GF(64)` arithmetic) |
+| [`rust/`](rust/) | Native `#![forbid(unsafe_code)]` Rust core: `RM-RS` codec, bit-packed `GF(2)` solver, girth-`8` graph engine, `ISOG`/`ISGS`/`ISGK` wire formats, constant-time `fixed_weight_words_ct` & FO-KEM, 17 Kani harnesses, 5-target `rust/fuzz/`, Valgrind/DudeCT harnesses, and benchmarks |
+| [`formal/`](formal/) | Unified Lean 4.36.0 + Mathlib v4.36.0 + `hax` workspace: `Formal` (8 modules, 627 audited theorems/lemmas) + `IsographCore` (18 extracted pure Rust functions, 443 verification theorems across 15 modules / 600 declarations) |
 | [`python/src/`](python/src/) | Python reference PKE and FO-KEM, wire codec, work-factor sizing models, graph and spectral diagnostics, and archived constructions |
 | [`python/tests/`](python/tests/) | 79-test `pytest` suite covering coding, graph invariants, PKE round trips, wire parity, and audit math |
-| [`experiments/`](experiments/) | Rust/Python interop verifier, independent `CryptographicEstimators` audit, active Kikuchi/SAT cryptanalysis runners, 50-key audit, and telemetry snapshot |
-| [`docs/SECURITY_ASSUMPTIONS.md`](docs/SECURITY_ASSUMPTIONS.md) | Public-key distribution, wire and FO-KEM definitions, independent classical/quantum audits, compiled-binary CT verification, and open questions |
-| [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | Historical cryptanalytic findings, scaling bounds, ruled-out designs, and experiment provenance through v0.5 |
+| [`experiments/`](experiments/) | Rust/Python interop verifier, fixed-weight sizing & variable-parity $R_1$ audit, `CryptographicEstimators` audit, active Kikuchi/SAT cryptanalysis runners, 50-key audit, and telemetry snapshot |
+| [`paper/`](paper/) | Manuscript ([`isograph.pdf`](paper/isograph.pdf)), Computational Supplement ([`supplement.pdf`](paper/supplement.pdf)), figure generator (`make_figures.py`), and supplement builder (`build_supplement.py`) |
+| [`docs/SECURITY_ASSUMPTIONS.md`](docs/SECURITY_ASSUMPTIONS.md) | v0.7 public-key distribution, wire/FO-KEM definitions, classical/quantum audits, 5-layer assurance stack, CT verification, and open questions |
+| [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | Archived historical research notes, scaling bounds, ruled-out designs, and experiment provenance through v0.5/v0.6 |
 
 ## License
 

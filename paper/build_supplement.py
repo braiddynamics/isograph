@@ -1,14 +1,15 @@
-"""Generate the computational supplement from the original Lean project."""
+"""Generate the computational supplement from the unified v0.7 Lean + hax project."""
 
 from pathlib import Path
+import re
 
 PAPER = Path(__file__).resolve().parent
 FORMAL = PAPER.parent / "formal"
 
 FRONTMATTER = r'''---
-title: 'Computational Supplement to "Isograph: Binary Public-Key Encryption from High-Girth Planted Covers over GF(2)": Complete Lean 4 + Mathlib Formalization'
+title: 'Computational Supplement to "Isograph: Binary Public-Key Encryption from High-Girth Planted Covers over GF(2)": Complete Lean 4 + Mathlib & hax Formalization'
 author: 'R. Fisher \orcidlink{0009-0006-2441-3282}^[Braid Dynamics Applied Research Group]'
-date: December 6, 2026
+date: December 8, 2026
 numbersections: false
 header-includes:
   - |
@@ -22,6 +23,9 @@ header-includes:
     \titlespacing*{\subsubsection}{0pt}{1.0em plus 0.2em minus 0.15em}{0.35em}
   - '\usepackage{fvextra}'
   - '\setmonofont{DejaVuSansMono.ttf}[Path=fonts/]'
+  - '\usepackage{newunicodechar}'
+  - '\newunicodechar{⦃}{\ensuremath{\{\!\{}}'
+  - '\newunicodechar{⦄}{\ensuremath{\}\!\}}}'
   - '\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}'
   - '\AddToHook{begindocument/end}{\renewcommand{\formalrunningtitle}{Isograph Computational Supplement}}'
 ---
@@ -33,27 +37,33 @@ TESTBED = r'''## Testbed and Reproduction Commands
 The local desktop workstation has an AMD Ryzen 5 5500 with 12 logical
 processors and runs Microsoft Windows 26H2 (build 26300.9974).
 The installed compiler reports `rustc 1.100.1 (20ddd0171 2026-11-25)`.
-The reported Timecop audit used Linux (`x86_64-unknown-linux-gnu`),
-`rustc 1.100.1`, and Valgrind 3.22.0.
+The reported Timecop, Kani, and libFuzzer audits used Linux (`x86_64-unknown-linux-gnu`),
+`rustc 1.100.1`, Valgrind 3.22.0, `kani-verifier 0.68.0` (`CBMC 6.11.0`),
+and `cargo-audit v0.23.0`.
 
-Run the v0.6 tests, benchmarks, and timing checks from the project root.
+Run the v0.7 Rust tests, benchmarks, Python reference suite, and timing checks from the project root.
 
 ```sh
 cargo test --release --manifest-path rust/Cargo.toml --all-features
 cargo test --release --manifest-path rust/Cargo.toml --features hazmat --test kat
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat --example bench
+python -m pytest -v python/tests
+python experiments/rust_interop.py
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
   --example ct_dudect -- --preset ephemeral --samples 4000
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
   --example ct_dudect -- --preset static --samples 4000
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset static256 --samples 500
+  --example ct_dudect -- --preset static256 --samples 2000
 ```
 
-The known-answer test checks all three presets. Run the 48-check Timecop
-audit from the project root on Linux.
+Run the v0.7 assurance suite (supply-chain audit, Miri UB checks, Kani CBMC
+17-harness MIR proofs, and 48-check Valgrind Timecop audit) from the project root.
 
 ```sh
+cargo audit -f rust/Cargo.lock
+cargo +nightly miri test --manifest-path rust/Cargo.toml --lib
+cargo kani --manifest-path rust/Cargo.toml --features hazmat
 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --release \
   --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind
 valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
@@ -61,7 +71,7 @@ valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
 ```
 
 The default CLI feature supports `keygen`, `encaps`, `decaps`, `inspect`,
-and `bench`. Install the CLI from the checkout and run a Static256 exchange.
+and `bench`. Install the v0.7 CLI from the checkout and run a Static256 exchange.
 
 ```sh
 cargo install --path rust
@@ -72,14 +82,15 @@ isograph inspect pk.isog
 isograph bench --preset static256 --trials 3
 ```
 
-Run the Lean verification from the directory containing `lakefile.toml`.
-The cache command fetches prebuilt Mathlib artifacts. The last command
-reproduces the audit in Section S7.
+Run the unified Lean 4.36.0 + Mathlib + `hax` verification from `formal/`.
+The cache command fetches prebuilt Mathlib artifacts. The final two commands
+reproduce both programmatic axiom audits in Section S11.
 
 ```sh
 lake exe cache get
 lake build
 lake env lean CheckAxioms.lean
+lake env lean CheckIsographCoreAxioms.lean
 ```'''
 
 
@@ -95,13 +106,62 @@ def listing(filename: str, language: str) -> bytes:
     )
 
 
+def extraction_manifest() -> str:
+    """Build a concise file manifest and extracted-function summary for IsographCore."""
+    extraction_files = [
+        "IsographCore/Extraction.lean",
+        "IsographCore/Extraction/Types.lean",
+        "IsographCore/Extraction/TypesExternal.lean",
+        "IsographCore/Extraction/Funs.lean",
+        "IsographCore/Extraction/FunsExternal.lean",
+        "IsographCore/Assumptions/TypesExternal.lean",
+        "IsographCore/Assumptions/FunsExternal.lean",
+    ]
+    rows = []
+    for rel in extraction_files:
+        path = FORMAL / rel
+        if path.exists():
+            n_lines = sum(1 for _ in path.open("rb"))
+            rows.append(f"| `{rel}` | {n_lines} |")
+
+    funs_text = (FORMAL / "IsographCore/Extraction/Funs.lean").read_text(encoding="utf-8")
+    all_defs = re.findall(r"^(?:def|noncomputable def)\s+([A-Za-z0-9_\.]+)", funs_text, re.M)
+    top_defs = [
+        d for d in all_defs
+        if not any(tag in d for tag in ("_loop", ".body"))
+    ]
+
+    lines = [
+        "Cryspen `hax` mechanically extracts 18 pure Rust functions (plus supporting loop",
+        "definitions and constants) from `rust/src/` into `IsographCore/Extraction/`.",
+        "To keep the supplement PDF compact while preserving full machine-checked proof",
+        "listings, the table below records the extraction manifest and line counts, followed",
+        "by the extracted top-level symbol summary and the complete listings of all 10",
+        "`IsographCore/Verification/*.lean` proof modules.",
+        "",
+        "| Extracted / Assumption File | Lines |",
+        "| :--- | ---: |",
+        *rows,
+        "",
+        "**Extracted top-level Rust symbols (`IsographCore/Extraction/Funs.lean`):** "
+        + ", ".join(f"`{d}`" for d in top_defs)
+        + ".",
+    ]
+    return "\n".join(lines)
+
+
 def main() -> None:
     sections = [
         (
             "Verification Environment & Build Configuration",
             "Use the Lean version in `lean-toolchain` and the Mathlib revision "
             f"in `lakefile.toml`.\n\n{TESTBED}",
-            [("lean-toolchain", "text"), ("lakefile.toml", "toml"), ("Formal.lean", "lean")],
+            [
+                ("lean-toolchain", "text"),
+                ("lakefile.toml", "toml"),
+                ("Formal.lean", "lean"),
+                ("IsographCore.lean", "lean"),
+            ],
         ),
         (
             "Host Incidence-Matrix Kernels",
@@ -109,8 +169,9 @@ def main() -> None:
             [("Formal/GraphKernel.lean", "lean")],
         ),
         (
-            "Projection Cancellation and Bernoulli Piling-Up",
-            "This module formalizes Lemma 1 and Proposition 1 of the main paper.",
+            "Projection Cancellation, Bernoulli Piling-Up, Spreadness, and Tilted DFR",
+            "This module formalizes Lemma 1, Proposition 1, Lemma 2 (fixed-weight and Bernoulli spreadness), "
+            "the even-weight $V R_1$ kernel theorem, and the tilted fixed-weight DFR bound of Corollary 1.",
             [("Formal/Projection.lean", "lean")],
         ),
         (
@@ -125,13 +186,58 @@ def main() -> None:
         ),
         (
             r"$\mathbb{F}_{64}$ Algebra and Constant-Time Primitives",
-            "This module formalizes the results in Proposition 2 and Section 6.2 of the main paper.",
+            "This module formalizes Proposition 2 and Section 6.2 of the main paper.",
             [("Formal/FieldCT.lean", "lean")],
         ),
         (
-            "Programmatic Axiom Audit",
-            "The audit script and its recorded output list the axioms used by the checked declarations.",
-            [("CheckAxioms.lean", "lean"), ("AxiomReport.txt", "text")],
+            r"$\mathrm{RM}(1,5)$ Distance and Fast Walsh-Hadamard Decoding",
+            "This module formalizes the weight enumerator, disjoint radius-7 balls, and Fast Walsh-Hadamard "
+            "decoding properties of the inner $\\mathrm{RM}(1,5)$ code used in Section 3.4 and Corollary 1.",
+            [("Formal/RMCodec.lean", "lean")],
+        ),
+        (
+            "Concrete Berlekamp-Massey, Chien, and Forney Reed-Solomon Decoding",
+            "This module formalizes the concrete $\\mathbb{F}_{64}$ Reed-Solomon error-erasure decoder "
+            "(Berlekamp-Massey, Chien search, Forney evaluation, systematic padding) and outer trinomial-tail "
+            "monotonicity used in Section 3.4 and Corollary 1.",
+            [("Formal/RSDecoder.lean", "lean")],
+        ),
+        (
+            "Constant-Time Fixed-Weight Sampling",
+            "This module formalizes the 192-bit multiply-shift range reduction, branchless 6-step barrel-shift "
+            "`ctBitU64`, backward Floyd $w$-subset uniformity, and end-to-end total variation bound "
+            "`floyd_mulShift192_tv_le` used in Section 3.3 and Corollary 1.",
+            [("Formal/FixedWeight.lean", "lean")],
+        ),
+        (
+            "`hax` Rust-to-Lean Extraction and Verification Suite (`IsographCore`)",
+            extraction_manifest(),
+            [
+                ("IsographCore/Extraction.lean", "lean"),
+                ("IsographCore/Verification/ProofObligations.lean", "lean"),
+                ("IsographCore/Verification/Scalars.lean", "lean"),
+                ("IsographCore/Verification/Sampling.lean", "lean"),
+                ("IsographCore/Verification/Wire.lean", "lean"),
+                ("IsographCore/Verification/SliceEquality.lean", "lean"),
+                ("IsographCore/Verification/RMInput.lean", "lean"),
+                ("IsographCore/Verification/RMMasks.lean", "lean"),
+                ("IsographCore/Verification/RMRange.lean", "lean"),
+                ("IsographCore/Verification/RMWalsh.lean", "lean"),
+                ("IsographCore/Verification/ArrayRepeat.lean", "lean"),
+            ],
+        ),
+        (
+            "Programmatic Axiom Audits (`Formal` & `IsographCore`)",
+            "Both audit scripts and their verbatim offline outputs verify zero `sorry`, zero `native_decide`, "
+            "and dependencies restricted strictly to `[propext, Classical.choice, Quot.sound]` across all "
+            "627 `Formal` theorems/lemmas (8 modules) and all 443 `IsographCore` verification theorems "
+            "(600 declarations across 15 modules).",
+            [
+                ("CheckAxioms.lean", "lean"),
+                ("AxiomReport.txt", "text"),
+                ("CheckIsographCoreAxioms.lean", "lean"),
+                ("IsographCoreAxiomReport.txt", "text"),
+            ],
         ),
     ]
     with (PAPER / "supplement.md").open("wb") as output:
