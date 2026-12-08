@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-12-08T16:18:08.521375+00:00",
+  "git_sha": "21c53abbe8ff825d4091f71a9ce75103c66a4202",
+  "git_dirty": true,
+  "toolchain": {
+    "python": "3.13.1",
+    "cryptographic_estimators": null,
+    "rustc": "1.100.1",
+    "lean": null
+  },
+  "results": {}
+}

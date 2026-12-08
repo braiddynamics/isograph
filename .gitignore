@@ -6,7 +6,7 @@ dist/
 build/
 .venv/
 venv/
-logs/
+*.local.md
 agent-tasks/
 target/
 /rust/target/

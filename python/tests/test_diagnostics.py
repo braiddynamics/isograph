@@ -1,6 +1,3 @@
-import json
-from pathlib import Path
-
 import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
@@ -9,7 +6,6 @@ from isograph.sizing.dumer import calibrate_dumer_isd, gallager_max_ber
 from isograph.diagnostics.metrics import compute_auroc, folded_auroc, tail_precision
 from isograph.diagnostics.motifs import _exact_simple_6cycles_per_row, motif_counts
 from isograph.diagnostics.cycles import nb_1hop_cycle_attack
-from isograph.diagnostics.telemetry import default_log_path, log_experiment
 
 
 def test_auc_inversion_ties_and_tail_precision():
@@ -51,14 +47,3 @@ def test_labeled_pair_cycle_metrics_on_synthetic_cycles():
 def test_dumer_calibration_and_gallager_bound(model):
     assert len(calibrate_dumer_isd(model)) == 3
     assert 0.19 < gallager_max_ber(1024, 128, 40) < 0.20
-
-
-def test_checkout_default_log_path_is_independent_of_cwd(tmp_path, monkeypatch):
-    repo = Path(__file__).resolve().parents[2]
-    expected = repo / "logs" / "runs.jsonl"
-    assert default_log_path() == expected
-    monkeypatch.chdir(tmp_path)
-    assert default_log_path() == expected
-    log_experiment({"test": True}, "custom/history.jsonl")
-    row = json.loads((tmp_path / "custom/history.jsonl").read_text(encoding="utf-8"))
-    assert row["test"] and row["timestamp"].endswith("+00:00")

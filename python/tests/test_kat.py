@@ -1,4 +1,4 @@
-"""Cross-language verification of `kat/isograph_kat_v1.json` against `python/src/`."""
+"""Cross-language verification of `kat/isograph_kat_v1.json` against `python/isograph/`."""
 
 import hashlib
 import json

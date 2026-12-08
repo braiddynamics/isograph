@@ -22,11 +22,11 @@ packages = [
     "isograph.codecs",
     "isograph.sizing",
     "isograph.diagnostics",
-    "isograph.archive",
 ]
-
-[tool.setuptools.package-dir]
-isograph = "src"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not interop'"
+markers = [
+    "interop: two-way Rust/Python interoperability tests (requires cargo toolchain)",
+]

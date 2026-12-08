@@ -18,3 +18,4 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e "./python[dev]"
       - run: python -m pytest -v python/tests
+      - run: python paper/scripts/verify_paper.py

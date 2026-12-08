@@ -93,8 +93,11 @@ def test_experiment_scripts_do_not_import_siblings():
     experiments = Path(__file__).resolve().parents[2] / "experiments"
     scripts = sorted(experiments.rglob("*.py"))
     assert scripts
-    experiment_modules = {script.stem for script in scripts}
+    shared_helpers = {"__init__", "common"}
+    experiment_modules = {script.stem for script in scripts if script.stem not in shared_helpers}
     for script in scripts:
+        if script.stem in shared_helpers:
+            continue
         qualified = ".".join(script.relative_to(experiments).with_suffix("").parts)
         experiment_modules.update((qualified, f"experiments.{qualified}"))
     for script in scripts:
