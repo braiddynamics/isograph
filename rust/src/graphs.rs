@@ -960,7 +960,7 @@ mod tests {
         assert_planted(&graph);
         assert!(graph.v_rows.iter().all(|block| {
             let edges = block_edges(&graph, block);
-            edges.len() == 132 && is_connected_nonbipartite(&edges, K)
+            edges.len() == 3 * K / 2 && is_connected_nonbipartite(&edges, K)
         }));
         eprintln!("sample_planted_graph hardened g8: {elapsed:?}");
     }

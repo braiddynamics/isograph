@@ -77,7 +77,12 @@ impl KemPublicKey {
     }
 
     pub fn encaps(&self) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), KemError> {
-        let payload_bytes = self.pk.payload_bytes;
+        let preset = Preset::from_dims(self.pk.n, self.pk.m, self.pk.l, self.pk.d1)
+            .ok_or(WireError::BadHeader)?;
+        let payload_bytes = preset.params().payload_bytes;
+        if self.pk.payload_bytes != payload_bytes {
+            return Err(KemError::Wire(WireError::BadHeader));
+        }
         let mut message = [0u8; MAX_PAYLOAD_BYTES];
         getrandom::fill(&mut message[..payload_bytes]).map_err(KemError::Random)?;
         let result = encaps_seeded_with_hash_inner(
@@ -209,8 +214,21 @@ pub(crate) fn encaps_seeded_with_hash_inner(
 ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), WireError> {
     let preset = Preset::from_dims(pk.n, pk.m, pk.l, pk.d1).ok_or(WireError::BadHeader)?;
     let params = preset.params();
-    if pk.payload_bytes != params.payload_bytes || message.len() != params.payload_bytes {
+    let words_per_row = params.payload_bytes / 16;
+    if pk.payload_bytes != params.payload_bytes
+        || message.len() != params.payload_bytes
+        || pk.h_cols.len() != pk.m
+        || pk.p_tilde.len() != 2 * pk.l * words_per_row
+    {
         return Err(WireError::BadHeader);
+    }
+    if let Some(c) = cache {
+        if c.m != pk.m
+            || c.payload_bytes != params.payload_bytes
+            || c.rows.len() != pk.m * words_per_row
+        {
+            return Err(WireError::BadHeader);
+        }
     }
     let mut g_input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + message.len());
     g_input.extend_from_slice(FO_G_DOMAIN);
@@ -222,7 +240,7 @@ pub(crate) fn encaps_seeded_with_hash_inner(
     enc_seed.copy_from_slice(&squeezed[..32]);
     let mut k_bar = [0u8; 32];
     k_bar.copy_from_slice(&squeezed[32..]);
-    let ciphertext = pke::encrypt_seeded_inner(message, pk, params.noise_rate, &enc_seed, cache);
+    let ciphertext = pke::encrypt_seeded_inner(message, pk, params.noise_weight, &enc_seed, cache);
     let mut h_input = Vec::with_capacity(FO_H_DOMAIN.len() + 32 + ciphertext.len());
     h_input.extend_from_slice(FO_H_DOMAIN);
     h_input.extend_from_slice(&k_bar);
@@ -240,7 +258,16 @@ pub fn encaps(
     pk: &PublicKey,
     cache: Option<&SenderCache>,
 ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), KemError> {
-    let payload_bytes = pk.payload_bytes;
+    let preset = Preset::from_dims(pk.n, pk.m, pk.l, pk.d1).ok_or(WireError::BadHeader)?;
+    let params = preset.params();
+    let words_per_row = params.payload_bytes / 16;
+    if pk.payload_bytes != params.payload_bytes
+        || pk.h_cols.len() != pk.m
+        || pk.p_tilde.len() != 2 * pk.l * words_per_row
+    {
+        return Err(KemError::Wire(WireError::BadHeader));
+    }
+    let payload_bytes = params.payload_bytes;
     let pk_hash = xof::shake256_32(&pk.to_bytes());
     let mut message = [0u8; MAX_PAYLOAD_BYTES];
     getrandom::fill(&mut message[..payload_bytes]).map_err(KemError::Random)?;
@@ -262,6 +289,13 @@ pub fn decaps(
     rejection_input.extend_from_slice(ciphertext);
     let mut ss_rej = xof::shake256_32(&rejection_input);
 
+    let words_per_row = params.payload_bytes / 16;
+    let valid_cache = cache.filter(|c| {
+        c.m == kem_sk.pk.m
+            && c.payload_bytes == params.payload_bytes
+            && c.rows.len() == kem_sk.pk.m * words_per_row
+    });
+
     let (payload, _corrections, valid_mask) = pke::decrypt_ct(ciphertext, &kem_sk.sk);
     let mut message = payload;
     for byte in &mut message {
@@ -269,8 +303,13 @@ pub fn decaps(
     }
     let msg_slice = &message[..params.payload_bytes];
     let (mut enc_seed, mut k_bar) = expand_g(&kem_sk.pk_hash, msg_slice);
-    let candidate =
-        pke::encrypt_seeded_inner(msg_slice, &kem_sk.pk, params.noise_rate, &enc_seed, cache);
+    let candidate = pke::encrypt_seeded_inner(
+        msg_slice,
+        &kem_sk.pk,
+        params.noise_weight,
+        &enc_seed,
+        valid_cache,
+    );
     let mut accept_input = Vec::with_capacity(FO_H_DOMAIN.len() + 32 + ciphertext.len());
     accept_input.extend_from_slice(FO_H_DOMAIN);
     accept_input.extend_from_slice(&k_bar);
@@ -373,5 +412,17 @@ mod tests {
         exercise(Preset::Ephemeral);
         exercise(Preset::Static);
         exercise(Preset::Static256);
+    }
+}
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn kani_ct_equal_ct_spec() {
+        let a: [u8; 16] = kani::any();
+        let b: [u8; 16] = kani::any();
+        assert_eq!(ct_equal_ct(&a, &b), if a == b { 0xFF } else { 0x00 });
     }
 }

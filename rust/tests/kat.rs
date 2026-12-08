@@ -32,7 +32,10 @@ fn kat_v1_vectors_match_rust_exactly() {
             vec["payload_bytes"].parse::<usize>().unwrap(),
             params.payload_bytes
         );
-        assert_eq!(vec["noise_rate"].parse::<f64>().unwrap(), params.noise_rate);
+        assert_eq!(
+            vec["noise_weight"].parse::<usize>().unwrap(),
+            params.noise_weight
+        );
 
         let kem_seed: [u8; 32] = from_hex(&vec["kem_keygen_seed_hex"]).try_into().unwrap();
         let enc_seed: [u8; 32] = from_hex(&vec["pke_encrypt_seed_hex"]).try_into().unwrap();
@@ -74,9 +77,9 @@ fn kat_v1_vectors_match_rust_exactly() {
 
         // PKE cold vs cached equivalence + decrypt
         let cache = compile_sender_cache(&pk);
-        let pke_ct_cold = encrypt_seeded(&message, &pk, params.noise_rate, &enc_seed, None);
+        let pke_ct_cold = encrypt_seeded(&message, &pk, params.noise_weight, &enc_seed, None);
         let pke_ct_cached =
-            encrypt_seeded(&message, &pk, params.noise_rate, &enc_seed, Some(&cache));
+            encrypt_seeded(&message, &pk, params.noise_weight, &enc_seed, Some(&cache));
         assert_eq!(pke_ct_cold, pke_ct_cached);
         assert_eq!(pke_ct_cold.len(), vec["ct_bytes"].parse::<usize>().unwrap());
         assert_eq!(hex_lower(&sha256(&pke_ct_cold)), vec["pke_ct_sha256"]);

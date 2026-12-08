@@ -3,8 +3,8 @@ from collections import deque
 import numpy as np
 import pytest
 
-from isograph import HARDENED_NOISE_RATE, RMRSCodec, decrypt_gf2, encrypt_gf2, keygen_gf2
-from isograph.sizing.dumer import dumer_isd_bitops
+from isograph import HARDENED_NOISE_WEIGHT, RMRSCodec, decrypt_gf2, encrypt_gf2, keygen_gf2
+from isograph.sizing.dumer import _log_comb, dumer_isd_bitops
 from isograph.sizing.peeling import kikuchi_nc_work, peeling_isd_bitops
 from isograph.sizing.packing import projected_ber
 from isograph.graphs import repair_host_girth, sample_d_regular_host
@@ -59,13 +59,17 @@ def test_affine_solver_with_free_columns_across_word_boundary():
     assert solve_underdetermined_gf2(M, target, rng) is None
 
 
-@pytest.mark.parametrize("t", (6, 40001))
+@pytest.mark.parametrize("t", (16, 40001))
 def test_sparse_expansion_is_reproducible_and_distinct(t):
     seed = bytes(range(32))
-    cols = expand_R1_sparse(seed, 40, t)
-    assert np.array_equal(cols, expand_R1_sparse(seed, 40, t))
+    cols, lengths = expand_R1_sparse(seed, 40, t)
+    cols2, lengths2 = expand_R1_sparse(seed, 40, t)
+    assert np.array_equal(cols, cols2) and np.array_equal(lengths, lengths2)
     assert cols.max() < t
-    assert np.all(np.diff(np.sort(cols, axis=1), axis=1) > 0)
+    assert set(lengths.tolist()).issubset({15, 16})
+    for row, length in zip(cols, lengths):
+        active = row[: int(length)]
+        assert np.unique(active).size == int(length)
 
 
 def test_sparse_factored_canonical_round_trip_and_cache():
@@ -100,8 +104,16 @@ def test_sparse_factored_preset_clears_proposed_sizing_filters():
 
 
 def test_sparse_factored_preset_noise_meets_dfr_and_ciphertext_work_targets():
+    import math
     n, m, _, k, _ = HARDENED_DIMENSIONS
     codec = RMRSCodec(40, 7)
-    assert codec.failure_probability(projected_ber(k, HARDENED_NOISE_RATE)) < 2**-40
-    work = dumer_isd_bitops(m, n + 128, round(m * HARDENED_NOISE_RATE), gauss_model="amortized")
+    eta = 0.72 * HARDENED_NOISE_WEIGHT / m
+    log2_dfr_tilted = (
+        math.log2(codec.failure_probability(projected_ber(k, eta)))
+        - (_log_comb(m, HARDENED_NOISE_WEIGHT)
+           + HARDENED_NOISE_WEIGHT * math.log2(eta)
+           + (m - HARDENED_NOISE_WEIGHT) * math.log2(1.0 - eta))
+    )
+    assert log2_dfr_tilted < -40.0
+    work = dumer_isd_bitops(m, n + 128, HARDENED_NOISE_WEIGHT, gauss_model="amortized")
     assert work["log2_bitops"] >= 128

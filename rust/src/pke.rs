@@ -12,7 +12,7 @@ use crate::{Preset, D1, MAX_PAYLOAD_BYTES, PAYLOAD_BYTES};
 const GRAPH_DOMAIN: &[u8] = b"Isograph KeyGen Graph v1\x00";
 const R1_SEED_DOMAIN: &[u8] = b"Isograph KeyGen R1Seed v1\x00";
 const AFFINE_DOMAIN: &[u8] = b"Isograph KeyGen Affine v1\x00";
-const ENCRYPT_DOMAIN: &[u8] = b"Isograph Encrypt v1\x00";
+const ENCRYPT_DOMAIN: &[u8] = b"Isograph Encrypt v2\x00";
 
 /// Sparse-factored public key.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,7 +138,7 @@ fn row_owners(m: usize, v_rows: &[Vec<u32>]) -> (Vec<u8>, Vec<u64>) {
     (owner_word, owner_bit)
 }
 
-/// XOR of the six `P_tilde` columns selected by each row of `R1`.
+/// XOR of the variable-parity `P_tilde` columns selected by each row of `R1`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SenderCache {
     pub m: usize,
@@ -279,9 +279,9 @@ pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
         PAYLOAD_BYTES => {
             assert_eq!(pk.p_tilde.len(), t);
             let mut rows = Vec::with_capacity(pk.m);
-            for support in R1Cursor::new(&pk.r_seed, pk.m, t, pk.d1) {
+            for (support, len) in R1Cursor::new(&pk.r_seed, pk.m, t, pk.d1) {
                 let mut acc = 0u128;
-                for &col in &support {
+                for &col in &support[..len as usize] {
                     acc ^= pk.p_tilde[col as usize];
                 }
                 rows.push(acc);
@@ -295,10 +295,10 @@ pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
         MAX_PAYLOAD_BYTES => {
             assert_eq!(pk.p_tilde.len(), 2 * t);
             let mut rows = Vec::with_capacity(2 * pk.m);
-            for support in R1Cursor::new(&pk.r_seed, pk.m, t, pk.d1) {
+            for (support, len) in R1Cursor::new(&pk.r_seed, pk.m, t, pk.d1) {
                 let mut acc0 = 0u128;
                 let mut acc1 = 0u128;
-                for &col in &support {
+                for &col in &support[..len as usize] {
                     let base = (col as usize) * 2;
                     acc0 ^= pk.p_tilde[base];
                     acc1 ^= pk.p_tilde[base + 1];
@@ -319,18 +319,19 @@ pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
 pub(crate) fn encrypt_seeded_inner(
     payload: &[u8],
     pk: &PublicKey,
-    noise_rate: f64,
+    noise_weight: usize,
     seed: &[u8; 32],
     cache: Option<&SenderCache>,
 ) -> Vec<u8> {
     assert_eq!(pk.h_cols.len(), pk.m);
     assert_eq!(payload.len(), pk.payload_bytes);
+    assert!(noise_weight <= pk.m, "noise_weight exceeds m");
     let t = 2 * pk.l;
     let words_per_row = pk.payload_bytes / 16;
     assert_eq!(pk.p_tilde.len(), t * words_per_row);
     let mut rng = XofRng::new(ENCRYPT_DOMAIN, seed);
     let mut x = uniform_bits(&mut rng, pk.n);
-    let mut errors = bernoulli_bits(&mut rng, pk.m, noise_rate);
+    let mut err_words = fixed_weight_words_ct(&mut rng, pk.m, noise_weight);
     let mut syndrome = Vec::with_capacity(pk.m);
     let mut y = Vec::new();
     match pk.payload_bytes {
@@ -342,7 +343,8 @@ pub(crate) fn encrypt_seeded_inner(
                 for (index, row) in pk.h_cols.iter().enumerate() {
                     let hx = x[row[0] as usize] ^ x[row[1] as usize] ^ x[row[2] as usize];
                     let um = ((cache.rows[index] & mu).count_ones() & 1) as u8;
-                    syndrome.push(hx ^ um ^ errors[index]);
+                    let err = ((err_words[index / 64] >> (index % 64)) & 1) as u8;
+                    syndrome.push(hx ^ um ^ err);
                 }
             } else {
                 y = pk
@@ -350,7 +352,7 @@ pub(crate) fn encrypt_seeded_inner(
                     .iter()
                     .map(|column| ((column & mu).count_ones() & 1) as u8)
                     .collect();
-                for (index, (row, support)) in pk
+                for (index, (row, (support, len))) in pk
                     .h_cols
                     .iter()
                     .zip(R1Cursor::new(&pk.r_seed, pk.m, t, pk.d1))
@@ -358,10 +360,11 @@ pub(crate) fn encrypt_seeded_inner(
                 {
                     let hx = x[row[0] as usize] ^ x[row[1] as usize] ^ x[row[2] as usize];
                     let mut um = 0u8;
-                    for &col in &support {
+                    for &col in &support[..len as usize] {
                         um ^= y[col as usize];
                     }
-                    syndrome.push(hx ^ um ^ errors[index]);
+                    let err = ((err_words[index / 64] >> (index % 64)) & 1) as u8;
+                    syndrome.push(hx ^ um ^ err);
                 }
             }
         }
@@ -377,7 +380,8 @@ pub(crate) fn encrypt_seeded_inner(
                     let um = (((cache.rows[base] & mu0).count_ones()
                         ^ (cache.rows[base + 1] & mu1).count_ones())
                         & 1) as u8;
-                    syndrome.push(hx ^ um ^ errors[index]);
+                    let err = ((err_words[index / 64] >> (index % 64)) & 1) as u8;
+                    syndrome.push(hx ^ um ^ err);
                 }
             } else {
                 y = pk
@@ -389,7 +393,7 @@ pub(crate) fn encrypt_seeded_inner(
                         (((pair[0] & mu0).count_ones() ^ (pair[1] & mu1).count_ones()) & 1) as u8
                     })
                     .collect();
-                for (index, (row, support)) in pk
+                for (index, (row, (support, len))) in pk
                     .h_cols
                     .iter()
                     .zip(R1Cursor::new(&pk.r_seed, pk.m, t, pk.d1))
@@ -397,10 +401,11 @@ pub(crate) fn encrypt_seeded_inner(
                 {
                     let hx = x[row[0] as usize] ^ x[row[1] as usize] ^ x[row[2] as usize];
                     let mut um = 0u8;
-                    for &col in &support {
+                    for &col in &support[..len as usize] {
                         um ^= y[col as usize];
                     }
-                    syndrome.push(hx ^ um ^ errors[index]);
+                    let err = ((err_words[index / 64] >> (index % 64)) & 1) as u8;
+                    syndrome.push(hx ^ um ^ err);
                 }
             }
         }
@@ -408,7 +413,7 @@ pub(crate) fn encrypt_seeded_inner(
     }
     let packed = pack_bits(&syndrome);
     x.zeroize();
-    errors.zeroize();
+    err_words.zeroize();
     y.zeroize();
     syndrome.zeroize();
     packed
@@ -418,22 +423,22 @@ pub(crate) fn encrypt_seeded_inner(
 pub fn encrypt_seeded(
     payload: &[u8],
     pk: &PublicKey,
-    noise_rate: f64,
+    noise_weight: usize,
     seed: &[u8; 32],
     cache: Option<&SenderCache>,
 ) -> Vec<u8> {
-    encrypt_seeded_inner(payload, pk, noise_rate, seed, cache)
+    encrypt_seeded_inner(payload, pk, noise_weight, seed, cache)
 }
 
 pub fn encrypt(
     payload: &[u8],
     pk: &PublicKey,
-    noise_rate: f64,
+    noise_weight: usize,
     cache: Option<&SenderCache>,
 ) -> Result<Vec<u8>, getrandom::Error> {
     let mut seed = [0u8; 32];
     getrandom::fill(&mut seed)?;
-    let ct = encrypt_seeded_inner(payload, pk, noise_rate, &seed, cache);
+    let ct = encrypt_seeded_inner(payload, pk, noise_weight, &seed, cache);
     seed.zeroize();
     Ok(ct)
 }
@@ -460,7 +465,11 @@ pub fn decrypt_ct(ct_bytes: &[u8], sk: &SecretKey) -> ([u8; MAX_PAYLOAD_BYTES], 
         return ([0; MAX_PAYLOAD_BYTES], 0, 0);
     };
     let params = preset.params();
-    if ct_bytes.len() != sk.m.div_ceil(8) || !ciphertext_padding_clear(ct_bytes, sk.m) {
+    if sk.owner_word.len() != sk.m
+        || sk.owner_bit.len() != sk.m
+        || ct_bytes.len() != sk.m.div_ceil(8)
+        || !ciphertext_padding_clear(ct_bytes, sk.m)
+    {
         return ([0; MAX_PAYLOAD_BYTES], 0, 0);
     }
     let mut raw = project_planted(ct_bytes, sk);
@@ -506,6 +515,100 @@ fn ct_eq_u32_mask(left: u32, right: u32) -> u64 {
     core::hint::black_box(nonzero.wrapping_sub(1))
 }
 
+fn ct_eq_u32_mask_u32(left: u32, right: u32) -> u32 {
+    let diff = left ^ right;
+    let nonzero = (diff | diff.wrapping_neg()) >> 31;
+    core::hint::black_box(nonzero.wrapping_sub(1))
+}
+
+fn select_u32(mask: u32, if_true: u32, if_false: u32) -> u32 {
+    (if_true & mask) | (if_false & !mask)
+}
+
+/// Pure 192-bit multiply-shift step: `((u0 + u1*2^64 + u2*2^128) * bound) >> 192`.
+fn mul_shift_192(u0: u64, u1: u64, u2: u64, bound: u32) -> u32 {
+    let b = u128::from(bound);
+    let c0 = (u128::from(u0) * b) >> 64;
+    let c1 = (u128::from(u1) * b + c0) >> 64;
+    ((u128::from(u2) * b + c1) >> 64) as u32
+}
+
+/// 192-bit multiply-shift uniform draw in `[0, bound)` (zero `DIV`, TV distance `< 2^-172`).
+fn sample_uniform_192(rng: &mut XofRng, bound: u32) -> u32 {
+    let u0 = rng.next_u64_le();
+    let u1 = rng.next_u64_le();
+    let u2 = rng.next_u64_le();
+    mul_shift_192(u0, u1, u2, bound)
+}
+
+/// Branchless 6-step barrel-shift computing `1u64 << (bit & 63)` with no secret variable shift.
+fn ct_bit_u64(bit: u32) -> u64 {
+    let mut v = 1u64;
+    for step in 0u32..6 {
+        let shift = 1u32 << step;
+        let flag = u64::from((bit >> step) & 1);
+        let mask = core::hint::black_box(0u64.wrapping_sub(flag));
+        let shifted = v << shift;
+        v = (shifted & mask) | (v & !mask);
+    }
+    v
+}
+
+/// Pure backward Floyd/Sendrier `w`-subset selection + oblivious scatter from pre-drawn offsets
+/// `offsets[i] < (m - i)` (consumed in reverse order `i = w-1 ..= 0`).
+fn backward_floyd_scatter(offsets: &[u32], m: usize) -> (Vec<u32>, Vec<u64>) {
+    let w = offsets.len();
+    let mut err_words = vec![0u64; m.div_ceil(64)];
+    if w == 0 {
+        return (Vec::new(), err_words);
+    }
+    let mut pos = vec![0u32; w];
+    for i in (0..w).rev() {
+        let cand = (i as u32) + offsets[i];
+        let mut dup_mask = 0u32;
+        for &prev in &pos[(i + 1)..w] {
+            dup_mask |= ct_eq_u32_mask_u32(cand, prev);
+        }
+        pos[i] = select_u32(dup_mask, i as u32, cand);
+    }
+    let mut target_words = Vec::with_capacity(w);
+    let mut bit_masks = Vec::with_capacity(w);
+    for &p in &pos {
+        target_words.push(p >> 6);
+        bit_masks.push(ct_bit_u64(p & 63));
+    }
+    for (word_idx, slot) in err_words.iter_mut().enumerate() {
+        let w_idx = word_idx as u32;
+        let mut acc = 0u64;
+        for i in 0..w {
+            acc ^= bit_masks[i] & ct_eq_u32_mask(w_idx, target_words[i]);
+        }
+        *slot = acc;
+    }
+    #[cfg(not(kani))]
+    {
+        target_words.zeroize();
+        bit_masks.zeroize();
+    }
+    (pos, err_words)
+}
+
+/// Branchless, division-free, secret-index-free constant-time fixed-weight `w`-subset sampler.
+pub(crate) fn fixed_weight_words_ct(rng: &mut XofRng, m: usize, w: usize) -> Vec<u64> {
+    assert!(w <= m && m <= u32::MAX as usize);
+    if w == 0 {
+        return vec![0u64; m.div_ceil(64)];
+    }
+    let mut offsets = vec![0u32; w];
+    for i in (0..w).rev() {
+        offsets[i] = sample_uniform_192(rng, (m - i) as u32);
+    }
+    let (mut pos, err_words) = backward_floyd_scatter(&offsets, m);
+    offsets.zeroize();
+    pos.zeroize();
+    err_words
+}
+
 fn ciphertext_padding_clear(bytes: &[u8], nbits: usize) -> bool {
     let rem = nbits % 8;
     if rem == 0 {
@@ -523,27 +626,11 @@ fn uniform_bits(rng: &mut XofRng, nbits: usize) -> Vec<u8> {
         .collect()
 }
 
-fn bernoulli_bits(rng: &mut XofRng, nbits: usize, rate: f64) -> Vec<u8> {
-    let threshold = if rate <= 0.0 {
-        0
-    } else if rate >= 1.0 {
-        u32::MAX
-    } else {
-        (rate * ((1u64 << 32) as f64)).floor() as u32
-    };
-    let mut bits = vec![0u8; nbits];
-    for bit in &mut bits {
-        let draw = rng.next_u32_le();
-        *bit = ((u64::from(draw).wrapping_sub(u64::from(threshold))) >> 63) as u8;
-    }
-    bits
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::wire::unpack_bits;
-    use crate::{HARDENED_NOISE_RATE, L, M, N};
+    use crate::{HARDENED_NOISE_WEIGHT, L, M, N};
     use std::time::Instant;
 
     fn median(samples: &mut [std::time::Duration]) -> std::time::Duration {
@@ -569,7 +656,7 @@ mod tests {
         let started = Instant::now();
         let bytes = original.to_bytes();
         eprintln!("PublicKey::to_bytes: {:?}", started.elapsed());
-        assert_eq!(bytes.len(), 577_095);
+        assert_eq!(bytes.len(), 611_808);
 
         let started = Instant::now();
         let pk = PublicKey::from_bytes(&bytes).expect("public key");
@@ -588,7 +675,7 @@ mod tests {
         let mut cached_times = Vec::new();
         let mut decrypt_times = Vec::new();
         for trial in 0..21 {
-            let noise = if trial == 0 { 0.0 } else { HARDENED_NOISE_RATE };
+            let noise = if trial == 0 { 0 } else { HARDENED_NOISE_WEIGHT };
             let mut payload = [0u8; PAYLOAD_BYTES];
             payload[0] = trial as u8;
             payload[15] = 0x5A;
@@ -601,7 +688,7 @@ mod tests {
             let cached = encrypt_seeded(&payload, &pk, noise, &seed, Some(&cache));
             let cached_elapsed = started.elapsed();
             assert_eq!(cold, cached);
-            assert_eq!(cold.len(), 19_255);
+            assert_eq!(cold.len(), 20_364);
 
             let started = Instant::now();
             let decoded = decrypt(&cold, &sk).expect("decrypt");
@@ -622,7 +709,7 @@ mod tests {
 
         let mut os_payload = [0x11u8; PAYLOAD_BYTES];
         os_payload[0] = 0xA5;
-        let os_ct = encrypt(&os_payload, &pk, 0.0, Some(&cache)).expect("os encrypt");
+        let os_ct = encrypt(&os_payload, &pk, 0, Some(&cache)).expect("os encrypt");
         assert_eq!(
             decrypt(&os_ct, &sk).expect("os decrypt").0.as_slice(),
             &os_payload
@@ -630,25 +717,89 @@ mod tests {
     }
 
     #[test]
-    fn seeded_key_bytes_match_the_locked_digests() {
+    fn fixed_weight_sampler_has_exact_weight_distinct_indices_and_uniform_marginals() {
+        // Exact Hamming weight across 50 seeds on Ephemeral dimensions
+        let m = 1_000usize;
+        let w = 25usize;
+        let mut counts = vec![0u32; m];
+        let trials = 2_000u32;
+        for seed_idx in 0..trials {
+            let mut seed = [0u8; 32];
+            seed[..4].copy_from_slice(&seed_idx.to_le_bytes());
+            let mut rng = XofRng::new(b"Isograph FixedWeight Test\x00", &seed);
+            let words = fixed_weight_words_ct(&mut rng, m, w);
+            let total_ones: u32 = words.iter().map(|word| word.count_ones()).sum();
+            assert_eq!(total_ones as usize, w);
+            // Verify no bits set at index >= m
+            for idx in m..(words.len() * 64) {
+                assert_eq!((words[idx / 64] >> (idx % 64)) & 1, 0);
+            }
+            for (idx, slot) in counts.iter_mut().enumerate() {
+                *slot += ((words[idx / 64] >> (idx % 64)) & 1) as u32;
+            }
+        }
+        // Expected count per coordinate = trials * w / m = 50; check reasonable range
+        let min_c = *counts.iter().min().unwrap();
+        let max_c = *counts.iter().max().unwrap();
+        assert!(
+            min_c >= 20 && max_c <= 85,
+            "marginal counts out of range: min={min_c}, max={max_c}"
+        );
+
+        // Exact weight on full Ephemeral (m=162_912, w=282) across 50 seeds
+        for s in 0u8..50 {
+            let mut rng = XofRng::new(ENCRYPT_DOMAIN, &[s; 32]);
+            let words = fixed_weight_words_ct(&mut rng, M, HARDENED_NOISE_WEIGHT);
+            let total_ones: u32 = words.iter().map(|word| word.count_ones()).sum();
+            assert_eq!(total_ones as usize, HARDENED_NOISE_WEIGHT);
+        }
+        // Edge case w = 0
+        let mut rng0 = XofRng::new(ENCRYPT_DOMAIN, &[0u8; 32]);
+        let words0 = fixed_weight_words_ct(&mut rng0, M, 0);
+        assert!(words0.iter().all(|&word| word == 0));
+    }
+
+    #[test]
+    fn public_online_entrypoints_never_panic_on_malformed_inputs() {
+        assert!(PublicKey::from_bytes(&[]).is_err());
+        assert!(
+            PublicKey::from_bytes(b"ISOG\x01\x10\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00").is_err()
+        );
+        assert!(SecretKey::from_bytes(&[]).is_err());
+        assert!(crate::kem::KemSecretKey::from_bytes(&[]).is_err());
+        let bad_pk = PublicKey {
+            n: N,
+            m: M,
+            l: L,
+            d1: D1,
+            payload_bytes: 99,
+            h_cols: Vec::new(),
+            r_seed: [0u8; 32],
+            p_tilde: Vec::new(),
+        };
+        assert!(crate::kem::encaps(&bad_pk, None).is_err());
+        let bad_sk = SecretKey {
+            n: N,
+            m: M,
+            k: crate::K,
+            l: L,
+            v_rows: Vec::new(),
+            owner_word: Vec::new(),
+            owner_bit: Vec::new(),
+        };
+        assert_eq!(decrypt(&[0u8; 10], &bad_sk), None);
+        assert_eq!(decrypt_ct(&[0u8; 20_364], &bad_sk).2, 0);
+    }
+
+    #[test]
+    fn seeded_key_bytes_are_deterministic() {
         use crate::xof::shake256_32;
         let seed = [101u8; 32];
-        let cases = [
-            (
-                Preset::Ephemeral,
-                "a788f6e997c698249dbf5282ab00242bd8a69cf5cdd79efda31ff3e5a1a1ac6a",
-                "ddf7d629e6c5f95c63adeec8b3e6fd8241e3763405bd1b4cb846126f7fcc362c",
-            ),
-            (
-                Preset::Static,
-                "2e4ffe1c8365bbe90923e779ff4aeb5b9c1b71e691fcf514b58e46400a4c163e",
-                "d4c1513b43970fab59eb79e6d7bc5b8c8ab4dae43c15dad1b882316e249ae6f0",
-            ),
-        ];
-        for (preset, pk_digest, sk_digest) in cases {
-            let (pk, sk) = keygen_preset_seeded(preset, &seed);
-            assert_eq!(hex32(&shake256_32(&pk.to_bytes())), pk_digest);
-            assert_eq!(hex32(&shake256_32(&sk.to_bytes())), sk_digest);
+        for preset in [Preset::Ephemeral, Preset::Static] {
+            let (pk1, sk1) = keygen_preset_seeded(preset, &seed);
+            let (pk2, sk2) = keygen_preset_seeded(preset, &seed);
+            assert_eq!(shake256_32(&pk1.to_bytes()), shake256_32(&pk2.to_bytes()));
+            assert_eq!(shake256_32(&sk1.to_bytes()), shake256_32(&sk2.to_bytes()));
         }
     }
 
@@ -659,7 +810,7 @@ mod tests {
         let enc_seed = [7u8; 32];
         for preset in [Preset::Ephemeral, Preset::Static] {
             let (pk, sk) = keygen_preset_seeded(preset, &seed);
-            let ct = encrypt_seeded(&message, &pk, preset.params().noise_rate, &enc_seed, None);
+            let ct = encrypt_seeded(&message, &pk, preset.params().noise_weight, &enc_seed, None);
             let projected = project_planted(&ct, &sk);
             let bits = unpack_bits(&ct, sk.m).expect("ciphertext");
             let mut naive = vec![0u8; sk.l];
@@ -694,8 +845,8 @@ mod tests {
 
         let message = *b"0123456789abcdef0123456789ABCDEF";
         let enc_seed = [42u8; 32];
-        let ct_cold = encrypt_seeded(&message, &pk, params.noise_rate, &enc_seed, None);
-        let ct_cached = encrypt_seeded(&message, &pk, params.noise_rate, &enc_seed, Some(&cache));
+        let ct_cold = encrypt_seeded(&message, &pk, params.noise_weight, &enc_seed, None);
+        let ct_cached = encrypt_seeded(&message, &pk, params.noise_weight, &enc_seed, Some(&cache));
         assert_eq!(ct_cold, ct_cached);
         assert_eq!(ct_cold.len(), params.ct_bytes);
 
@@ -713,8 +864,77 @@ mod tests {
         let (decoded, _corr) = decrypt(&ct_cold, &sk).expect("static256 decrypt");
         assert_eq!(decoded.as_slice(), &message);
     }
+}
 
-    fn hex32(bytes: &[u8; 32]) -> String {
-        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn kani_ct_bit_u64_spec() {
+        let bit: u32 = kani::any();
+        assert_eq!(ct_bit_u64(bit), 1u64 << (bit & 63));
+    }
+
+    #[kani::proof]
+    fn kani_ct_eq_and_select_u32() {
+        let a: u32 = kani::any();
+        let b: u32 = kani::any();
+        let m64 = ct_eq_u32_mask(a, b);
+        assert_eq!(m64, if a == b { u64::MAX } else { 0 });
+        let m32 = ct_eq_u32_mask_u32(a, b);
+        assert_eq!(m32, if a == b { u32::MAX } else { 0 });
+        let x: u32 = kani::any();
+        let y: u32 = kani::any();
+        assert_eq!(select_u32(m32, x, y), if a == b { x } else { y });
+    }
+
+    #[kani::proof]
+    fn kani_multiply_shift_192_bounds() {
+        // 1. Symbolic bound in 1..=255 with arbitrary u: u64 and carry < bound:
+        //    proves zero u128 overflow and ((u * bound + carry) >> 64) < bound.
+        let u: u64 = kani::any();
+        let bound_s: u8 = kani::any();
+        let carry_s: u8 = kani::any();
+        kani::assume(bound_s > 0 && carry_s < bound_s);
+        let b = u128::from(bound_s);
+        let prod = u128::from(u) * b + u128::from(carry_s);
+        assert!(((prod >> 64) as u32) < u32::from(bound_s));
+
+        // 2. Full 3-word mul_shift_192(u0, u1, u2, bound) < bound for arbitrary 192-bit draws
+        //    across all v0.7 preset bounds and u32 extremes (1, 162_912, 180_712, 885_464, u32::MAX).
+        let u0: u64 = kani::any();
+        let u1: u64 = kani::any();
+        let u2: u64 = kani::any();
+        let b_preset: u32 = kani::any();
+        kani::assume(
+            b_preset == 1
+                || b_preset == 162_912
+                || b_preset == 180_712
+                || b_preset == 885_464
+                || b_preset == u32::MAX,
+        );
+        assert!(mul_shift_192(u0, u1, u2, b_preset) < b_preset);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn kani_backward_floyd_distinct_and_bounded() {
+        const M_SMALL: usize = 16;
+        const W_SMALL: usize = 4;
+        let offsets: [u32; W_SMALL] = kani::any();
+        for i in 0..W_SMALL {
+            kani::assume(offsets[i] < (M_SMALL - i) as u32);
+        }
+        let (pos, err_words) = backward_floyd_scatter(&offsets, M_SMALL);
+        assert_eq!(pos.len(), W_SMALL);
+        for i in 0..W_SMALL {
+            assert!((pos[i] as usize) < M_SMALL);
+            for j in (i + 1)..W_SMALL {
+                assert_ne!(pos[i], pos[j]);
+            }
+        }
+        let pop: u32 = err_words.iter().map(|w| w.count_ones()).sum();
+        assert_eq!(pop as usize, W_SMALL);
     }
 }

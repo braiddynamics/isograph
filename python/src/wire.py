@@ -8,14 +8,14 @@ import numpy as np
 MAX_COLUMNS = 2_000_000
 
 _PRESET_BY_DIMS = {
-    (38_510, 154_040, 1_280, 6): (1, 16, 88),
-    (45_494, 181_976, 1_536, 6): (2, 16, 100),
-    (221_366, 885_464, 3_840, 6): (3, 32, 196),
+    (40_728, 162_912, 1_280, 16): (1, 16, 100),
+    (45_178, 180_712, 1_536, 16): (2, 16, 100),
+    (221_366, 885_464, 3_840, 16): (3, 32, 196),
 }
 _PRESET_BY_ID = {
-    1: (38_510, 154_040, 1_280, 6, 16, 88),
-    2: (45_494, 181_976, 1_536, 6, 16, 100),
-    3: (221_366, 885_464, 3_840, 6, 32, 196),
+    1: (40_728, 162_912, 1_280, 16, 16, 100),
+    2: (45_178, 180_712, 1_536, 16, 16, 100),
+    3: (221_366, 885_464, 3_840, 16, 32, 196),
 }
 
 
@@ -119,7 +119,7 @@ def serialize_public_key(pk: dict) -> bytes:
         version = 2
     else:
         raise ValueError("BadHeader")
-    if d1 != 6 or not 0 < length <= 0xFFFF:
+    if d1 != 16 or not 0 < length <= 0xFFFF:
         raise ValueError("BadHeader")
     header = b"ISOG" + struct.pack("<BBHII", version, d1, length, n, m)
     if version == 1:
@@ -143,7 +143,7 @@ def deserialize_public_key(data: bytes) -> dict:
     else:
         raise ValueError("BadVersion")
     d1, length, n, m = struct.unpack_from("<BHII", data, 5)
-    if d1 != 6 or length == 0:
+    if d1 != 16 or length == 0:
         raise ValueError("BadHeader")
     if version == 1 and n > 65_535:
         raise ValueError("BadHeader")

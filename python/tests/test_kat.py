@@ -47,7 +47,7 @@ def test_kat_v1_schema_presets_wire_sizes_and_codecs():
         assert vec["preset_id"] == p.id
         assert (vec["n"], vec["m"], vec["k"], vec["l"]) == (p.n, p.m, p.k, p.l)
         assert vec["payload_bytes"] == p.payload_bytes
-        assert vec["noise_rate"] == p.noise_rate
+        assert vec["noise_weight"] == p.noise_weight
 
         # Exact wire sizes
         expected_pk = 16 + 32 + 2 * p.l * p.payload_bytes + _ef_graph_len(p.n, p.m)
@@ -68,7 +68,17 @@ def test_kat_v1_schema_presets_wire_sizes_and_codecs():
         decoded, corr = codec.decode(bits)
         assert decoded == msg and corr == 0
         tier = {1: 40, 2: 64, 3: 128}[p.id]
-        assert codec.failure_probability(projected_ber(p.k, p.noise_rate)) < 2.0**-tier
+        # Verify exact tilted fixed-weight DFR bound < 2^-tier
+        import math
+        from isograph.sizing.dumer import _log_comb
+        log_c = _log_comb(p.m, p.noise_weight)
+        best_log2 = min(
+            math.log2(codec.failure_probability(projected_ber(p.k, r * p.noise_weight / p.m)))
+            - (log_c + p.noise_weight * math.log2(r * p.noise_weight / p.m)
+               + (p.m - p.noise_weight) * math.log2(1.0 - r * p.noise_weight / p.m))
+            for r in (0.65, 0.70, 0.72, 0.75, 0.78)
+        )
+        assert best_log2 < -tier
 
 
 def test_kat_v1_bit_exact_against_python_when_cargo_available():
@@ -112,7 +122,7 @@ def test_kat_v1_bit_exact_against_python_when_cargo_available():
             assert kem_sk["pk_hash"].hex() == vec["pk_hash_shake256_hex"]
 
             cache = compile_sender_cache(pk)
-            pke_ct = encrypt_seeded_gf2(msg, pk, p.noise_rate, enc_seed, sender_cache=cache)
+            pke_ct = encrypt_seeded_gf2(msg, pk, p.noise_weight, enc_seed, sender_cache=cache)
             assert hashlib.sha256(pke_ct).hexdigest() == vec["pke_ct_sha256"]
             codec = p.codec()
             recovered, _ = decrypt_gf2(unpack_ciphertext(pke_ct, p.m), sk, codec.nsym, codec=codec)

@@ -97,13 +97,15 @@ mod linux_audit {
         let blocks = params.payload_bytes / 16;
         let target_min_corr = (nsym / 2) * blocks;
         for mult_idx in 0..30u8 {
-            let rate = params.noise_rate * (1.8 + 0.1 * f64::from(mult_idx));
+            let weight = ((params.noise_weight as f64) * (1.4 + 0.06 * f64::from(mult_idx))).round()
+                as usize;
+            let weight = weight.min(params.m - 1);
             for trial in 0..16u8 {
                 let mut seed = [0u8; 32];
                 seed[0] = 0xB0u8.wrapping_add(mult_idx);
                 seed[1] = trial;
                 seed[31] = params.id;
-                let ct = pke::encrypt_seeded(payload, pk, rate, &seed, Some(cache));
+                let ct = pke::encrypt_seeded(payload, pk, weight, &seed, Some(cache));
                 let res = pke::decrypt_ct(&ct, sk);
                 if res.2 == 0xFF
                     && &res.0[..params.payload_bytes] == payload
@@ -150,13 +152,13 @@ mod linux_audit {
 
         // Reference outputs for 1. pke::encrypt_seeded
         let expected_ct_cold =
-            pke::encrypt_seeded(&payload, &pk, params.noise_rate, &enc_seed, None);
+            pke::encrypt_seeded(&payload, &pk, params.noise_weight, &enc_seed, None);
         let expected_ct_cached =
-            pke::encrypt_seeded(&payload, &pk, params.noise_rate, &enc_seed, Some(&cache));
+            pke::encrypt_seeded(&payload, &pk, params.noise_weight, &enc_seed, Some(&cache));
         assert_eq!(expected_ct_cold, expected_ct_cached);
 
         // Reference ciphertexts & outputs for 2. pke::decrypt_ct
-        let ct_noiseless = pke::encrypt_seeded(&payload, &pk, 0.0, &enc_seed, Some(&cache));
+        let ct_noiseless = pke::encrypt_seeded(&payload, &pk, 0, &enc_seed, Some(&cache));
         let ref_dec_noiseless = pke::decrypt_ct(&ct_noiseless, &kem_sk.sk);
         assert_eq!(ref_dec_noiseless.2, 0xFF);
         assert_eq!(
@@ -217,7 +219,7 @@ mod linux_audit {
             poison_slice(&p_buf);
             poison_slice(&s_buf);
 
-            let ct = pke::encrypt_seeded(&p_buf, &pk, params.noise_rate, &s_buf, opt_cache);
+            let ct = pke::encrypt_seeded(&p_buf, &pk, params.noise_weight, &s_buf, opt_cache);
 
             unpoison_slice(&ct);
             unpoison_slice(&p_buf);

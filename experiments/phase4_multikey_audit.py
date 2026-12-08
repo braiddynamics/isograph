@@ -33,22 +33,24 @@ ANCHORS = 200
 PRESETS = (
     {
         "name": "ephemeral",
-        "n": 38_510,
-        "m": 154_040,
-        "k": 88,
+        "n": 40_728,
+        "m": 162_912,
+        "k": 100,
         "L": 1_280,
-        "pk_bytes": 577_095,
-        "eta": 0.0017885,
+        "pk_bytes": 611_808,
+        "eta": 282 / 162_912,
+        "w_ct": 282,
         "rs_n_out": 40,
     },
     {
         "name": "static",
-        "n": 45_494,
-        "m": 181_976,
+        "n": 45_178,
+        "m": 180_712,
         "k": 100,
         "L": 1_536,
-        "pk_bytes": 692_598,
-        "eta": 0.0015633,
+        "pk_bytes": 687_728,
+        "eta": 327 / 180_712,
+        "w_ct": 327,
         "rs_n_out": 48,
     },
 )
@@ -208,7 +210,7 @@ def load_keys(preset: dict) -> list[dict]:
         proc = subprocess.run(
             [
                 "cargo", "run", "--release", "--manifest-path", "rust/Cargo.toml",
-                "--example", "interop", "--", "dump-batch", preset["name"], "101", "50", tmp,
+                "--features", "hazmat", "--example", "interop", "--", "dump-batch", preset["name"], "101", "50", tmp,
             ],
             cwd=ROOT, env=env, capture_output=True, text=True, check=False,
         )

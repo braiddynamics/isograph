@@ -90,7 +90,7 @@ def main() -> None:
             assert kem_sk["pk_hash"] == pk_hash
 
             cache = compile_sender_cache(pk)
-            assert encrypt_seeded_gf2(message, pk, p.noise_rate, enc_seed, sender_cache=cache) == pke_ct
+            assert encrypt_seeded_gf2(message, pk, p.noise_weight, enc_seed, sender_cache=cache) == pke_ct
             py_kem_ct, py_ss = encaps_seeded(pk, message, sender_cache=cache)
             assert py_kem_ct == kem_ct and py_ss == shared_secret
             assert decaps(kem_ct, kem_sk, sender_cache=cache) == shared_secret
@@ -107,7 +107,7 @@ def main() -> None:
                 "k": p.k,
                 "l": p.l,
                 "payload_bytes": p.payload_bytes,
-                "noise_rate": p.noise_rate,
+                "noise_weight": p.noise_weight,
                 "kem_keygen_seed_hex": kem_seed.hex(),
                 "pke_encrypt_seed_hex": enc_seed.hex(),
                 "encaps_message_hex": message.hex(),

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Isograph: experimental zero-algebra post-quantum KEM/PKE built on sparse planted Bethe covers.
 //!
 //! Supports three frozen presets:
@@ -33,19 +34,19 @@ pub use crate::pke::{compile_sender_cache, PublicKey, SecretKey, SenderCache};
 pub use crate::wire::WireError;
 
 /// Public columns.
-pub const N: usize = 38_510;
+pub const N: usize = 40_728;
 /// Public rows.
-pub const M: usize = 154_040;
+pub const M: usize = 162_912;
 /// Nonzeros per public row.
 pub const D: usize = 3;
 /// Balanced column degree (`M / N * D`).
 pub const C: usize = 12;
 /// Rows in each planted cubic host.
-pub const K: usize = 88;
+pub const K: usize = 100;
 /// Number of disjoint secret checks.
 pub const L: usize = 1_280;
-/// Nonzeros per row of the sparse injection matrix `R1`.
-pub const D1: usize = 6;
+/// Maximum nonzeros per row of the variable-parity sparse injection matrix `R1` (row weight in `{15, 16}`).
+pub const D1: usize = 16;
 /// Plaintext length in bytes for 128-bit presets (`Ephemeral` and `Static`).
 pub const PAYLOAD_BYTES: usize = 16;
 /// Maximum plaintext length in bytes across all presets (`Static256` uses 32 bytes).
@@ -54,17 +55,17 @@ pub const MAX_PAYLOAD_BYTES: usize = 32;
 pub const RS_N_OUT: usize = 40;
 /// Inner `RM(1,5)` words farther than this many bits from a codeword are erased.
 pub const RM_ERASURE_RADIUS: usize = 7;
-/// Bernoulli noise rate for the ephemeral preset, rounded down from the radius-seven cutoff.
-pub const HARDENED_NOISE_RATE: f64 = 0.0017885;
+/// Exact fixed-weight ciphertext noise for the ephemeral preset (`DFR_fixed < 2^-40`).
+pub const HARDENED_NOISE_WEIGHT: usize = 282;
 
-/// Static-preset Bernoulli noise rate. `RS(48,22)` DFR at this rate is strictly below `2^-64`.
-pub const STATIC_NOISE_RATE: f64 = 0.0015633;
+/// Exact fixed-weight ciphertext noise for the static preset (`DFR_fixed < 2^-64`).
+pub const STATIC_NOISE_WEIGHT: usize = 327;
 
-/// Static256-preset Bernoulli noise rate. Dual `RS(60,22)` DFR at this rate is strictly below `2^-128`.
-pub const STATIC256_NOISE_RATE: f64 = 0.0006985086;
+/// Exact fixed-weight ciphertext noise for the static256 preset (`DFR_fixed < 2^-128`).
+pub const STATIC256_NOISE_WEIGHT: usize = 682;
 
 /// Parameters of one public preset.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PresetParams {
     pub id: u8,
     pub name: &'static str,
@@ -77,7 +78,7 @@ pub struct PresetParams {
     pub d1: usize,
     pub rs_n_out: usize,
     pub payload_bytes: usize,
-    pub noise_rate: f64,
+    pub noise_weight: usize,
     pub pk_bytes: usize,
     pub ct_bytes: usize,
 }
@@ -106,15 +107,15 @@ impl Preset {
                 d1: D1,
                 rs_n_out: RS_N_OUT,
                 payload_bytes: PAYLOAD_BYTES,
-                noise_rate: HARDENED_NOISE_RATE,
-                pk_bytes: 577_095,
-                ct_bytes: 19_255,
+                noise_weight: HARDENED_NOISE_WEIGHT,
+                pk_bytes: 611_808,
+                ct_bytes: 20_364,
             },
             Self::Static => PresetParams {
                 id: 2,
                 name: "static",
-                n: 45_494,
-                m: 181_976,
+                n: 45_178,
+                m: 180_712,
                 d: D,
                 c: C,
                 k: 100,
@@ -122,9 +123,9 @@ impl Preset {
                 d1: D1,
                 rs_n_out: 48,
                 payload_bytes: PAYLOAD_BYTES,
-                noise_rate: STATIC_NOISE_RATE,
-                pk_bytes: 692_598,
-                ct_bytes: 22_747,
+                noise_weight: STATIC_NOISE_WEIGHT,
+                pk_bytes: 687_728,
+                ct_bytes: 22_589,
             },
             Self::Static256 => PresetParams {
                 id: 3,
@@ -138,7 +139,7 @@ impl Preset {
                 d1: D1,
                 rs_n_out: 60,
                 payload_bytes: MAX_PAYLOAD_BYTES,
-                noise_rate: STATIC256_NOISE_RATE,
+                noise_weight: STATIC256_NOISE_WEIGHT,
                 pk_bytes: 3_887_449,
                 ct_bytes: 110_683,
             },
@@ -245,24 +246,24 @@ mod tests {
             assert!(MAX_PAYLOAD_BYTES == 32);
             assert!(RS_N_OUT == 40);
             assert!(RM_ERASURE_RADIUS == 7);
-            assert!(D1 == 6);
+            assert!(D1 == 16);
         }
         let ephemeral = Preset::Ephemeral.params();
         assert_eq!((ephemeral.n, ephemeral.m, ephemeral.l), (N, M, L));
-        assert_eq!(ephemeral.noise_rate, HARDENED_NOISE_RATE);
+        assert_eq!(ephemeral.noise_weight, HARDENED_NOISE_WEIGHT);
         assert_eq!(Preset::from_id(1), Some(Preset::Ephemeral));
         assert_eq!(Preset::from_id(2), Some(Preset::Static));
         assert_eq!(Preset::from_id(3), Some(Preset::Static256));
         assert_eq!(Preset::from_id(0), None);
         assert_eq!(Preset::from_dims(N, M, L, D1), Some(Preset::Ephemeral));
         assert_eq!(
-            Preset::from_dims(45_494, 181_976, 1_536, D1),
+            Preset::from_dims(45_178, 180_712, 1_536, D1),
             Some(Preset::Static)
         );
         assert_eq!(
             Preset::from_dims(221_366, 885_464, 3_840, D1),
             Some(Preset::Static256)
         );
-        assert_eq!(Preset::from_dims(N, M, L, 5), None);
+        assert_eq!(Preset::from_dims(N, M, L, 6), None);
     }
 }

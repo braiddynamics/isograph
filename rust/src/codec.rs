@@ -667,3 +667,90 @@ mod tests {
         }
     }
 }
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn kani_gf_mul_ct_matches_lut() {
+        let x: u8 = kani::any();
+        let y: u8 = kani::any();
+        kani::assume(x < 64 && y < 64);
+        let prod = gf_mul_ct(x, y);
+        assert!(prod < 64);
+        assert_eq!(prod, gf_mul(x, y));
+    }
+
+    #[kani::proof]
+    fn kani_gf_inv_ct_spec() {
+        let x: u8 = kani::any();
+        kani::assume(x < 64);
+        let inv = gf_inv_ct(x);
+        assert!(inv < 64);
+        assert_eq!(gf_mul_ct(x, inv), u8::from(x != 0));
+    }
+
+    #[kani::proof]
+    fn kani_ct_primitives() {
+        let bit: u8 = kani::any();
+        assert_eq!(ct_mask_u8(bit), if (bit & 1) != 0 { 0xFF } else { 0x00 });
+
+        let val: u8 = kani::any();
+        assert_eq!(ct_is_zero_u8(val), u8::from(val == 0));
+
+        let yes_u8: u8 = kani::any();
+        let no_u8: u8 = kani::any();
+        let mask = ct_mask_u8(bit);
+        assert_eq!(
+            select_u8(mask, yes_u8, no_u8),
+            if mask == 0xFF { yes_u8 } else { no_u8 }
+        );
+
+        let yes_us: usize = kani::any();
+        let no_us: usize = kani::any();
+        assert_eq!(
+            select_usize(bit, yes_us, no_us),
+            if (bit & 1) != 0 { yes_us } else { no_us }
+        );
+
+        let a: usize = kani::any();
+        let b: usize = kani::any();
+        kani::assume(a <= (usize::MAX / 2) && b <= (usize::MAX / 2));
+        assert_eq!(ct_lt_bit(a, b), u8::from(a < b));
+    }
+
+    #[kani::proof]
+    fn kani_berlekamp_guard_no_overflow() {
+        let nsym: usize = kani::any();
+        let step: usize = kani::any();
+        let erase_count: usize = kani::any();
+        kani::assume(nsym <= 38 && step < nsym && erase_count <= 60);
+        let sum = step + erase_count;
+        assert_eq!(
+            ct_lt_bit(sum, nsym),
+            u8::from(step < nsym.saturating_sub(erase_count))
+        );
+    }
+
+    #[kani::proof]
+    #[kani::unwind(34)]
+    fn kani_rm_decode_bounds_and_exactness() {
+        let symbol: u8 = kani::any();
+        kani::assume(symbol < 64);
+        let mask = RM_MASKS[symbol as usize];
+        let mut codeword = [0u8; RM_BITS];
+        for point in 0..RM_BITS {
+            codeword[point] = ((mask >> point) & 1) as u8;
+        }
+        assert_eq!(rm_decode(&codeword), (symbol, 0));
+
+        let raw: [u8; RM_BITS] = kani::any();
+        for &b in &raw {
+            kani::assume(b <= 1);
+        }
+        let (sym, dist) = rm_decode(&raw);
+        assert!(sym < 64);
+        assert!(dist <= 16);
+    }
+}

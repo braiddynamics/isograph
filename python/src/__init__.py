@@ -9,9 +9,9 @@ from .kem import (
     encaps_seeded_with_hash,
 )
 from .pke import (
-    HARDENED_NOISE_RATE,
-    STATIC256_NOISE_RATE,
-    STATIC_NOISE_RATE,
+    HARDENED_NOISE_WEIGHT,
+    STATIC256_NOISE_WEIGHT,
+    STATIC_NOISE_WEIGHT,
     compile_sender_cache,
     decrypt_gf2,
     encrypt_gf2,
@@ -39,7 +39,7 @@ from .wire import (
 __all__ = [
     "keygen_frontier_gf2", "keygen_hardened_gf2", "keygen_gf2", "encrypt_gf2", "encrypt_seeded_gf2",
     "decrypt_gf2", "exercise_pke_gf2", "compile_sender_cache",
-    "HARDENED_NOISE_RATE", "STATIC_NOISE_RATE", "STATIC256_NOISE_RATE",
+    "HARDENED_NOISE_WEIGHT", "STATIC_NOISE_WEIGHT", "STATIC256_NOISE_WEIGHT",
     "PRESETS", "PresetParams", "encaps_seeded", "encaps_seeded_with_hash", "decaps",
     "RMRSCodec", "GolayRSCodec", "PolarSCLCodec", "ber_at_dfr",
     "lex_rank", "lex_unrank", "encode_ef_graph", "decode_ef_graph",

@@ -21,14 +21,12 @@ from .graphs import (
 )
 
 FRONTIER_DIMENSIONS = (28_230, 112_920, 3, 64, 1280)
-HARDENED_DIMENSIONS = (38_510, 154_040, 3, 88, 1280)
-STATIC_DIMENSIONS = (45_494, 181_976, 3, 100, 1536)
+HARDENED_DIMENSIONS = (40_728, 162_912, 3, 100, 1280)
+STATIC_DIMENSIONS = (45_178, 180_712, 3, 100, 1536)
 STATIC256_DIMENSIONS = (221_366, 885_464, 3, 196, 3840)
-# Rounded down from the RM–RS radius-seven cutoff of 0.0017885054007836206.
-HARDENED_NOISE_RATE = 0.0017885
-STATIC_NOISE_RATE = 0.0015633
-# Rounded down at 7 significant digits from last_passing_noise(60, 196, 128) = 0.0006985086429744103.
-STATIC256_NOISE_RATE = 0.0006985086
+HARDENED_NOISE_WEIGHT = 282
+STATIC_NOISE_WEIGHT = 327
+STATIC256_NOISE_WEIGHT = 682
 HARDENED_HOST_GIRTH = 8
 
 
@@ -170,40 +168,66 @@ def public_injection_gf2(pk: dict) -> np.ndarray:
     return (expand_R(pk["r_seed"], pk["m"], pk["L"]) @ pk["W_inv"]) & 1
 
 
-def expand_R1_sparse(seed_bytes: bytes, m: int, t: int, d1: int = 6) -> np.ndarray:
-    """Expand row supports with unbiased little-endian 16-bit rejection sampling."""
-    return _expand_R1_with_sizes(seed_bytes, m, t, d1)[0]
+def expand_R1_sparse(seed_bytes: bytes, m: int, t: int, d1: int = 16) -> tuple[np.ndarray, np.ndarray]:
+    """Expand variable-parity row supports (weight in `{d1-1, d1}`) matching Rust `R1Cursor`."""
+    supports, lengths, _, _ = _expand_R1_with_sizes(seed_bytes, m, t, d1)
+    return supports, lengths
 
 
-def _expand_R1_with_sizes(seed_bytes: bytes, m: int, t: int, d1: int) -> tuple[np.ndarray, int, int]:
-    if len(seed_bytes) != 32 or not (m >= 0 and 1 <= d1 <= t <= 65536):
-        raise ValueError("Expected a 32-byte seed and 1 <= d1 <= t <= 65536")
-    stream = shake_256(b"Isograph GF2 R1 v1\x00" + seed_bytes)
+def _expand_R1_with_sizes(
+    seed_bytes: bytes, m: int, t: int, d1: int
+) -> tuple[np.ndarray, np.ndarray, int, int]:
+    if len(seed_bytes) != 32 or not (m >= 0 and 2 <= d1 <= t <= 65536):
+        raise ValueError("Expected a 32-byte seed and 2 <= d1 <= t <= 65536")
+    stream = shake_256(b"Isograph GF2 R1 v2\x00" + seed_bytes)
     limit = 65536 // t * t
-    expected = m * math.fsum(65536 * t / (limit * (t - slot)) for slot in range(d1))
-    stop = max(2, 2 * math.ceil(expected + 8 * math.sqrt(expected)))
+    expected_draws = m * (
+        1.0
+        + math.fsum(65536 * t / (limit * (t - slot)) for slot in range(d1 - 1))
+        + 0.5 * (65536 * t / (limit * (t - (d1 - 1))))
+    )
+    stop = max(2, 2 * math.ceil(expected_draws + 8 * math.sqrt(max(expected_draws, 1.0))))
     generated = stop
     consumed = 0
     draws = iter_unpack("<H", stream.digest(stop))
-    supports = np.empty((m, d1), dtype=np.uint16)
-    for row in supports:
+
+    def _next_u16() -> int:
+        nonlocal draws, stop, generated, consumed
+        draw = next(draws, None)
+        if draw is None:
+            draws = iter_unpack("<H", stream.digest(2 * stop)[stop:])
+            stop *= 2
+            generated += stop
+            draw = next(draws)
+        consumed += 2
+        return draw[0]
+
+    supports = np.zeros((m, d1), dtype=np.uint16)
+    lengths = np.empty(m, dtype=np.uint8)
+    for row_idx in range(m):
+        row = supports[row_idx]
         seen = set()
-        for slot in range(d1):
+        for slot in range(d1 - 1):
             while True:
-                draw = next(draws, None)
-                if draw is None:
-                    draws = iter_unpack("<H", stream.digest(2 * stop)[stop:])
-                    stop *= 2
-                    generated += stop
-                    draw = next(draws)
-                consumed += 2
-                value = draw[0]
+                value = _next_u16()
                 col = value % t
                 if value < limit and col not in seen:
                     seen.add(col)
                     row[slot] = col
                     break
-    return supports, consumed, generated
+        coin = _next_u16()
+        if coin & 1:
+            while True:
+                value = _next_u16()
+                col = value % t
+                if value < limit and col not in seen:
+                    seen.add(col)
+                    row[d1 - 1] = col
+                    break
+            lengths[row_idx] = d1
+        else:
+            lengths[row_idx] = d1 - 1
+    return supports, lengths, consumed, generated
 
 
 def compile_sender_cache(pk: dict) -> np.ndarray:
@@ -211,10 +235,14 @@ def compile_sender_cache(pk: dict) -> np.ndarray:
     if pk.get("injection_mode") != "sparse_factored":
         raise ValueError("Sender caching requires a sparse-factored key")
     factor = pk["P_tilde"]
-    cols = expand_R1_sparse(pk["r_seed"], pk["m"], factor.shape[0], pk["d1"])
-    result = factor[cols[:, 0]]
-    for support in cols.T[1:]:
-        result ^= factor[support]
+    cols, lengths = expand_R1_sparse(pk["r_seed"], pk["m"], factor.shape[0], pk["d1"])
+    d1 = cols.shape[1]
+    result = factor[cols[:, 0]].copy()
+    for slot in range(1, d1 - 1):
+        result ^= factor[cols[:, slot]]
+    extra = lengths == d1
+    if np.any(extra):
+        result[extra] ^= factor[cols[extra, -1]]
     return result
 
 
@@ -229,7 +257,7 @@ def keygen_gf2(
     seed: int = 42,
     compress_u: bool = True,
     *, batch_host_sampling: bool = False, injection_mode: str | None = None,
-    G_ecc: np.ndarray | None = None, canonical_sort_h: bool = False, d1: int = 6,
+    G_ecc: np.ndarray | None = None, canonical_sort_h: bool = False, d1: int = 16,
 ) -> tuple[dict, dict]:
     """Generate binary GF(2) public/secret keypair with L planted vantage points."""
     assert L * k < m, "Need room for background rows."
@@ -331,9 +359,13 @@ def keygen_gf2(
         t = 2 * L
         for _ in range(16):
             r_seed = rng.bytes(32)
-            cols = expand_R1_sparse(r_seed, m, t, d1)
+            cols, lengths = expand_R1_sparse(r_seed, m, t, d1)
             restricted = np.zeros((L, t), dtype=np.uint8)
-            np.bitwise_xor.at(restricted, (np.arange(L)[:, None], cols[V_rows].reshape(L, -1)), 1)
+            np.bitwise_xor.at(restricted, (np.arange(L)[:, None], cols[V_rows, :-1].reshape(L, -1)), 1)
+            v_extra = lengths[V_rows] == d1
+            if np.any(v_extra):
+                blk_idx, _ = np.nonzero(v_extra)
+                np.bitwise_xor.at(restricted, (blk_idx, cols[V_rows[v_extra], -1]), 1)
             factor = solve_underdetermined_gf2(restricted, G_ecc, rng)
             if factor is not None:
                 pk.update(injection_mode=injection, r_seed=r_seed, P_tilde=factor, d1=d1)
@@ -409,21 +441,30 @@ def encrypt_gf2(
             UM = (sender_cache @ M) & 1
         else:
             factor = pk["P_tilde"]
-            cols = expand_R1_sparse(pk["r_seed"], m, factor.shape[0], pk["d1"])
-            UM = np.bitwise_xor.reduce(((factor @ M) & 1)[cols], axis=1)
+            y = (factor @ M) & 1
+            cols, lengths = expand_R1_sparse(pk["r_seed"], m, factor.shape[0], pk["d1"])
+            UM = np.bitwise_xor.reduce(y[cols[:, :-1]], axis=1)
+            extra = lengths == cols.shape[1]
+            if np.any(extra):
+                UM[extra] ^= y[cols[extra, -1]]
     elif pk["U"] is None:
         transformed = (pk["W_inv"] @ M) & 1
         UM = (expand_R(pk["r_seed"], m, L) @ transformed) & 1
     else:
         UM = (pk["U"] @ M) & 1
-    e = (rng.random(m) < noise_rate).astype(np.uint8)
+    if isinstance(noise_rate, (int, np.integer)):
+        e = np.zeros(m, dtype=np.uint8)
+        if noise_rate > 0:
+            e[rng.choice(m, size=int(noise_rate), replace=False)] = 1
+    else:
+        e = (rng.random(m) < noise_rate).astype(np.uint8)
     return (Hx ^ UM ^ e).astype(np.uint8)
 
 
 def encrypt_seeded_gf2(
     msg_bytes: bytes,
     pk: dict,
-    noise_rate: float,
+    noise_weight: int,
     seed: bytes,
     *, sender_cache: np.ndarray | None = None,
 ) -> bytes:
@@ -431,28 +472,36 @@ def encrypt_seeded_gf2(
     if len(seed) != 32:
         raise ValueError("Expected a 32-byte seed")
     n, m = pk["n"], pk["m"]
+    if not (0 <= noise_weight <= m):
+        raise ValueError("Expected 0 <= noise_weight <= m")
     factor = pk["P_tilde"]
     payload_bits = int(factor.shape[1])
     if len(msg_bytes) != payload_bits // 8:
         raise ValueError(f"Expected a {payload_bits // 8}-byte payload")
     M = np.unpackbits(np.frombuffer(msg_bytes, dtype=np.uint8))
     x_bytes = (n + 7) // 8
-    raw = shake_256(b"Isograph Encrypt v1\x00" + seed).digest(x_bytes + 4 * m)
+    raw = shake_256(b"Isograph Encrypt v2\x00" + seed).digest(x_bytes + 24 * noise_weight)
     x = np.unpackbits(np.frombuffer(raw[:x_bytes], dtype=np.uint8), bitorder="little")[:n]
-    draws = np.frombuffer(raw[x_bytes:], dtype="<u4")
-    if noise_rate <= 0.0:
-        threshold = 0
-    elif noise_rate >= 1.0:
-        threshold = 0xFFFF_FFFF
-    else:
-        threshold = math.floor(noise_rate * (1 << 32))
-    errors = (draws < threshold).astype(np.uint8)
+    errors = np.zeros(m, dtype=np.uint8)
+    if noise_weight > 0:
+        pos = [0] * noise_weight
+        cursor = x_bytes
+        for i in range(noise_weight - 1, -1, -1):
+            u192 = int.from_bytes(raw[cursor : cursor + 24], "little")
+            cursor += 24
+            cand = i + ((u192 * (m - i)) >> 192)
+            pos[i] = i if cand in pos[i + 1 :] else cand
+        errors[pos] = 1
     hx = (x[pk["H_cols"]].sum(axis=1) & 1).astype(np.uint8)
     if sender_cache is not None:
         um = (sender_cache @ M) & 1
     else:
-        cols = expand_R1_sparse(pk["r_seed"], m, factor.shape[0], pk["d1"])
-        um = np.bitwise_xor.reduce(((factor @ M) & 1)[cols], axis=1)
+        y = (factor @ M) & 1
+        cols, lengths = expand_R1_sparse(pk["r_seed"], m, factor.shape[0], pk["d1"])
+        um = np.bitwise_xor.reduce(y[cols[:, :-1]], axis=1)
+        extra = lengths == cols.shape[1]
+        if np.any(extra):
+            um[extra] ^= y[cols[extra, -1]]
     syndrome = (hx ^ um ^ errors).astype(np.uint8)
     return np.packbits(syndrome, bitorder="little").tobytes()
 

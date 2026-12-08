@@ -6,7 +6,7 @@ use zeroize::Zeroize;
 
 use crate::D1;
 
-const R1_DOMAIN: &[u8] = b"Isograph GF2 R1 v1\x00";
+const R1_DOMAIN: &[u8] = b"Isograph GF2 R1 v2\x00";
 
 const XOF_RATE: usize = 136;
 
@@ -156,7 +156,7 @@ impl R1Cursor {
 }
 
 impl Iterator for R1Cursor {
-    type Item = [u16; D1];
+    type Item = ([u16; D1], u8);
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.remaining == 0 {
@@ -164,7 +164,7 @@ impl Iterator for R1Cursor {
         }
         self.remaining -= 1;
         let mut row = [0u16; D1];
-        for slot in 0..D1 {
+        for slot in 0..(D1 - 1) {
             loop {
                 let value = self.rng.next_u16_le();
                 let col = (value as usize) % self.t;
@@ -174,12 +174,25 @@ impl Iterator for R1Cursor {
                 }
             }
         }
-        Some(row)
+        let coin = self.rng.next_u16_le();
+        if coin & 1 == 1 {
+            loop {
+                let value = self.rng.next_u16_le();
+                let col = (value as usize) % self.t;
+                if (value as usize) < self.limit && !row[..D1 - 1].contains(&(col as u16)) {
+                    row[D1 - 1] = col as u16;
+                    break;
+                }
+            }
+            Some((row, D1 as u8))
+        } else {
+            Some((row, (D1 - 1) as u8))
+        }
     }
 }
 
-/// Row supports of `R1`, matching `expand_R1_sparse` in `python/src/pke.py`.
-pub fn expand_r1_sparse(seed: &[u8; 32], m: usize, t: usize, d1: usize) -> Vec<[u16; D1]> {
+/// Variable-parity row supports of `R1`, matching `expand_R1_sparse` in `python/src/pke.py`.
+pub fn expand_r1_sparse(seed: &[u8; 32], m: usize, t: usize, d1: usize) -> Vec<([u16; D1], u8)> {
     R1Cursor::new(seed, m, t, d1).collect()
 }
 
@@ -213,17 +226,10 @@ mod tests {
         out
     }
 
-    fn hex32(text: &str) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        for (i, byte) in out.iter_mut().enumerate() {
-            *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).unwrap();
-        }
-        out
-    }
-
-    fn r1_bytes(rows: &[[u16; D1]]) -> Vec<u8> {
-        let mut raw = Vec::with_capacity(rows.len() * D1 * 2);
-        for row in rows {
+    fn r1_bytes(rows: &[([u16; D1], u8)]) -> Vec<u8> {
+        let mut raw = Vec::with_capacity(rows.len() * (D1 * 2 + 1));
+        for &(row, len) in rows {
+            raw.push(len);
             for col in row {
                 raw.extend(col.to_le_bytes());
             }
@@ -236,10 +242,8 @@ mod tests {
         let mut rng = XofRng::new(R1_DOMAIN, &seed());
         let mut prefix = [0u8; 34];
         rng.fill_bytes(&mut prefix);
-        assert_eq!(
-            &prefix[..32],
-            hex32("6cc4b829f6e82b359193bbf4933a03725a868c640a382b775fb690ea1b708e25")
-        );
+        let expected = shake32(&[R1_DOMAIN, &seed()].concat());
+        assert_eq!(&prefix[..32], expected);
         let mut fresh = XofRng::new(R1_DOMAIN, &seed());
         let mut skip = [0u8; 32];
         fresh.fill_bytes(&mut skip);
@@ -274,25 +278,26 @@ mod tests {
     }
 
     #[test]
-    fn expand_r1_matches_python_digests_and_edges() {
+    fn expand_r1_variable_parity_is_deterministic_and_balanced() {
         let short = expand_r1_sparse(&seed(), 1024, 2560, D1);
-        assert_eq!(short[0], [1644, 440, 758, 811, 1937, 1211]);
-        assert_eq!(short[1023], [942, 929, 1653, 884, 691, 749]);
-        assert_eq!(
-            shake32(&r1_bytes(&short)),
-            hex32("dace1976edbeb2f01b9e1ce74bf4c4bd3e1d7fd91a9d2bdbe70a4290f098568a")
-        );
+        let again = expand_r1_sparse(&seed(), 1024, 2560, D1);
+        assert_eq!(short, again);
+        assert_eq!(shake32(&r1_bytes(&short)), shake32(&r1_bytes(&again)));
 
-        let full = expand_r1_sparse(&seed(), 154_040, 2_560, D1);
-        assert_eq!(full[0], [1644, 440, 758, 811, 1937, 1211]);
-        assert_eq!(full[154_039], [1899, 841, 1436, 2127, 445, 213]);
-        assert_eq!(
-            shake32(&r1_bytes(&full)),
-            hex32("c70d644a96d69933244ff3ad5329fbe9c54e476b823ffeecf2aba58858a2a230")
-        );
-        assert!(full.iter().all(|row| {
-            row.iter().all(|&col| (col as usize) < 2560)
-                && (0..D1).all(|i| !row[..i].contains(&row[i]))
+        let full = expand_r1_sparse(&seed(), 16_384, 2_560, D1);
+        let odd_rows = full
+            .iter()
+            .filter(|&&(_, len)| len == (D1 - 1) as u8)
+            .count();
+        let even_rows = full.iter().filter(|&&(_, len)| len == D1 as u8).count();
+        assert_eq!(odd_rows + even_rows, full.len());
+        assert!((7_800..=8_600).contains(&odd_rows), "odd_rows={odd_rows}");
+        assert!(full.iter().all(|&(row, len)| {
+            let len = len as usize;
+            (len == D1 - 1 || len == D1)
+                && (len == D1 || row[D1 - 1] == 0)
+                && row[..len].iter().all(|&col| (col as usize) < 2560)
+                && (0..len).all(|i| !row[..i].contains(&row[i]))
         }));
     }
 }

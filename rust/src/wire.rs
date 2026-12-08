@@ -90,21 +90,30 @@ pub fn lex_unrank(n: usize, rank: u64) -> [u32; 3] {
     let universe = binom3(n);
     assert!(rank < universe, "rank is outside 0..C(n, 3)");
     let dual = universe - 1 - rank;
-    let a = largest_at_most(2, n - 1, dual, binom3);
+    let a = largest_at_most(2, n - 1, dual, true);
     let c0 = n - 1 - a;
     let rem1 = dual - binom3(a);
-    let b = largest_at_most(1, a - 1, rem1, binom2);
+    let b = largest_at_most(1, a - 1, rem1, false);
     let c1 = n - 1 - b;
     let rem2 = rem1 - binom2(b);
     let c2 = n - 1 - rem2;
     [c0 as u32, c1 as u32, c2 as u32]
 }
 
-fn largest_at_most(mut lo: u64, mut hi: u64, target: u64, comb: fn(u64) -> u64) -> u64 {
-    debug_assert!(lo <= hi && comb(lo) <= target);
+// Select the binomial degree as data so the search can be extracted without a function pointer.
+fn search_binomial(x: u64, cubic: bool) -> u64 {
+    if cubic {
+        binom3(x)
+    } else {
+        binom2(x)
+    }
+}
+
+fn largest_at_most(mut lo: u64, mut hi: u64, target: u64, cubic: bool) -> u64 {
+    debug_assert!(lo <= hi && search_binomial(lo, cubic) <= target);
     while lo < hi {
         let mid = lo + (hi - lo).div_ceil(2);
-        if comb(mid) <= target {
+        if search_binomial(mid, cubic) <= target {
             lo = mid;
         } else {
             hi = mid - 1;
@@ -131,8 +140,15 @@ fn ef_layout(n: usize, m: usize) -> Result<EfLayout, WireError> {
     } else {
         (universe / m as u64).ilog2() as usize
     };
-    let low_bytes = (m * low_bits).div_ceil(8);
-    let upper_bits = (((universe - 1) >> low_bits) as usize) + m + 1;
+    let low_bytes = m
+        .checked_mul(low_bits)
+        .ok_or(WireError::BadHeader)?
+        .div_ceil(8);
+    let hi_max = usize::try_from((universe - 1) >> low_bits).map_err(|_| WireError::BadHeader)?;
+    let upper_bits = hi_max
+        .checked_add(m)
+        .and_then(|v| v.checked_add(1))
+        .ok_or(WireError::BadHeader)?;
     let upper_bytes = upper_bits.div_ceil(8);
     Ok(EfLayout {
         universe,
@@ -299,8 +315,19 @@ pub fn deserialize_public_key(bytes: &[u8]) -> Result<DecodedPublicKey, WireErro
             return Err(WireError::BadVersion);
         }
     }
-    let p_bytes = 2 * l * payload_bytes;
-    let total = 16 + 32 + p_bytes + ef_graph_len(n, m);
+    let layout = ef_layout(n, m)?;
+    if bytes.len() < 48 {
+        return Err(WireError::BadLength);
+    }
+    let p_bytes = l
+        .checked_mul(2)
+        .and_then(|v| v.checked_mul(payload_bytes))
+        .ok_or(WireError::BadHeader)?;
+    let total = 48usize
+        .checked_add(p_bytes)
+        .and_then(|v| v.checked_add(layout.low_bytes))
+        .and_then(|v| v.checked_add(layout.upper_bytes))
+        .ok_or(WireError::BadHeader)?;
     if bytes.len() != total {
         return Err(WireError::BadLength);
     }
@@ -403,29 +430,43 @@ pub fn deserialize_secret_key(bytes: &[u8]) -> Result<DecodedSecretKey, WireErro
     if points >= m {
         return Err(WireError::BadHeader);
     }
-    let body = points.checked_mul(4).ok_or(WireError::BadHeader)?;
-    if bytes.len() != 16 + body {
+    if !(bytes.len() - 16).is_multiple_of(4) {
         return Err(WireError::BadLength);
     }
-    let mut seen = vec![false; m];
-    let mut v_rows = Vec::with_capacity(l);
-    for block in 0..l {
-        let mut rows = Vec::with_capacity(k);
-        for index in 0..k {
-            let offset = 16 + (block * k + index) * 4;
-            let row = u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-            let slot = row as usize;
-            if slot >= m {
-                return Err(WireError::RankOutOfRange);
+    let max_points = (bytes.len() - 16) / 4;
+    if points != max_points {
+        return Err(WireError::BadLength);
+    }
+    if l > max_points || k > max_points {
+        return Err(WireError::BadHeader);
+    }
+    let mut flat = Vec::with_capacity(max_points);
+    for &chunk in bytes[16..].as_chunks::<4>().0 {
+        let row = u32::from_le_bytes(chunk);
+        if (row as usize) >= m {
+            return Err(WireError::RankOutOfRange);
+        }
+        flat.push(row);
+    }
+    if bytes.len() <= 16 + 64 {
+        for i in 0..flat.len() {
+            for j in (i + 1)..flat.len() {
+                if flat[i] == flat[j] {
+                    return Err(WireError::BadHeader);
+                }
             }
-            if seen[slot] {
+        }
+    } else {
+        #[cfg(not(kani))]
+        {
+            let mut sorted = flat.clone();
+            sorted.sort_unstable();
+            if sorted.windows(2).any(|pair| pair[0] == pair[1]) {
                 return Err(WireError::BadHeader);
             }
-            seen[slot] = true;
-            rows.push(row);
         }
-        v_rows.push(rows);
     }
+    let v_rows = flat.chunks_exact(k).map(<[u32]>::to_vec).collect();
     Ok(DecodedSecretKey { n, m, k, l, v_rows })
 }
 
@@ -473,7 +514,7 @@ pub fn deserialize_kem_secret_key(bytes: &[u8]) -> Result<DecodedKemSecretKey, W
     pk_hash.copy_from_slice(&bytes[40..72]);
     let pk_len = u32::from_le_bytes(bytes[72..76].try_into().unwrap()) as usize;
     let rest = &bytes[76..];
-    if rest.len() < pk_len {
+    if rest.len() < 48 || rest.len() < pk_len || pk_len < 48 {
         return Err(WireError::BadLength);
     }
     let pk_bytes = &rest[..pk_len];
@@ -592,7 +633,7 @@ mod tests {
     use super::*;
     use crate::{L, M, N};
 
-    const LOCKED_ISOG_V1_HEX: &str = "49534f47010601000c00000007000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fffeeddccbbaa9988776655443322110000112233445566778899aabbccddeeff40d4620b192209";
+    const LOCKED_ISOG_V1_HEX: &str = "49534f47011001000c00000007000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fffeeddccbbaa9988776655443322110000112233445566778899aabbccddeeff40d4620b192209";
 
     fn exhaustive_order(n: usize) {
         let mut rank = 0u64;
@@ -664,12 +705,12 @@ mod tests {
             .collect();
         let seed = [0xA5u8; 32];
         let bytes = serialize_public_key(N, M, L, D1, PAYLOAD_BYTES, &seed, &p_tilde, &rows);
-        assert_eq!(bytes.len(), 577_095);
-        assert_eq!(ef_graph_len(N, M), 536_087);
+        assert_eq!(bytes.len(), 611_808);
+        assert_eq!(ef_graph_len(N, M), 570_800);
         let layout = ef_layout(N, M).unwrap();
-        assert_eq!(layout.low_bits, 25);
-        assert_eq!(layout.low_bytes, 481_375);
-        assert_eq!(layout.upper_bytes, 54_712);
+        assert_eq!(layout.low_bits, 26);
+        assert_eq!(layout.low_bytes, 529_464);
+        assert_eq!(layout.upper_bytes, 41_336);
         let decoded = deserialize_public_key(&bytes).unwrap();
         assert_eq!(decoded.n, N);
         assert_eq!(decoded.m, M);
@@ -694,6 +735,14 @@ mod tests {
         let mut version = bytes.clone();
         version[4] = 3;
         assert_eq!(deserialize_public_key(&version), Err(WireError::BadVersion));
+
+        // Legacy v0.6 d1 = 6 header must be rejected with BadHeader
+        let mut legacy_d1 = bytes.clone();
+        legacy_d1[5] = 6;
+        assert_eq!(
+            deserialize_public_key(&legacy_d1),
+            Err(WireError::BadHeader)
+        );
 
         let mut v2_on_v1_len = bytes.clone();
         v2_on_v1_len[4] = 2;
@@ -890,5 +939,82 @@ mod tests {
         huge_m[8..12].copy_from_slice(&100u32.to_le_bytes());
         huge_m[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(deserialize_secret_key(&huge_m), Err(WireError::BadHeader));
+    }
+}
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn kani_binom_no_overflow() {
+        let x: u64 = kani::any();
+        kani::assume(x <= MAX_COLUMNS as u64);
+        let _ = binom2(x);
+        let _ = binom3(x);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(7)]
+    fn kani_lex_rank_unrank_roundtrip() {
+        // Exhaustive symbolic n in 3..=16 with arbitrary valid strict triple c0 < c1 < c2 < n
+        let n_small: usize = kani::any();
+        kani::assume((3..=16).contains(&n_small));
+        let a0: u32 = kani::any();
+        let a1: u32 = kani::any();
+        let a2: u32 = kani::any();
+        kani::assume(a0 < a1 && a1 < a2 && (a2 as usize) < n_small);
+        let r_small = lex_rank(n_small, [a0, a1, a2]);
+        assert!(r_small < binom3(n_small as u64));
+        let unranked = lex_unrank(n_small, r_small);
+        assert_eq!(unranked[0], a0);
+        assert_eq!(unranked[1], a1);
+        assert_eq!(unranked[2], a2);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(26)]
+    fn kani_lex_rank_unrank_presets_and_max_columns() {
+        // Preset and MAX_COLUMNS boundary triples without overflow or panic
+        let n: usize = kani::any();
+        kani::assume(n == 40_728 || n == 45_178 || n == 221_366 || n == MAX_COLUMNS);
+        let mode: u8 = kani::any();
+        kani::assume(mode < 4);
+        let nu = n as u32;
+        let triple = match mode {
+            0 => [0, 1, 2],
+            1 => [0, 1, nu - 1],
+            2 => [nu - 3, nu - 2, nu - 1],
+            _ => [nu / 3, nu / 2, nu - 1],
+        };
+        let r = lex_rank(n, triple);
+        assert!(r < binom3(n as u64));
+        assert_eq!(lex_unrank(n, r), triple);
+    }
+
+    #[kani::proof]
+    fn kani_ef_layout_no_panic() {
+        let n: usize = kani::any();
+        let m: usize = kani::any();
+        let _ = ef_layout(n, m);
+    }
+
+    #[kani::proof]
+    fn kani_deserialize_isog_no_panic() {
+        let buf32: [u8; 32] = kani::any();
+        let _ = deserialize_public_key(&buf32);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_deserialize_isgs_no_panic() {
+        let buf32: [u8; 32] = kani::any();
+        let _ = deserialize_secret_key(&buf32);
+    }
+
+    #[kani::proof]
+    fn kani_deserialize_isgk_no_panic() {
+        let buf80: [u8; 80] = kani::any();
+        let _ = deserialize_kem_secret_key(&buf80);
     }
 }

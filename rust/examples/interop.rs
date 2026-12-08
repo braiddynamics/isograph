@@ -128,7 +128,7 @@ fn kat_dump(preset: Preset, seed_byte: u8, out_dir: &Path) {
     let pk_bytes = pk.to_bytes();
     let pke_sk_bytes = kem_sk.sk.to_bytes();
     let kem_sk_bytes = kem_sk.to_bytes();
-    let pke_ct = encrypt_seeded(&message, &pk, params.noise_rate, &enc_seed, None);
+    let pke_ct = encrypt_seeded(&message, &pk, params.noise_weight, &enc_seed, None);
     let (kem_ct, shared_secret) = encaps_seeded(&pk, &message, None).expect("kat encaps");
     assert_eq!(decaps(&kem_ct, &kem_sk, None), shared_secret);
 
@@ -167,7 +167,7 @@ fn generate(preset: Preset, out_dir: &Path) {
     } else {
         b"0123456789abcdef0123456789ABCDEF".to_vec()
     };
-    let ct = encrypt_seeded(&payload, &pk, params.noise_rate, &[42u8; 32], None);
+    let ct = encrypt_seeded(&payload, &pk, params.noise_weight, &[42u8; 32], None);
     assert_eq!(ct.len(), params.ct_bytes);
 
     let (kem_pk, kem_sk) = keygen_kem_seeded(preset, &[101u8; 32]);

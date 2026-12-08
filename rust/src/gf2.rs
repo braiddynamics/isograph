@@ -5,13 +5,18 @@ use crate::D1;
 
 /// `L` by `t` matrix whose block `i` is the XOR of `R1` rows indexed by `v_rows[i]`.
 /// Bits are packed little-endian in `u64` words, `ceil(t / 64)` words per row.
-pub fn compute_vr1(v_rows: &[impl AsRef<[u32]>], r1_cols: &[[u16; D1]], t: usize) -> Vec<u64> {
+pub fn compute_vr1(
+    v_rows: &[impl AsRef<[u32]>],
+    r1_cols: &[([u16; D1], u8)],
+    t: usize,
+) -> Vec<u64> {
     let stride = t.div_ceil(64);
     let mut packed = vec![0u64; v_rows.len() * stride];
     for (block, rows) in v_rows.iter().enumerate() {
         let dest = block * stride;
         for &row in rows.as_ref() {
-            for &col in &r1_cols[row as usize] {
+            let (cols, len) = r1_cols[row as usize];
+            for &col in &cols[..len as usize] {
                 let col = col as usize;
                 debug_assert!(col < t);
                 packed[dest + col / 64] ^= 1u64 << (col % 64);
@@ -220,12 +225,17 @@ mod tests {
     #[test]
     fn compute_vr1_xors_block_supports() {
         let mut rows = [0u32; K];
-        rows[..87].fill(0);
-        rows[87] = 1;
-        let mut r1 = vec![[0u16; D1]; 2];
-        r1[0] = [1, 2, 3, 4, 5, 6];
-        r1[1] = [1, 1, 1, 1, 1, 2];
+        rows[..K - 1].fill(0);
+        rows[K - 1] = 1;
+        let mut r1 = vec![([0u16; D1], 0u8); 2];
+        let mut r0 = [0u16; D1];
+        r0[..6].copy_from_slice(&[1, 2, 3, 4, 5, 6]);
+        r1[0] = (r0, 6);
+        let mut r1_row = [0u16; D1];
+        r1_row[..6].copy_from_slice(&[1, 1, 1, 1, 1, 2]);
+        r1[1] = (r1_row, 6);
         let packed = compute_vr1(&[rows], &r1, 64);
+        // K = 100, so rows[0] appears 99 (odd) times and rows[1] appears once.
         assert_eq!(packed, vec![0b111_1000]);
     }
 
@@ -278,6 +288,14 @@ mod tests {
         let flat = compute_vr1(&v_rows, &r1, 2 * L);
         let stride = (2 * L).div_ceil(64);
         let m_rows: Vec<Vec<u64>> = flat.chunks(stride).map(<[u64]>::to_vec).collect();
+        let odd_rows = m_rows
+            .iter()
+            .filter(|row| (row.iter().map(|w| w.count_ones()).sum::<u32>() & 1) == 1)
+            .count();
+        assert!(
+            (550..=730).contains(&odd_rows),
+            "expected ~50% odd-weight rows in M=VR1, got {odd_rows}/{L}"
+        );
         let target = generator_matrix();
         let mut stream = XofRng::new(b"full-solve", &seed);
         let started = Instant::now();

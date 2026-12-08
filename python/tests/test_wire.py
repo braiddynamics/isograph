@@ -19,7 +19,7 @@ from isograph.wire import (
 )
 
 LOCKED_ISOG_V1 = bytes.fromhex(
-    "49534f47010601000c00000007000000"
+    "49534f47011001000c00000007000000"
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     "ffeeddccbbaa9988776655443322110000112233445566778899aabbccddeeff"
     "40d4620b192209"
@@ -96,49 +96,47 @@ def test_wire_rejects_corrupt_headers_padding_and_popcount():
         deserialize_public_key(bytes(flipped))
 
 
-def test_hardened_public_key_wire_is_577095_bytes():
-    assert binom3(38_510) == 9_517_775_844_620
-    rows = _monotone_rows(38_510, 154_040)
+def test_hardened_public_key_wire_is_611808_bytes():
+    rows = _monotone_rows(40_728, 162_912)
     factor = np.zeros((2_560, 128), dtype=np.uint8)
     factor[:, 0] = 1
     pk = {
-        "n": 38_510,
-        "m": 154_040,
+        "n": 40_728,
+        "m": 162_912,
         "L": 1_280,
-        "d1": 6,
+        "d1": 16,
         "r_seed": bytes(32),
         "P_tilde": factor,
         "H_cols": rows,
     }
     blob = serialize_public_key(pk)
-    assert len(blob) == 577_095
+    assert len(blob) == 611_808
     decoded = deserialize_public_key(blob)
-    assert decoded["n"] == 38_510 and decoded["m"] == 154_040 and decoded["L"] == 1_280
+    assert decoded["n"] == 40_728 and decoded["m"] == 162_912 and decoded["L"] == 1_280
     assert np.array_equal(decoded["H_cols"], rows)
     assert np.array_equal(decoded["P_tilde"], factor)
     assert serialize_public_key(decoded) == blob
 
 
-def test_static_public_key_wire_is_692598_bytes():
-    assert binom3(45_494) == 15_692_151_065_444
-    rows = _monotone_rows(45_494, 181_976)
+def test_static_public_key_wire_is_687728_bytes():
+    rows = _monotone_rows(45_178, 180_712)
     factor = np.zeros((3_072, 128), dtype=np.uint8)
     factor[:, 0] = 1
     pk = {
-        "n": 45_494,
-        "m": 181_976,
+        "n": 45_178,
+        "m": 180_712,
         "L": 1_536,
-        "d1": 6,
+        "d1": 16,
         "r_seed": bytes(32),
         "P_tilde": factor,
         "H_cols": rows,
     }
     blob = serialize_public_key(pk)
-    assert len(blob) == 692_598
+    assert len(blob) == 687_728
     decoded = deserialize_public_key(blob)
-    assert decoded["n"] == 45_494 and decoded["m"] == 181_976 and decoded["L"] == 1_536
+    assert decoded["n"] == 45_178 and decoded["m"] == 180_712 and decoded["L"] == 1_536
     assert np.array_equal(decoded["H_cols"], rows)
-    assert (181_976 + 7) // 8 == 22_747
+    assert (180_712 + 7) // 8 == 22_589
     assert serialize_public_key(decoded) == blob
 
 
@@ -154,7 +152,7 @@ def test_static256_isog_v2_wire_is_3887449_bytes():
         "n": 70_000,
         "m": 12,
         "L": 1,
-        "d1": 6,
+        "d1": 16,
         "r_seed": bytes(range(32)),
         "P_tilde": factor,
         "H_cols": rows,
@@ -204,7 +202,7 @@ def _small_pk(rows):
         "n": 12,
         "m": 7,
         "L": 1,
-        "d1": 6,
+        "d1": 16,
         "r_seed": bytes(range(32)),
         "P_tilde": factor,
         "H_cols": rows,

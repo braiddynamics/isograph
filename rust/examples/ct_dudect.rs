@@ -167,7 +167,7 @@ fn print_row(preset: Preset, test_name: &str, stats: &WelchStats) {
         "FAIL (>=4.5)"
     };
     println!(
-        "{:<10} {:<38} {:>6} {:>9.2} {:>9.2} {:>+7.2} {:>7.2} ({:<3}) {:<12}",
+        "{:<10} {:<38} {:>6} {:>10.2} {:>10.2} {:>+7.2} {:>7.2} ({:<3}) {:<12}",
         format!("{preset:?}"),
         test_name,
         stats.n0.min(stats.n1),
@@ -193,7 +193,7 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
         b"dudect-payload01-static256-audit".to_vec()
     };
     let enc_seed = [0x3Cu8; 32];
-    let ct_noiseless = pke::encrypt_seeded(&payload, &pk, 0.0, &enc_seed, Some(&cache));
+    let ct_noiseless = pke::encrypt_seeded(&payload, &pk, 0, &enc_seed, Some(&cache));
     let ct_garbage = make_garbage_ct(preset, 11);
     assert_eq!(pke::decrypt_ct(&ct_noiseless, &kem_sk.sk).2, 0xFF);
     assert_eq!(pke::decrypt_ct(&ct_garbage, &kem_sk.sk).2, 0x00);
@@ -287,7 +287,7 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
             let ct = pke::encrypt_seeded(
                 black_box(&zero_payloads[i]),
                 black_box(&pk),
-                params.noise_rate,
+                params.noise_weight,
                 black_box(&zero_seeds[i]),
                 Some(black_box(&cache)),
             );
@@ -298,7 +298,7 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
             let ct = pke::encrypt_seeded(
                 black_box(&rand_payloads[i]),
                 black_box(&pk),
-                params.noise_rate,
+                params.noise_weight,
                 black_box(&rand_seeds[i]),
                 Some(black_box(&cache)),
             );
@@ -336,10 +336,10 @@ fn main() {
         n_per_class, DUDECT_THRESHOLD
     );
     println!(
-        "{:<10} {:<38} {:>6} {:>9} {:>9} {:>7} {:>13} {:<12}",
-        "Preset", "Test", "n/cls", "mean0(us)", "mean1(us)", "t_raw", "max|t| (crop)", "Result"
+        "{:<10} {:<38} {:>6} {:>10} {:>10} {:>7} {:>13} {:<12}",
+        "Preset", "Test", "n/cls", "Mean 0(us)", "Mean 1(us)", "Raw t", "Peak|t|(crop)", "Result"
     );
-    println!("{}", "-".repeat(110));
+    println!("{}", "-".repeat(112));
     for preset in presets {
         audit_preset(preset, n_per_class);
     }

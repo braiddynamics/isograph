@@ -8,9 +8,9 @@ import numpy as np
 
 from .codecs.rm_rs import RMRSCodec
 from .pke import (
-    HARDENED_NOISE_RATE,
-    STATIC256_NOISE_RATE,
-    STATIC_NOISE_RATE,
+    HARDENED_NOISE_WEIGHT,
+    STATIC256_NOISE_WEIGHT,
+    STATIC_NOISE_WEIGHT,
     decrypt_gf2,
     encrypt_seeded_gf2,
 )
@@ -42,7 +42,7 @@ class PresetParams:
     rs_n_out: int
     blocks: int
     payload_bytes: int
-    noise_rate: float
+    noise_weight: int
     pk_bytes: int
     ct_bytes: int
 
@@ -52,18 +52,18 @@ class PresetParams:
 
 PRESETS: dict[str, PresetParams] = {
     "ephemeral": PresetParams(
-        id=1, name="ephemeral", n=38_510, m=154_040, d=3, c=12, k=88, l=1_280, d1=6,
-        rs_n_out=40, blocks=1, payload_bytes=16, noise_rate=HARDENED_NOISE_RATE,
-        pk_bytes=577_095, ct_bytes=19_255,
+        id=1, name="ephemeral", n=40_728, m=162_912, d=3, c=12, k=100, l=1_280, d1=16,
+        rs_n_out=40, blocks=1, payload_bytes=16, noise_weight=HARDENED_NOISE_WEIGHT,
+        pk_bytes=611_808, ct_bytes=20_364,
     ),
     "static": PresetParams(
-        id=2, name="static", n=45_494, m=181_976, d=3, c=12, k=100, l=1_536, d1=6,
-        rs_n_out=48, blocks=1, payload_bytes=16, noise_rate=STATIC_NOISE_RATE,
-        pk_bytes=692_598, ct_bytes=22_747,
+        id=2, name="static", n=45_178, m=180_712, d=3, c=12, k=100, l=1_536, d1=16,
+        rs_n_out=48, blocks=1, payload_bytes=16, noise_weight=STATIC_NOISE_WEIGHT,
+        pk_bytes=687_728, ct_bytes=22_589,
     ),
     "static256": PresetParams(
-        id=3, name="static256", n=221_366, m=885_464, d=3, c=12, k=196, l=3_840, d1=6,
-        rs_n_out=60, blocks=2, payload_bytes=32, noise_rate=STATIC256_NOISE_RATE,
+        id=3, name="static256", n=221_366, m=885_464, d=3, c=12, k=196, l=3_840, d1=16,
+        rs_n_out=60, blocks=2, payload_bytes=32, noise_weight=STATIC256_NOISE_WEIGHT,
         pk_bytes=3_887_449, ct_bytes=110_683,
     ),
 }
@@ -94,7 +94,7 @@ def encaps_seeded_with_hash(
         raise ValueError("BadHeader")
     squeezed = shake_256(FO_G_DOMAIN + pk_hash + message).digest(64)
     enc_seed, k_bar = squeezed[:32], squeezed[32:]
-    ct = encrypt_seeded_gf2(message, pk, preset.noise_rate, enc_seed, sender_cache=sender_cache)
+    ct = encrypt_seeded_gf2(message, pk, preset.noise_weight, enc_seed, sender_cache=sender_cache)
     shared = shake_256(FO_H_DOMAIN + k_bar + ct).digest(SHARED_SECRET_BYTES)
     return ct, shared
 
@@ -130,7 +130,7 @@ def decaps(
                 message = decoded
     squeezed = shake_256(FO_G_DOMAIN + kem_sk["pk_hash"] + message).digest(64)
     enc_seed, k_bar = squeezed[:32], squeezed[32:]
-    candidate = encrypt_seeded_gf2(message, kem_sk["pk"], preset.noise_rate, enc_seed, sender_cache=sender_cache)
+    candidate = encrypt_seeded_gf2(message, kem_sk["pk"], preset.noise_weight, enc_seed, sender_cache=sender_cache)
     ss_ok = shake_256(FO_H_DOMAIN + k_bar + ciphertext).digest(SHARED_SECRET_BYTES)
     if valid and hmac.compare_digest(ciphertext, candidate):
         return ss_ok

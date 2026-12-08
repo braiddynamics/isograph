@@ -22,10 +22,10 @@ fn bench_preset(preset: Preset) {
         params.n, params.m, params.k, params.l, params.pk_bytes, params.ct_bytes
     );
     let seed = [101u8; 32];
-    let mut keygen = Vec::with_capacity(3);
+    let mut keygen = Vec::with_capacity(10);
     let mut pk = None;
     let mut sk = None;
-    for _ in 0..3 {
+    for _ in 0..10 {
         let started = Instant::now();
         let (public, secret) = keygen_preset_seeded(preset, black_box(&seed));
         keygen.push(started.elapsed());
