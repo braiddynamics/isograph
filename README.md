@@ -1,14 +1,14 @@
 # Isograph
 
-**Isograph v0.7** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)`, constant-weight ciphertext noise $e \leftarrow \mathcal{S}_{m, w_{\mathrm{ct}}}$ (`Isograph Encrypt v2`), variable-parity sparse message injection ($d_1 \in \{15, 16\}$), and concatenated erasure decoding—with **no lattices, no rings, and no algebraic code structure** in the public key.
+**Isograph v0.7** is a post-quantum binary public-key encryption scheme and implicit-rejection FO-KEM built on sparse, high-girth planted graphs over `GF(2)`, constant-weight ciphertext noise `e ← S_{m, w_ct}` (`Isograph Encrypt v2`), variable-parity sparse message injection (`d₁ ∈ {15, 16}`), and concatenated erasure decoding—with **no lattices, no rings, and no algebraic code structure** in the public key.
 
 ### Highlights
 
 * **80% smaller public keys (5.1×) and 98.7% smaller ciphertexts (76×)** than an unstructured binary Dual-LPN baseline at the Ephemeral preset (`DFR_fixed < 2^-40`), and **78% smaller keys (4.5×) / 98.5% smaller ciphertexts (68×)** at the Static KEM preset (`DFR_fixed < 2^-64`). Static256 targets Category 5 / Tier B with a **3.71 MiB public key and 108.09 KiB ciphertext**, about 4.0× and 70× smaller than the Category-5 binary baseline (`DFR_fixed < 2^-128`).
 * **Fixed-length Elias-Fano combinadic packing** compresses the Ephemeral public key by ~40% compared with flat row serialization. The frozen Rust and Python vectors cover `ISOG` v1 and v2 (`d1 = 16`), both secret-key formats (`ISGS`/`ISGK` v1), and packed ciphertexts.
 * **Fast parallel key generation and cached online ops:** `rayon` parallel host generation (`265.1 ms` Ephemeral, `339.3 ms` Static, `1.854 s` Static256), `1.39–13.75 ms` cached encapsulation with the optional `SenderCache`, and `1.83 / 2.44 / 27.58 ms` constant-time PKE decryption.
-* **Classical & post-quantum concrete security:** `CryptographicEstimators` 2.1.1 (`bit_complexities=1`) places `Stern` ciphertext ISD at `145.59 / 163.89 / 313.62` bits, dual key recovery at `211.87 / 212.08 / 405.73` bits, peeling at `176.24 / 176.23 / 331.89` bits, and fixed-ciphertext sparse Gaussian elimination at `149.81 / 168.83 / 320.66` bits ($\ge 320.66$ bits for Static256 Category 5 / Tier B). Tightened quadratic quantum Kikuchi (`0.5×`) clears `64.78 / 65.46 / 132.32` bits across all three presets (with a transparent open warning on hypothetical `0.25×` quartic Kikuchi).
-* **5-layer Rust assurance stack & unified Lean 4.36.0 + `hax` formalization:** `#![forbid(unsafe_code)]`, `cargo-audit` (0 advisories across 36 deps), Miri (13/13 tests, 0 UB), 5-target `cargo-fuzz` (~22.45M+ execs, 0 crashes), AWS Kani CBMC (17/17 MIR harnesses), Valgrind Timecop (48/48 checks, 0 errors), and DudeCT (12/12 pass, $\max |t| \le 3.10 < 4.5$). The unified [`formal/`](formal/) Lean 4.36.0 + Mathlib v4.36.0 workspace verifies **627** zero-`sorry` `Formal` theorems/lemmas across **8 modules** plus **443** Cryspen `hax` verification theorems (**600 declarations across 15 modules**) over **18 extracted pure Rust functions** in `IsographCore`, using standard axioms only.
+* **Classical & post-quantum concrete security:** `CryptographicEstimators` 2.1.1 (`bit_complexities=1`) places `Stern` ciphertext ISD at `145.59 / 163.89 / 313.62` bits, dual key recovery at `211.87 / 212.08 / 405.73` bits, peeling at `176.24 / 176.23 / 331.89` bits, and fixed-ciphertext sparse Gaussian elimination at `149.81 / 168.83 / 320.66` bits (`>= 320.66` bits for Static256 Category 5 / Tier B). Tightened quadratic quantum Kikuchi (`0.5×`) clears `64.78 / 65.46 / 132.32` bits across all three presets (with a transparent open warning on hypothetical `0.25×` quartic Kikuchi).
+* **5-layer Rust assurance stack & unified Lean 4.36.0 + `hax` formalization:** `#![forbid(unsafe_code)]`, `cargo-audit` (0 advisories across 36 deps), Miri (13/13 tests, 0 UB), 5-target `cargo-fuzz` (~22.45M+ execs, 0 crashes), AWS Kani CBMC (17/17 MIR harnesses), Valgrind Timecop (48/48 checks, 0 errors), and DudeCT (12/12 pass, `max |t| <= 3.10 < 4.5`). The unified [`formal/`](formal/) Lean 4.36.0 + Mathlib v4.36.0 workspace verifies **627** zero-`sorry` `Formal` theorems/lemmas across **8 modules** plus **443** Cryspen `hax` verification theorems (**600 declarations across 15 modules**) over **18 extracted pure Rust functions** in `IsographCore`, using standard axioms only.
 
 ---
 
@@ -100,7 +100,7 @@ Release medians on seed 101 (`cargo run --release --manifest-path rust/Cargo.tom
 
 Under hypothetical quartic (`0.25×`) quantum Kikuchi scaling, planted cover estimates would drop to `35.43 / 35.80 / 69.58` bits (`32.39 / 32.73 / 66.16` tightened); whether guiding-state-free quartic Kikuchi applies to unsigned covers remains an explicit open problem.
 
-See [security assumptions](docs/SECURITY_ASSUMPTIONS.md) for the v0.7 hardness assumptions, 50-key structural and $M = VR_1$ density audits, classical/quantum tables, and side-channel boundaries. See [historical research notes](docs/RESEARCH_NOTES.md) for archived pre-v0.7 design milestones.
+See [security assumptions](docs/SECURITY_ASSUMPTIONS.md) for the v0.7 hardness assumptions, 50-key structural and `M = V R₁` density audits, classical/quantum tables, and side-channel boundaries. See [historical research notes](docs/RESEARCH_NOTES.md) for archived pre-v0.7 design milestones.
 
 ---
 
@@ -115,7 +115,7 @@ See [security assumptions](docs/SECURITY_ASSUMPTIONS.md) for the v0.7 hardness a
   * **Miri** (`13/13` targeted codec/wire/XOF/GF(2)/PKE tests, **0 UB**).
   * **5-target `cargo-fuzz` / libFuzzer** (`rust/fuzz/`: `fuzz_isog`, `fuzz_isgs`, `fuzz_isgk`, seeded `fuzz_decrypt_decaps`, seeded `fuzz_codec_decode`; **~22.45M+ total executions, 0 crashes**).
   * **AWS Kani CBMC** (`kani-verifier 0.68.0` / `CBMC 6.11.0`, **17/17 Rust MIR proof harnesses**, CI-gated).
-  * **Compiled-binary constant-time verification:** **48/48** Valgrind Memcheck Timecop checks (**0 errors from 0 contexts**, CI-gated on `x86_64-unknown-linux-gnu`) and **12/12** DudeCT Welch $t$-tests ($\max |t| \le 3.10 < 4.5$, including 2,000 samples/class on Static256).
+  * **Compiled-binary constant-time verification:** **48/48** Valgrind Memcheck Timecop checks (**0 errors from 0 contexts**, CI-gated on `x86_64-unknown-linux-gnu`) and **12/12** DudeCT Welch `t`-tests (`max |t| <= 3.10 < 4.5`, including 2,000 samples/class on Static256).
 
 ---
 
@@ -196,7 +196,7 @@ lake env lean CheckIsographCoreAxioms.lean
 | [`formal/`](formal/) | Unified Lean 4.36.0 + Mathlib v4.36.0 + `hax` workspace: `Formal` (8 modules, 627 audited theorems/lemmas) + `IsographCore` (18 extracted pure Rust functions, 443 verification theorems across 15 modules / 600 declarations) |
 | [`python/src/`](python/src/) | Python reference PKE and FO-KEM, wire codec, work-factor sizing models, graph and spectral diagnostics, and archived constructions |
 | [`python/tests/`](python/tests/) | 79-test `pytest` suite covering coding, graph invariants, PKE round trips, wire parity, and audit math |
-| [`experiments/`](experiments/) | Rust/Python interop verifier, fixed-weight sizing & variable-parity $R_1$ audit, `CryptographicEstimators` audit, active Kikuchi/SAT cryptanalysis runners, 50-key audit, and telemetry snapshot |
+| [`experiments/`](experiments/) | Rust/Python interop verifier, fixed-weight sizing & variable-parity `R₁` audit, `CryptographicEstimators` audit, active Kikuchi/SAT cryptanalysis runners, 50-key audit, and telemetry snapshot |
 | [`paper/`](paper/) | Manuscript ([`isograph.pdf`](paper/isograph.pdf)), Computational Supplement ([`supplement.pdf`](paper/supplement.pdf)), figure generator (`make_figures.py`), and supplement builder (`build_supplement.py`) |
 | [`docs/SECURITY_ASSUMPTIONS.md`](docs/SECURITY_ASSUMPTIONS.md) | v0.7 public-key distribution, wire/FO-KEM definitions, classical/quantum audits, 5-layer assurance stack, CT verification, and open questions |
 | [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | Archived historical research notes, scaling bounds, ruled-out designs, and experiment provenance through v0.5/v0.6 |
