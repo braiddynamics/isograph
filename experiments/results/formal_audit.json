@@ -1,0 +1,496 @@
+{
+  "meta": {
+    "experiment": "formal_audit",
+    "preset_version": "0.8",
+    "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+    "git_dirty": true,
+    "timestamp_utc": "2026-12-08T18:56:12.108759+00:00",
+    "host": {
+      "os": "Windows 11 (AMD64)",
+      "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+      "cores": 12
+    },
+    "toolchain": {
+      "python": "3.13.1",
+      "cryptographic_estimators": null,
+      "rustc": "1.100.1",
+      "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
+    },
+    "command": "python C:\\code\\isograph\\experiments\\formal_audit.py",
+    "seeds": []
+  },
+  "data": {
+    "formal_modules_on_disk": [
+      "Formal.FieldCT",
+      "Formal.FixedWeight",
+      "Formal.GraphKernel",
+      "Formal.Projection",
+      "Formal.RMCodec",
+      "Formal.RSDecoder",
+      "Formal.ScalingWall",
+      "Formal.WireCodec"
+    ],
+    "core_verification_modules_on_disk": [
+      "IsographCore.Verification.ArrayRepeat",
+      "IsographCore.Verification.RMInput",
+      "IsographCore.Verification.RMMasks",
+      "IsographCore.Verification.RMRange",
+      "IsographCore.Verification.RMWalsh",
+      "IsographCore.Verification.Sampling",
+      "IsographCore.Verification.Scalars",
+      "IsographCore.Verification.SliceEquality",
+      "IsographCore.Verification.Wire"
+    ],
+    "missing_from_check_axioms": [],
+    "missing_from_check_isograph_core_axioms": [],
+    "coverage_complete": true,
+    "source_theorem_counts": {
+      "formal": {
+        "public": 111,
+        "private": 124,
+        "total": 235,
+        "by_file": {
+          "FieldCT.lean": {
+            "public": 14,
+            "private": 27,
+            "total": 41
+          },
+          "FixedWeight.lean": {
+            "public": 22,
+            "private": 24,
+            "total": 46
+          },
+          "GraphKernel.lean": {
+            "public": 4,
+            "private": 3,
+            "total": 7
+          },
+          "Projection.lean": {
+            "public": 13,
+            "private": 5,
+            "total": 18
+          },
+          "RMCodec.lean": {
+            "public": 19,
+            "private": 16,
+            "total": 35
+          },
+          "RSDecoder.lean": {
+            "public": 30,
+            "private": 43,
+            "total": 73
+          },
+          "ScalingWall.lean": {
+            "public": 2,
+            "private": 0,
+            "total": 2
+          },
+          "WireCodec.lean": {
+            "public": 7,
+            "private": 6,
+            "total": 13
+          }
+        }
+      },
+      "isograph_core_verification": {
+        "public": 44,
+        "private": 50,
+        "total": 94,
+        "by_file": {
+          "ArrayRepeat.lean": {
+            "public": 1,
+            "private": 2,
+            "total": 3
+          },
+          "RMInput.lean": {
+            "public": 3,
+            "private": 0,
+            "total": 3
+          },
+          "RMMasks.lean": {
+            "public": 2,
+            "private": 2,
+            "total": 4
+          },
+          "RMRange.lean": {
+            "public": 3,
+            "private": 0,
+            "total": 3
+          },
+          "RMWalsh.lean": {
+            "public": 2,
+            "private": 15,
+            "total": 17
+          },
+          "Sampling.lean": {
+            "public": 4,
+            "private": 9,
+            "total": 13
+          },
+          "Scalars.lean": {
+            "public": 20,
+            "private": 6,
+            "total": 26
+          },
+          "SliceEquality.lean": {
+            "public": 1,
+            "private": 8,
+            "total": 9
+          },
+          "Wire.lean": {
+            "public": 8,
+            "private": 8,
+            "total": 16
+          }
+        }
+      }
+    },
+    "formal_axiom_audit": {
+      "report": "formal/AxiomReport.txt",
+      "public_user_theorems": 111,
+      "private_user_theorems": 124,
+      "total_user_theorems": 235,
+      "total_audited_kernel_declarations": 826,
+      "module_count": 8,
+      "printed_declarations_count": 225,
+      "axioms_used": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "standard_axioms_only": true
+    },
+    "core_axiom_audit": {
+      "report": "formal/IsographCoreAxiomReport.txt",
+      "public_user_theorems": 44,
+      "private_user_theorems": 50,
+      "total_user_theorems": 94,
+      "total_audited_kernel_declarations": 768,
+      "module_count": 17,
+      "printed_declarations_count": 52,
+      "axioms_used": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "standard_axioms_only": true
+    },
+    "source_cross_check": {
+      "formal_matches_source": true,
+      "core_matches_source": true,
+      "all_match": true
+    },
+    "per_function_verification_matrix": {
+      "extracted_function_count": 22,
+      "extracted_constant_count": 3,
+      "extracted_constants": [
+        {
+          "rust_path": "isograph::codec::RM_BITS",
+          "source_file": "src/codec.rs",
+          "source_lines": "10:0-10:26",
+          "lean_def": "isograph.codec.RM_BITS"
+        },
+        {
+          "rust_path": "isograph::codec::RM_MASKS",
+          "source_file": "src/codec.rs",
+          "source_lines": "121:0-121:39",
+          "lean_def": "isograph.codec.RM_MASKS"
+        },
+        {
+          "rust_path": "isograph::wire::MAX_COLUMNS",
+          "source_file": "src/wire.rs",
+          "source_lines": "7:0-7:41",
+          "lean_def": "isograph.wire.MAX_COLUMNS"
+        }
+      ],
+      "classification_counts": {
+        "full_functional_equivalence": 20,
+        "partial_loop_spec": 1,
+        "panic_freedom_only": 1
+      },
+      "functions": [
+        {
+          "rust_path": "isograph::codec::rm_masks",
+          "source_file": "src/codec.rs",
+          "source_lines": "104:0-119:1",
+          "lean_def": "isograph.codec.rm_masks",
+          "classification": "panic_freedom_only",
+          "verification_module": "IsographCore.Verification.RMMasks",
+          "theorems": [
+            "IsographVerification.rm_masks_safe",
+            "IsographVerification.rm_masks_loop_safe"
+          ],
+          "notes": "Proved panic-free (RM_MASKS \u2983 _ => True \u2984); functional value verified via Kani, unit tests, and Formal.RMCodec.rmMask_rust_bit."
+        },
+        {
+          "rust_path": "isograph::codec::fwht32",
+          "source_file": "src/codec.rs",
+          "source_lines": "164:0-179:1",
+          "lean_def": "isograph.codec.fwht32",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.RMWalsh",
+          "theorems": [
+            "IsographVerification.fwht32_equiv",
+            "IsographVerification.fwht32_bipolar_equiv"
+          ],
+          "notes": "End-to-end functional equivalence across all three nested loops (offset, block, round) against Isograph.fwht32 on bounded/bipolar RMScoreArray inputs."
+        },
+        {
+          "rust_path": "isograph::codec::ct_mask_u8",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "60:0-62:1",
+          "lean_def": "isograph.codec.ct_mask_u8",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.ct_mask_u8_equiv"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.ctMaskU8."
+        },
+        {
+          "rust_path": "isograph::codec::gf_mul_ct",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "14:0-44:1",
+          "lean_def": "isograph.codec.gf_mul_ct",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.gf_mul_ct_equiv",
+            "IsographVerification.gf_mul_ct_range"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.gfMulCt (and GF(64) multiplication via Formal.FieldCT)."
+        },
+        {
+          "rust_path": "isograph::codec::gf_inv_ct",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "46:0-53:1",
+          "lean_def": "isograph.codec.gf_inv_ct",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.gf_inv_ct_equiv",
+            "IsographVerification.gf_inv_ct_inverse",
+            "IsographVerification.gf_inv_ct_zero",
+            "IsographVerification.gf_inv_ct_range"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.gfInvCt with multiplicative inverse proof on GF(64)."
+        },
+        {
+          "rust_path": "isograph::codec::ct_is_zero_u8",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "64:0-67:1",
+          "lean_def": "isograph.codec.ct_is_zero_u8",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.ct_is_zero_u8_equiv"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.ctIsZeroU8."
+        },
+        {
+          "rust_path": "isograph::codec::select_u8",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "74:0-77:1",
+          "lean_def": "isograph.codec.select_u8",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.select_u8_equiv"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.selectU8."
+        },
+        {
+          "rust_path": "isograph::codec::ct_lt_bit",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "79:0-81:1",
+          "lean_def": "isograph.codec.ct_lt_bit",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.ct_lt_bit_bits",
+            "IsographVerification.ct_lt_bit_bounded",
+            "IsographVerification.ct_lt_bit_berlekamp"
+          ],
+          "notes": "Bit-exact equivalence for unsigned comparison on the lower half of usize and Berlekamp guard."
+        },
+        {
+          "rust_path": "isograph::codec::select_usize",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "89:0-92:1",
+          "lean_def": "isograph.codec.select_usize",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.select_usize_equiv"
+          ],
+          "notes": "Bit-exact masked selection over usize."
+        },
+        {
+          "rust_path": "isograph::codec::rm_decode",
+          "source_file": "src/decode_ct.rs",
+          "source_lines": "124:0-158:1",
+          "lean_def": "isograph.codec.rm_decode",
+          "classification": "partial_loop_spec",
+          "verification_module": "IsographCore.Verification.RMInput",
+          "theorems": [
+            "IsographVerification.rm_decode_input_pass",
+            "IsographVerification.rm_decode_input_scores"
+          ],
+          "notes": "Input scoring loop rm_decode_loop0 verified bit-exact and fwht32 verified end-to-end in RMWalsh; post-FWHT argmax/tie-break scan rm_decode_loop1 is not yet proved in Lean."
+        },
+        {
+          "rust_path": "isograph::kem::ct_equal_ct",
+          "source_file": "src/kem.rs",
+          "source_lines": "350:0-358:1",
+          "lean_def": "isograph.kem.ct_equal_ct",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.SliceEquality",
+          "theorems": [
+            "IsographVerification.ct_equal_ct_equiv"
+          ],
+          "notes": "Bit-exact equivalence to byte-slice equality (returns 0xFF if equal, 0x00 otherwise)."
+        },
+        {
+          "rust_path": "isograph::pke::ct_eq_u32_mask",
+          "source_file": "src/pke.rs",
+          "source_lines": "512:0-516:1",
+          "lean_def": "isograph.pke.ct_eq_u32_mask",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.ct_eq_u32_mask_bits",
+            "IsographVerification.ct_eq_u32_mask_equiv"
+          ],
+          "notes": "Bit-exact 64-bit equality mask for u32 inputs."
+        },
+        {
+          "rust_path": "isograph::pke::ct_eq_u32_mask_u32",
+          "source_file": "src/pke.rs",
+          "source_lines": "518:0-522:1",
+          "lean_def": "isograph.pke.ct_eq_u32_mask_u32",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.ct_eq_u32_mask_u32_bits",
+            "IsographVerification.ct_eq_u32_mask_u32_equiv"
+          ],
+          "notes": "Bit-exact 32-bit equality mask for u32 inputs."
+        },
+        {
+          "rust_path": "isograph::pke::select_u32",
+          "source_file": "src/pke.rs",
+          "source_lines": "524:0-526:1",
+          "lean_def": "isograph.pke.select_u32",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Scalars",
+          "theorems": [
+            "IsographVerification.select_u32_equiv"
+          ],
+          "notes": "Bit-exact masked selection over u32."
+        },
+        {
+          "rust_path": "isograph::pke::mul_shift_192",
+          "source_file": "src/pke.rs",
+          "source_lines": "529:0-534:1",
+          "lean_def": "isograph.pke.mul_shift_192",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Sampling",
+          "theorems": [
+            "IsographVerification.mul_shift_192_equiv",
+            "IsographVerification.mul_shift_192_lt"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.mulShift192 and strict upper bound proof."
+        },
+        {
+          "rust_path": "isograph::pke::ct_bit_u64",
+          "source_file": "src/pke.rs",
+          "source_lines": "545:0-555:1",
+          "lean_def": "isograph.pke.ct_bit_u64",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Sampling",
+          "theorems": [
+            "IsographVerification.ct_bit_u64_equiv",
+            "IsographVerification.ct_bit_u64_spec"
+          ],
+          "notes": "Bit-exact equivalence to Isograph.ctBitU64 (constant-time barrel shifter)."
+        },
+        {
+          "rust_path": "isograph::wire::binom3",
+          "source_file": "src/wire.rs",
+          "source_lines": "54:0-60:1",
+          "lean_def": "isograph.wire.binom3",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Wire",
+          "theorems": [
+            "IsographVerification.binom3_equiv"
+          ],
+          "notes": "Exact equivalence to Nat.choose x 3 for x <= 2_000_000."
+        },
+        {
+          "rust_path": "isograph::wire::binom2",
+          "source_file": "src/wire.rs",
+          "source_lines": "63:0-69:1",
+          "lean_def": "isograph.wire.binom2",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Wire",
+          "theorems": [
+            "IsographVerification.binom2_equiv"
+          ],
+          "notes": "Exact equivalence to Nat.choose x 2 for x <= 2_000_000."
+        },
+        {
+          "rust_path": "isograph::wire::lex_rank",
+          "source_file": "src/wire.rs",
+          "source_lines": "72:0-84:1",
+          "lean_def": "isograph.wire.lex_rank",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Wire",
+          "theorems": [
+            "IsographVerification.lex_rank_equiv",
+            "IsographVerification.lex_rank_unrank",
+            "IsographVerification.lex_unrank_rank"
+          ],
+          "notes": "Exact equivalence to Isograph.lexRank and round-trip bijection with lex_unrank."
+        },
+        {
+          "rust_path": "isograph::wire::search_binomial",
+          "source_file": "src/wire.rs",
+          "source_lines": "104:0-110:1",
+          "lean_def": "isograph.wire.search_binomial",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Wire",
+          "theorems": [
+            "IsographVerification.search_binomial_equiv"
+          ],
+          "notes": "Exact equivalence to chooseSearch (binom3 / binom2 dispatch)."
+        },
+        {
+          "rust_path": "isograph::wire::largest_at_most",
+          "source_file": "src/wire.rs",
+          "source_lines": "112:0-123:1",
+          "lean_def": "isograph.wire.largest_at_most",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Wire",
+          "theorems": [
+            "IsographVerification.largest_at_most_spec"
+          ],
+          "notes": "Exact equivalence to Isograph.largestAtMost binary search specification."
+        },
+        {
+          "rust_path": "isograph::wire::lex_unrank",
+          "source_file": "src/wire.rs",
+          "source_lines": "87:0-101:1",
+          "lean_def": "isograph.wire.lex_unrank",
+          "classification": "full_functional_equivalence",
+          "verification_module": "IsographCore.Verification.Wire",
+          "theorems": [
+            "IsographVerification.lex_unrank_equiv",
+            "IsographVerification.lex_rank_unrank",
+            "IsographVerification.lex_unrank_rank"
+          ],
+          "notes": "Exact equivalence to Isograph.lexUnrank and round-trip bijection with lex_rank."
+        }
+      ]
+    }
+  }
+}

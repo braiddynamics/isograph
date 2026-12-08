@@ -13,6 +13,7 @@ from .graphs import (
     fill_background_stubs,
     init_column_budget,
     inject_matched_double_edges,
+    inject_matched_triangles,
     is_connected_nonbipartite,
     minimum_background_rows,
     repair_host_girth,
@@ -258,6 +259,7 @@ def keygen_gf2(
     compress_u: bool = True,
     *, batch_host_sampling: bool = False, injection_mode: str | None = None,
     G_ecc: np.ndarray | None = None, canonical_sort_h: bool = False, d1: int = 16,
+    match_triangles: bool = False,
 ) -> tuple[dict, dict]:
     """Generate binary GF(2) public/secret keypair with L planted vantage points."""
     assert L * k < m, "Need room for background rows."
@@ -287,6 +289,7 @@ def keygen_gf2(
         bg_rows = perm_rows[L * k :]
         c_avg = (m * d) / n
         lam_doubles = k * (d - 1)**2 * (2.0 * c_avg - 3.0) / (4 * m)
+        lam_triangles = k * (d - 1)**3 * max(0.0, c_avg - 2.0) / (2 * m) if match_triangles else 0.0
         p = (k * d) // 2
         # At k=6, preferring the fewest triangles strongly favors bipartite K(3,3).
         host_tries = 1 if k == 6 and d == 3 else 8
@@ -317,6 +320,8 @@ def keygen_gf2(
                     t_dbl = int(rng.poisson(max(0.0, lam_doubles)))
                     if t_dbl > 0:
                         reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng)
+                    if lam_triangles > 0.0:
+                        reg_edges = inject_matched_triangles(reg_edges, k, rng, lam_triangles)
                 if is_connected_nonbipartite(reg_edges, k):
                     break
             else:

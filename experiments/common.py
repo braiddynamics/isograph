@@ -82,7 +82,7 @@ def _run_text(cmd: list[str], *, cwd: Path = REPO_ROOT) -> str | None:
             check=False,
             timeout=10,
         )
-    except (FileNotFoundError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError):
         return None
     if proc.returncode != 0:
         return None

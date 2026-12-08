@@ -43,6 +43,44 @@ def _minimum_n(ber: float, weight: int, two_overlaps: bool) -> int:
     return hi
 
 
+def dual_lpn_dimensions(ber: float, encoded_bits: int, weight: int, *, two_overlaps: bool = True) -> dict:
+    """Derive exact Dual-LPN dimensions and Square/Asymmetric byte footprints for a target BER and weight."""
+    n = _minimum_n(ber, weight, two_overlaps)
+    m_samples = 2 * n
+    actual_ber = _projected_ber(n, weight, two_overlaps)
+    side = math.isqrt(encoded_bits - 1) + 1
+    asym_a, asym_b = (encoded_bits + 3) // 4, 4
+
+    def _pack(a: int, b: int) -> dict:
+        pk_bytes = 32 + (m_samples * a + 7) // 8
+        ct_bytes = (n * b + a * b + 7) // 8
+        return {
+            "a": a,
+            "b": b,
+            "padding_bits": a * b - encoded_bits,
+            "pk_bytes": pk_bytes,
+            "pk_kib": pk_bytes / 1024.0,
+            "ct_bytes": ct_bytes,
+            "ct_kib": ct_bytes / 1024.0,
+            "pk_plus_ct_bytes": pk_bytes + ct_bytes,
+            "pk_plus_ct_kib": (pk_bytes + ct_bytes) / 1024.0,
+        }
+
+    return {
+        "overlaps": 2 if two_overlaps else 1,
+        "n": n,
+        "m_samples": m_samples,
+        "weight": weight,
+        "noise_rate_E": weight / m_samples,
+        "noise_rate_E1": (weight / n) if two_overlaps else 0.0,
+        "encoded_bits": encoded_bits,
+        "target_projected_ber": ber,
+        "actual_projected_ber": actual_ber,
+        "square": _pack(side, side),
+        "asymmetric": _pack(asym_a, asym_b),
+    }
+
+
 def compare_dual_lpn() -> tuple[dict, list[dict]]:
     """Match the RS(64,16) Isograph model by marginal BER, with a weight-151 proxy."""
     candidates = [row for row in evaluate_128bit_feasibility()

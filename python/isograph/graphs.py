@@ -1,6 +1,7 @@
 """Shared graph builders, degree-balanced stub pairing, and regular host samplers."""
 
 from collections import Counter, defaultdict, deque
+import math
 import numpy as np
 from scipy.sparse import csr_matrix
 
@@ -368,6 +369,107 @@ def inject_matched_double_edges(
             del counts[e_xy]
             counts[e_ux] = 2
             counts[e_vy] = 1
+            break
+
+    out: list[tuple[int, int]] = []
+    for e, cnt in counts.items():
+        out.extend([e] * cnt)
+    return out
+
+
+def sample_poisson_knuth(lam: float, rng: np.random.Generator) -> int:
+    """Draw Poisson(lam) via Knuth's algorithm (matching Rust XofRng::sample_poisson)."""
+    if lam <= 0.0:
+        return 0
+    limit = math.exp(-lam)
+    prod = 1.0
+    count = 0
+    while True:
+        prod *= float(rng.random())
+        if prod <= limit:
+            return count
+        count += 1
+
+
+def inject_matched_triangles(
+    edges: list[tuple[int, int]],
+    k: int,
+    rng: np.random.Generator,
+    lam_triangles: float,
+    *,
+    target_triangles: int | None = None,
+) -> list[tuple[int, int]]:
+    """
+    Inject Poisson(lam_triangles) triangles into a 3-regular host via exact
+    degree-preserving 2-edge swaps that each add exactly +1 triangle and 0 new
+    parallel edges while avoiding all vertices incident to existing double edges.
+    """
+    n_tri = sample_poisson_knuth(lam_triangles, rng) if target_triangles is None else int(target_triangles)
+    if n_tri <= 0:
+        return list(edges)
+
+    counts: Counter[tuple[int, int]] = Counter(
+        (u, v) if u < v else (v, u) for u, v in edges
+    )
+    double_verts = {x for (u, v), c in counts.items() if c > 1 for x in (u, v)}
+    adj: list[set[int]] = [set() for _ in range(k)]
+    for (u, v), c in counts.items():
+        if c >= 1:
+            adj[u].add(v)
+            adj[v].add(u)
+
+    for _ in range(n_tri):
+        eligible_v = [v for v in range(k) if v not in double_verts and len(adj[v]) >= 2]
+        if not eligible_v:
+            break
+        for _attempt in range(500):
+            v = eligible_v[int(rng.integers(0, len(eligible_v)))]
+            v_nbrs = [x for x in sorted(adj[v]) if x not in double_verts]
+            if len(v_nbrs) < 2:
+                continue
+            i1 = int(rng.integers(0, len(v_nbrs)))
+            i2 = int(rng.integers(0, len(v_nbrs) - 1))
+            if i2 >= i1:
+                i2 += 1
+            u, w = v_nbrs[i1], v_nbrs[i2]
+            if w in adj[u]:
+                continue
+            u_nbrs = [x for x in sorted(adj[u]) if x != v and x not in double_verts]
+            w_nbrs = [x for x in sorted(adj[w]) if x != v and x not in double_verts]
+            if not u_nbrs or not w_nbrs:
+                continue
+            a = u_nbrs[int(rng.integers(0, len(u_nbrs)))]
+            b = w_nbrs[int(rng.integers(0, len(w_nbrs)))]
+            if a == b or a in (u, v, w) or b in (u, v, w) or b in adj[a]:
+                continue
+            # Ensure removing (u, a) and (w, b) destroys 0 existing triangles
+            if (adj[u] & adj[a]) or (adj[w] & adj[b]):
+                continue
+            # Ensure adding (u, w) creates ONLY (u, v, w) and adding (a, b) creates 0 triangles
+            if ((adj[u] - {a}) & (adj[w] - {b})) != {v}:
+                continue
+            if (adj[a] - {u}) & (adj[b] - {w}):
+                continue
+
+            e_ua = (u, a) if u < a else (a, u)
+            e_wb = (w, b) if w < b else (b, w)
+            e_uw = (u, w) if u < w else (w, u)
+            e_ab = (a, b) if a < b else (b, a)
+            if counts[e_ua] != 1 or counts[e_wb] != 1 or counts[e_uw] != 0 or counts[e_ab] != 0:
+                continue
+
+            del counts[e_ua]
+            del counts[e_wb]
+            counts[e_uw] = 1
+            counts[e_ab] = 1
+            adj[u].remove(a)
+            adj[a].remove(u)
+            adj[w].remove(b)
+            adj[b].remove(w)
+            adj[u].add(w)
+            adj[w].add(u)
+            adj[a].add(b)
+            adj[b].add(a)
             break
 
     out: list[tuple[int, int]] = []

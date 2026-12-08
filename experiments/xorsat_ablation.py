@@ -33,7 +33,7 @@ import numpy as np
 import pycryptosat
 from scipy.stats import binomtest, wilcoxon
 
-from experiments.common import REPO_ROOT, RESULTS_DIR, write_result
+from experiments.common import REPO_ROOT, RESULTS_DIR, update_manifest, write_result
 
 # Load Isograph's exact graphs.py and pke.py without requiring optional reedsolo.
 PYTHON_SRC = REPO_ROOT / "python" / "isograph"
@@ -228,6 +228,12 @@ def _solve_one_xorsat_task(task: dict[str, Any]) -> dict[str, Any]:
         assert len(supp) == k, f"SAT model weight {len(supp)} != {k}"
         parity = np.bincount(H_cols[supp].ravel(), minlength=n) & 1
         assert int(parity.sum()) == 0, "SAT model failed v H == 0 verification"
+
+        T_check: np.ndarray | None = task.get("T_check")
+        g0_check: np.ndarray | None = task.get("g0_check")
+        if T_check is not None and g0_check is not None:
+            lhs = np.bitwise_xor.reduce(T_check[supp], axis=0)
+            assert np.array_equal(lhs, g0_check), "SAT model failed v T == g0 verification"
 
         planted_hit = False
         target_hit = False
@@ -524,34 +530,68 @@ def _paired_test(t_sparse: list[float], t_dense: list[float]) -> dict[str, Any]:
     return {"sp_wins": sp_wins, "dn_wins": dn_wins, "ties": ties, "test": test_name, "p_value": p_val}
 
 
-def run_benchmark_3(time_limit: float = 30.0) -> dict[str, Any]:
-    print("=" * 124)
-    print(f"BENCHMARK 3: High-Power Paired Joint (H, T=R1*P~) vs (H, T_dense) Ablation (d_msg=24, 12 seeds/rung, time_limit={time_limit:.1f}s)")
-    print("=" * 124)
+def _gf2_rank(M: np.ndarray) -> int:
+    A = (M.astype(np.uint8) & 1).copy()
+    rows, cols = A.shape
+    r = 0
+    for c in range(cols):
+        if r >= rows:
+            break
+        hits = np.flatnonzero(A[r:, c])
+        if hits.size == 0:
+            continue
+        piv = r + int(hits[0])
+        if piv != r:
+            A[[r, piv]] = A[[piv, r]]
+        if hits.size > 1:
+            A[r + hits[1:]] ^= A[r]
+        r += 1
+    return r
+
+
+def run_benchmark_3(time_limit: float = 45.0) -> dict[str, Any]:
+    """Sub-GV paired (H+T_sparse) vs explicit (H+R1,P~) vs (H+T_dense) ablation (c=6, L=8, d_msg=12)."""
+    print("=" * 136)
     print(
-        f"{'k':>2} {'n':>3} {'m':>3} {'L':>2} | "
-        f"{'H+T_sparse (S/U/T, V0, med/unc, mean)':<38} | "
-        f"{'H+T_dense  (S/U/T, V0, med/unc, mean)':<38} | "
-        f"{'Paired W/L/T & p-val':<24}"
+        f"BENCHMARK 3 (SUB-GV TABLE 7): Paired H+T_sparse vs Explicit H+(R1,P~) vs H+T_dense "
+        f"(c=6, L=8, d_msg=12, 2L=16, 12 seeds/rung, time_limit={time_limit:.1f}s)"
     )
-    print("-" * 124, flush=True)
+    print("=" * 136)
+    print(
+        f"{'k':>2} {'n':>3} {'m':>3} {'2^-12*E[Nk]':>11} | "
+        f"{'H+T_sparse (S/U/T, V0, med/unc)':<33} | "
+        f"{'H+(R1,P~)  (S/U/T, V0, med/unc)':<33} | "
+        f"{'H+T_dense  (S/U/T, V0, med/unc)':<33}"
+    )
+    print("-" * 136, flush=True)
 
     t0 = time.perf_counter()
-    d_msg = 24
+    c = 6
+    L = 8
+    d_msg = 12
+    t_cols = 2 * L  # 16 > d_msg = 12
+    d1_max = 6
     n_seeds = 12
+    rungs = (
+        (4, 48, 96),
+        (6, 48, 96),
+        (8, 54, 108),
+        (10, 72, 144),
+    )
     rows = []
 
     with ProcessPoolExecutor(max_workers=6) as pool:
-        for k in (6, 8, 10, 12):
-            c = 12
-            n = max(24, 3 * k)
-            m = 4 * n
-            min_bg = minimum_background_rows(n, m, 3)
-            L = max(1, min(int(math.floor(0.70 * m / k)), (m - min_bg) // k))
-            t_cols = 2 * L
+        for k, n, m in rungs:
+            e_nk = expected_accidental_covers(n, m, c, k)
+            e_cond = e_nk * (2.0 ** -d_msg)
+            assert e_cond < 1e-2, f"Expected strictly sub-GV rung (<1e-2), got {e_cond:.2e}"
 
             tasks_sparse = []
+            tasks_factored = []
             tasks_dense = []
+            rank_ok_sp = 0
+            rank_ok_dn = 0
+
             for s_idx in range(n_seeds):
                 seed = 33_000 + k * 97 + s_idx
                 rng = np.random.default_rng(seed)
@@ -566,68 +606,118 @@ def run_benchmark_3(time_limit: float = 30.0) -> dict[str, Any]:
                 V_mat = np.zeros((L, m), dtype=np.uint8)
                 for b_idx, r_idxs in enumerate(V_rows):
                     V_mat[b_idx, r_idxs] = 1
+
+                # Sample full-rank L x d_msg target G_small and full-rank T_sparse / T_dense
                 G_small = rng.integers(0, 2, size=(L, d_msg), dtype=np.uint8)
-
                 T_sparse = None
-                for _ in range(32):
+                R1_dense = None
+                P_tilde = None
+                for _ in range(64):
                     r_seed = rng.bytes(32)
-                    r1_sup = expand_R1_sparse(r_seed, m, t_cols, d1=6)
-                    VR1 = np.zeros((L, t_cols), dtype=np.uint8)
-                    for b_idx, r_idxs in enumerate(V_rows):
-                        for r in r_idxs:
-                            VR1[b_idx, r1_sup[r]] ^= 1
-                    P_tilde = solve_underdetermined_gf2(VR1, G_small, rng)
-                    if P_tilde is not None:
-                        T_sparse = np.zeros((m, d_msg), dtype=np.uint8)
-                        for slot in range(6):
-                            T_sparse ^= P_tilde[r1_sup[:, slot]]
-                        assert np.array_equal((V_mat.astype(int) @ T_sparse.astype(int)) & 1, G_small)
-                        break
-                assert T_sparse is not None, f"Failed to sample full-rank VR1 at k={k}"
+                    r1_sup, r1_len = expand_R1_sparse(r_seed, m, t_cols, d1=d1_max)
+                    R1_mat = np.zeros((m, t_cols), dtype=np.uint8)
+                    for r_idx in range(m):
+                        w_r = int(r1_len[r_idx])
+                        R1_mat[r_idx, r1_sup[r_idx, :w_r]] = 1
+                    VR1 = (V_mat.astype(np.int64) @ R1_mat.astype(np.int64)).astype(np.uint8) & 1
+                    P_cand = solve_underdetermined_gf2(VR1, G_small, rng)
+                    if P_cand is None:
+                        continue
+                    T_cand = (R1_mat.astype(np.int64) @ P_cand.astype(np.int64)).astype(np.uint8) & 1
+                    if _gf2_rank(T_cand) != d_msg:
+                        continue
+                    assert np.array_equal((V_mat.astype(int) @ T_cand.astype(int)) & 1, G_small)
+                    T_sparse, R1_dense, P_tilde = T_cand, R1_mat, P_cand
+                    break
+                assert T_sparse is not None and R1_dense is not None and P_tilde is not None, (
+                    f"Failed to sample full-rank (R1, P_tilde) at k={k}, seed={seed}"
+                )
+                rank_ok_sp += 1
 
-                T_dense = solve_underdetermined_gf2(V_mat, G_small, rng)
-                assert T_dense is not None
+                T_dense = None
+                for _ in range(32):
+                    Td_cand = solve_underdetermined_gf2(V_mat, G_small, rng)
+                    if Td_cand is not None and _gf2_rank(Td_cand) == d_msg:
+                        T_dense = Td_cand
+                        break
+                assert T_dense is not None, f"Failed to sample full-rank T_dense at k={k}, seed={seed}"
                 assert np.array_equal((V_mat.astype(int) @ T_dense.astype(int)) & 1, G_small)
+                rank_ok_dn += 1
 
                 g0 = G_small[0]
 
                 def mk_xors(T_mat: np.ndarray) -> list[tuple[list[int], bool]]:
                     return [((np.flatnonzero(T_mat[:, col]) + 1).tolist(), bool(g0[col])) for col in range(d_msg)]
 
+                # Explicit factored encoding: auxiliary variables m0_j = (v^T R1)_j placed AFTER Sinz counter
+                aux_base = m + m * k + 1
+                factored_xors: list[tuple[list[int], bool]] = []
+                for j in range(t_cols):
+                    lits = (np.flatnonzero(R1_dense[:, j]) + 1).tolist()
+                    lits.append(aux_base + j)
+                    factored_xors.append((lits, False))
+                for col in range(d_msg):
+                    lits = [aux_base + int(j) for j in np.flatnonzero(P_tilde[:, col])]
+                    factored_xors.append((lits, bool(g0[col])))
+
                 tasks_sparse.append({
                     "H_cols": pk["H_cols"], "n": n, "k": k, "V_rows": V_rows,
-                    "target_block_idx": 0, "extra_xors": mk_xors(T_sparse), "time_limit": time_limit,
+                    "target_block_idx": 0, "extra_xors": mk_xors(T_sparse),
+                    "T_check": T_sparse, "g0_check": g0, "time_limit": time_limit,
+                })
+                tasks_factored.append({
+                    "H_cols": pk["H_cols"], "n": n, "k": k, "V_rows": V_rows,
+                    "target_block_idx": 0, "extra_xors": factored_xors,
+                    "T_check": T_sparse, "g0_check": g0, "time_limit": time_limit,
                 })
                 tasks_dense.append({
                     "H_cols": pk["H_cols"], "n": n, "k": k, "V_rows": V_rows,
-                    "target_block_idx": 0, "extra_xors": mk_xors(T_dense), "time_limit": time_limit,
+                    "target_block_idx": 0, "extra_xors": mk_xors(T_dense),
+                    "T_check": T_dense, "g0_check": g0, "time_limit": time_limit,
                 })
 
             outs_sp = list(pool.map(_solve_one_xorsat_task, tasks_sparse))
+            outs_fc = list(pool.map(_solve_one_xorsat_task, tasks_factored))
             outs_dn = list(pool.map(_solve_one_xorsat_task, tasks_dense))
             st_sp = _summarize_outcomes(outs_sp, time_limit)
+            st_fc = _summarize_outcomes(outs_fc, time_limit)
             st_dn = _summarize_outcomes(outs_dn, time_limit)
-            paired = _paired_test(st_sp["raw_times"], st_dn["raw_times"])
+            paired_sp_dn = _paired_test(st_sp["raw_times"], st_dn["raw_times"])
+            paired_fc_dn = _paired_test(st_fc["raw_times"], st_dn["raw_times"])
 
             def fmt_b3(st: dict[str, Any]) -> str:
-                unc = f"{st['solved_median_s']:.2f}" if st["solved_median_s"] is not None else "—"
-                return (
-                    f"{st['sat']:>2}/{st['unsat']}/{st['timeout']:<2} V0={st['target_hits']:>2}/{n_seeds} "
-                    f"m={st['median_s']:5.2f}/{unc:<5} mu={st['mean_s']:5.2f}"
-                )
+                unc = f"{st['solved_median_s']:.2f}" if st["solved_median_s"] is not None else "n/a"
+                return f"{st['sat']:>2}/{st['unsat']}/{st['timeout']:<2} V0={st['target_hits']:>2}/{st['sat']:<2} m={st['median_s']:5.2f}/{unc:<5}"
 
-            p_str = f"{paired['sp_wins']}W/{paired['dn_wins']}L/{paired['ties']}T p={paired['p_value']:.3f} ({paired['test'][:4]})"
             print(
-                f"{k:>2} {n:>3} {m:>3} {L:>2} | "
-                f"{fmt_b3(st_sp):<38} | "
-                f"{fmt_b3(st_dn):<38} | "
-                f"{p_str:<24}",
+                f"{k:>2} {n:>3} {m:>3} {e_cond:>11.2e} | "
+                f"{fmt_b3(st_sp):<33} | "
+                f"{fmt_b3(st_fc):<33} | "
+                f"{fmt_b3(st_dn):<33}",
                 flush=True,
             )
-            rows.append({"k": k, "n": n, "m": m, "L": L, "sparse": st_sp, "dense": st_dn, "paired": paired})
+            print(
+                f"   rank12={rank_ok_sp}/{n_seeds} sp, {rank_ok_dn}/{n_seeds} dn | "
+                f"sp vs dn: {paired_sp_dn['sp_wins']}W/{paired_sp_dn['dn_wins']}L/{paired_sp_dn['ties']}T "
+                f"p={paired_sp_dn['p_value']:.4f} ({paired_sp_dn['test']}) | "
+                f"factored vs dn: {paired_fc_dn['sp_wins']}W/{paired_fc_dn['dn_wins']}L/{paired_fc_dn['ties']}T "
+                f"p={paired_fc_dn['p_value']:.4f} ({paired_fc_dn['test']})",
+                flush=True,
+            )
+            rows.append({
+                "k": k, "n": n, "m": m, "c": c, "L": L, "d_msg": d_msg, "t_cols": t_cols,
+                "E_Nk": e_nk, "E_Nk_cond": e_cond,
+                "full_rank_sparse": f"{rank_ok_sp}/{n_seeds}",
+                "full_rank_dense": f"{rank_ok_dn}/{n_seeds}",
+                "sparse": st_sp,
+                "factored_R1_Ptilde": st_fc,
+                "dense": st_dn,
+                "paired_sparse_vs_dense": paired_sp_dn,
+                "paired_factored_vs_dense": paired_fc_dn,
+            })
 
-            if st_sp["sat"] == 0 and st_dn["sat"] == 0:
-                print(f"  -> Early-stopping Benchmark 3 after 0/{n_seeds} solves in both modes (at k={k}).", flush=True)
+            if st_sp["sat"] == 0 and st_fc["sat"] == 0 and st_dn["sat"] == 0:
+                print(f"  -> Early-stopping Benchmark 3 after 0/{n_seeds} solves in all 3 modes (at k={k}).", flush=True)
                 break
 
     print(f"Benchmark 3 elapsed: {time.perf_counter() - t0:.1f}s\n", flush=True)
@@ -644,17 +734,19 @@ def main() -> None:
         default=str(RESULTS_DIR / "xorsat_ablation.json"),
         help="Canonical JSON output path",
     )
+    parser.add_argument("--with-ladders", action="store_true", help="Also run Benchmarks 1 & 2 scaling ladders")
+    parser.add_argument("--time-limit", type=float, default=45.0, help="Per-solve CryptoMiniSat time limit (s)")
     parser.add_argument("--require-clean", action="store_true")
     args = parser.parse_args()
 
     t_all = time.perf_counter()
-    report = {
-        "benchmark_1_subgv_c6": run_benchmark_1(time_limit=45.0),
-        "benchmark_2_subgv_c12": run_benchmark_2(time_limit=60.0),
-        "benchmark_3_paired_HT": run_benchmark_3(time_limit=30.0),
-        "wall_clock_s": round(time.perf_counter() - t_all, 1),
-    }
-    print(f"Total Track 3B wall-clock time: {report['wall_clock_s']:.1f}s", flush=True)
+    report: dict[str, Any] = {}
+    if args.with_ladders:
+        report["benchmark_1_subgv_c6"] = run_benchmark_1(time_limit=args.time_limit)
+        report["benchmark_2_subgv_c12"] = run_benchmark_2(time_limit=60.0)
+    report["benchmark_3_subgv_paired_HT"] = run_benchmark_3(time_limit=args.time_limit)
+    report["wall_clock_s"] = round(time.perf_counter() - t_all, 1)
+    print(f"Total XOR-SAT ablation wall-clock time: {report['wall_clock_s']:.1f}s", flush=True)
 
     out_path = write_result(
         "xorsat_ablation",
@@ -662,6 +754,7 @@ def main() -> None:
         out_path=Path(args.out),
         require_clean=args.require_clean,
     )
+    update_manifest(Path(args.out).parent)
     print(f"JSON report written to {out_path}")
 
 

@@ -22,6 +22,7 @@ from typing import Any
 from experiments.common import (
     RESULTS_DIR,
     ensure_isograph_importable,
+    update_manifest,
     write_result,
 )
 
@@ -112,6 +113,7 @@ def main() -> None:
         out_path=Path(args.out),
         require_clean=args.require_clean,
     )
+    update_manifest(Path(args.out).parent)
     print(f"Baselines written to {out_path}", flush=True)
 
 

@@ -42,16 +42,23 @@ from experiments.common import (
     REPO_ROOT,
     RESULTS_DIR,
     ensure_isograph_importable,
+    update_manifest,
     write_result,
 )
 
 ensure_isograph_importable(stub_reedsolo=True)
 
 from isograph.codecs.rm_rs import RMRSCodec, _rm_bounded_counts  # noqa: E402
-from isograph.sizing.dual_lpn import _minimum_n, _projected_ber as dual_lpn_projected_ber, compare_dual_lpn  # noqa: E402
+from isograph.sizing.dual_lpn import (  # noqa: E402
+    _minimum_n,
+    _projected_ber as dual_lpn_projected_ber,
+    compare_dual_lpn,
+    dual_lpn_dimensions,
+)
 from isograph.sizing.dumer import _log2_sum, _log_comb, dumer_isd_bitops  # noqa: E402
 from isograph.sizing.packing import projected_ber  # noqa: E402
-from isograph.sizing.peeling import _core_fractions, kikuchi_nc_work  # noqa: E402
+from isograph.sizing.peeling import _core_fractions, kikuchi_nc_work, peeling_modes_bitops  # noqa: E402
+from isograph.sizing.sparse_h import sparse_h_isd_estimate  # noqa: E402
 from isograph.wire import _ef_graph_len, binom3  # noqa: E402
 
 
@@ -395,7 +402,7 @@ def wire_sizes(n: int, m: int, L: int, k: int, payload_bytes: int) -> dict[str, 
 
 
 # ---------------------------------------------------------------------------
-# Sparse-H-aware ISD linear-algebra reduction analysis
+# Sparse-H-aware ISD linear-algebra reduction analysis (delegated to isograph.sizing.sparse_h)
 # ---------------------------------------------------------------------------
 def sparse_h_isd_analysis(
     n: int,
@@ -408,81 +415,16 @@ def sparse_h_isd_analysis(
     ct_prange_bit0: float,
 ) -> dict[str, Any]:
     """Quantify exact per-iteration linear-algebra reduction from row-3 sparsity of H + dense T."""
-    from cryptographic_estimators.SDEstimator.sd_helper import _gaussian_elimination_complexity
-
-    dim_ct = n + d_msg
-    prange_hit = _log_comb(m, w_ct) - _log_comb(m - dim_ct, w_ct)
-
-    # Dense M4RI per-iteration GE cost (exact formula used by SDEstimator):
-    # _gaussian_elimination_complexity returns row/vector ops (used in bit=0);
-    # bit=1 multiplies by m (row bit-width) to get bit operations.
-    r_opt = _bounded_m4ri(m, dim_ct, math.inf)
-    m4ri_vec_ops = _gaussian_elimination_complexity(m, dim_ct, r_opt)
-    log2_m4ri_vecops = math.log2(m4ri_vec_ops)
-    log2_m4ri_bitops = log2_m4ri_vecops + math.log2(m)
-    # Also textbook dense GE: K^3 / log2(K)
-    log2_dense_textbook = math.log2((dim_ct ** 3) / math.log2(dim_ct))
-
-    # Fixed-CT sparse Wiedemann/Lanczos models (all in bit operations):
-    # (1) Baseline sparse Wiedemann on dim_ct x dim_ct with 3 nonzeros/row (repo standard)
-    log2_sparse_wied_std = math.log2(3.0 * (dim_ct ** 2))
-    # (2) Optimistic sparse-H (row-3 on n cols) + dense T elimination (n * d_msg^2 + d_msg^3)
-    sparse_h_opt_ops = 3.0 * (n ** 2) + n * (d_msg ** 2) + (d_msg ** 3)
-    log2_sparse_h_opt = math.log2(sparse_h_opt_ops)
-    # (3) Full Schur-complement / (d_msg + 1)-RHS Wiedemann on H_I + dense d_msg x d_msg solve
-    sparse_h_schur_ops = 3.0 * (d_msg + 1) * (n ** 2) + (d_msg ** 3)
-    log2_sparse_h_schur = math.log2(sparse_h_schur_ops)
-
-    # Amortized 1-column swap cost in dense systematic form (for Stern/Dumer/BJMM)
-    log2_amortized_swap = math.log2(16.0 * m)
-
-    # Exact per-iteration bit-op LA reduction (bits) relative to SDEstimator M4RI bit=1
-    la_reduction_opt_vs_m4ri_bit1 = log2_m4ri_bitops - log2_sparse_h_opt
-    la_reduction_schur_vs_m4ri_bit1 = log2_m4ri_bitops - log2_sparse_h_schur
-    # And relative to textbook dense GE K^3 / log2(K)
-    la_reduction_opt_vs_dense = log2_dense_textbook - log2_sparse_h_opt
-
-    # Total Prange costs under each LA model
-    fixed_sparse_ge = prange_hit + log2_sparse_wied_std
-    fixed_sparse_h_opt_ge = prange_hit + log2_sparse_h_opt
-    fixed_sparse_h_schur_ge = prange_hit + log2_sparse_h_schur
-    fixed_dense_ge = prange_hit + log2_dense_textbook
-
-    # Comparison against SDEstimator bit=1 and bit=0:
-    # For Stern/BJMM, H_I^{-1} fills in to dense, so per-iteration amortized column-swap cost is O(m),
-    # which is ALREADY smaller than single-iteration sparse Wiedemann O(3 n^2) (log2(16m) << log2(3n^2)).
-    # Thus sparse-H helps unamortized Prange by la_reduction_opt_vs_m4ri_bit1 bits (relative to M4RI bit=1)
-    # or la_reduction_opt_vs_dense bits (relative to K^3/log2 K), but does NOT undercut amortized
-    # Stern/Dumer/BJMMd2, and bit=0 remains a strict lower bound on all ISD variants.
-    sparse_vs_amortized_gap = log2_sparse_h_opt - log2_amortized_swap
-
-    return {
-        "dim_ct": dim_ct,
-        "prange_hit_bits": prange_hit,
-        "m4ri_r_opt": r_opt,
-        "log2_m4ri_vecops_per_iter": log2_m4ri_vecops,
-        "log2_m4ri_bitops_per_iter": log2_m4ri_bitops,
-        "log2_dense_textbook_per_iter": log2_dense_textbook,
-        "log2_sparse_wied_std_per_iter": log2_sparse_wied_std,
-        "log2_sparse_h_opt_per_iter": log2_sparse_h_opt,
-        "log2_sparse_h_schur_per_iter": log2_sparse_h_schur,
-        "log2_amortized_swap_per_iter": log2_amortized_swap,
-        "la_reduction_opt_vs_m4ri_bit1_bits": la_reduction_opt_vs_m4ri_bit1,
-        "la_reduction_schur_vs_m4ri_bit1_bits": la_reduction_schur_vs_m4ri_bit1,
-        "la_reduction_opt_vs_dense_bits": la_reduction_opt_vs_dense,
-        "sparse_h_opt_minus_amortized_swap_bits": sparse_vs_amortized_gap,
-        "fixed_sparse_ge_std": fixed_sparse_ge,
-        "fixed_sparse_h_opt_ge": fixed_sparse_h_opt_ge,
-        "fixed_sparse_h_schur_ge": fixed_sparse_h_schur_ge,
-        "fixed_dense_ge": fixed_dense_ge,
-        "sdest_prange_bit1": ct_prange_bit1,
-        "sdest_prange_bit0": ct_prange_bit0,
-        "sdest_best_bit1": ct_bit1,
-        "sdest_best_bit0": ct_bit0,
-        "bit1_minus_bit0_gap": ct_bit1 - ct_bit0,
-        "sparse_h_opt_ge_minus_sdest_bit0": fixed_sparse_h_opt_ge - ct_bit0,
-        "sparse_h_opt_ge_minus_sdest_bit1": fixed_sparse_h_opt_ge - ct_bit1,
-    }
+    return sparse_h_isd_estimate(
+        n,
+        m,
+        d_msg,
+        w_ct,
+        ct_bit1=ct_bit1,
+        ct_bit0=ct_bit0,
+        ct_prange_bit1=ct_prange_bit1,
+        ct_prange_bit0=ct_prange_bit0,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -506,44 +448,29 @@ def run_corrected_peeling(
     base_comb = _log_comb(n, touched)
     peel_cost = math.log2(3 * m)
 
-    # Fine grid for internal Dumer (0.30..0.90 step 0.01)
-    q_fine = [round(0.30 + 0.01 * i, 2) for i in range(61)]
-    # Grid for SDEstimator (0.40..0.68 step 0.02, plus any fine internal optima)
+    # Fine grid for internal Dumer (0.30..0.90 step 0.01) via isograph.sizing.peeling
+    q_fine = tuple(round(0.30 + 0.01 * i, 2) for i in range(61))
+    int_modes = peeling_modes_bitops(n, m, 3, k, L, d_msg, q_grid=q_fine)
+    best_int_a = {
+        "q": int_modes["mode_A_multi_target"]["q"],
+        "core_m": int_modes["mode_A_multi_target"]["m_peeled"],
+        "core_n": int_modes["mode_A_multi_target"]["n_peeled"],
+        "dim": int_modes["mode_A_multi_target"]["dim_ker"],
+        "outer_hit_bits": int_modes["mode_A_multi_target"]["outer_hit_bits"],
+        "inner_dumer": int_modes["mode_A_multi_target"]["inner_bitops"],
+        "total_dumer": int_modes["mode_A_multi_target"]["log2_bitops"],
+    }
+    best_int_b = {
+        "q": int_modes["mode_B_single_target"]["q"],
+        "core_m": int_modes["mode_B_single_target"]["m_peeled"],
+        "core_n": int_modes["mode_B_single_target"]["n_peeled"],
+        "dim": int_modes["mode_B_single_target"]["dim_ker"],
+        "outer_hit_bits": int_modes["mode_B_single_target"]["outer_hit_bits"],
+        "inner_dumer": int_modes["mode_B_single_target"]["inner_bitops"],
+        "total_dumer": int_modes["mode_B_single_target"]["log2_bitops"],
+    }
+    # Grid for SDEstimator (0.40..0.68 step 0.02, plus fine internal optima)
     q_sd_set = {round(0.40 + 0.02 * i, 2) for i in range(15)}
-
-    def _eval_internal(mode: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        rows = []
-        for q in q_fine:
-            if math.floor(q * n) < touched:
-                continue
-            rf, cf = _core_fractions(float(c), q)
-            core_m = max(k, round(m * rf))
-            core_n = max(touched, round(n * cf))
-            if mode == "A":
-                dim = core_m - core_n
-                hit = min(0.0, math.log2(L) + _log_comb(math.floor(q * n), touched) - base_comb)
-                extra_cols = 0
-            else:
-                dim = core_m - core_n - d_msg
-                hit = min(0.0, _log_comb(math.floor(q * n), touched) - base_comb)
-                extra_cols = d_msg
-            algebra = math.log2(max(core_m, 1) * max(min(core_m, core_n + extra_cols), 1))
-            if dim <= 0 or core_m <= k:
-                inner = algebra
-            else:
-                inner = dumer_isd_bitops(core_m, dim, k, gauss_model="amortized")["log2_bitops"]
-                if dim <= 64:
-                    inner = min(inner, algebra)
-            tot = _log2_sum(peel_cost, inner) - hit
-            rows.append({
-                "q": q, "core_m": core_m, "core_n": core_n, "dim": dim,
-                "outer_hit_bits": -hit, "inner_dumer": inner, "total_dumer": tot,
-            })
-        best = min(rows, key=lambda r: r["total_dumer"])
-        return best, rows
-
-    best_int_a, _ = _eval_internal("A")
-    best_int_b, _ = _eval_internal("B")
     q_sd_set.add(best_int_a["q"])
     q_sd_set.add(best_int_b["q"])
     q_sd_grid = sorted(q for q in q_sd_set if math.floor(q * n) >= touched)
@@ -792,7 +719,11 @@ def evaluate_full_candidate(
     wires = wire_sizes(n, m, L, k, payload_bytes)
     planted_frac = (L * k) / m
 
-    r1_info = check_r1_density(L, k, m, d_msg, d1_max=16, n_trials=3) if run_r1_check else None
+    r1_theory_density = 0.5 * (1.0 - (1.0 - 15.5 / L) ** k)
+    r1_info = check_r1_density(L, k, m, d_msg, d1_max=16, n_trials=3) if run_r1_check else {
+        "d1_pair": "{15,16}",
+        "theory_density": r1_theory_density,
+    }
 
     out = {
         "label": label,
@@ -999,20 +930,25 @@ def run_dual_lpn_derivation(
     iso_legacy, cat1_legacy_rows = compare_dual_lpn()
     cat1_sq2 = next(r for r in cat1_legacy_rows if r["layout"] == "Square" and r["overlaps"] == 2)
 
-    # 2. Exact repo Category-5 baseline from experiments/cat5_sizing_sweep.py
-    # Uses Static256 projected BER, weight = ceil(256 / 0.85) = 302, side = isqrt(L - 1) + 1
+    # 2. Build both fixed-weight-proxy and security-matched Dual-LPN baselines
     def _build_dual_lpn_row(
-        name: str, security_bits: int, L: int, target_ber: float, two_overlaps: bool = True
+        name: str,
+        security_bits: int,
+        L: int,
+        target_ber: float,
+        *,
+        weight: int,
+        basis: str,
+        decoder: str,
+        target_dfr: str,
+        iso_ref: dict[str, Any] | None = None,
+        two_overlaps: bool = True,
     ) -> dict[str, Any]:
-        weight = math.ceil(security_bits / 0.85)
-        side = math.isqrt(L - 1) + 1
-        n = _minimum_n(target_ber, weight, two_overlaps)
-        m_samples = 2 * n
-        pk_bytes = 32 + (m_samples * side + 7) // 8
-        ct_bytes = (n * side + side * side + 7) // 8
-        actual_ber = dual_lpn_projected_ber(n, weight, two_overlaps)
-        # Check actual ISD work factor of the LPN instance (length 2n, dim n, noise weight)
-        # Note: for n > 100k, SDEstimator on (2n, n, w) with rate 1/2 is well-defined
+        dims = dual_lpn_dimensions(target_ber, L, weight, two_overlaps=two_overlaps)
+        n = dims["n"]
+        m_samples = dims["m_samples"]
+        sq = dims["square"]
+        asym = dims["asymmetric"]
         dumer_int = dumer_isd_bitops(m_samples, n, weight, num_targets=1, gauss_model="amortized")
         a1, t1, m1, _ = run_sd_suite(
             m_samples, n, weight, algo_names=CORE4_ALGOS, bit_complexities=1, timeout_s=timeout_s, pool=pool
@@ -1020,34 +956,48 @@ def run_dual_lpn_derivation(
         a0, t0, m0, _ = run_sd_suite(
             m_samples, n, weight, algo_names=CORE4_ALGOS, bit_complexities=0, timeout_s=timeout_s, pool=pool
         )
-        # Also evaluate single-secret-row (n, n/2? no, C1 = R^T A + E1 has length n, dim? No: A is 2n x n,
-        # so B = A S + E has length 2n, dim n, wt(e) = weight; C1^T = A^T R + E1^T has length n, noise wt = weight,
-        # which is an LPN-like or syndrome decoding instance of length 2n+n? Actually in Alekhnovich/Dual-LPN:
-        # B = A S + E (2n x a, A is 2n x n, S is n x a, E has col weight w) -> SD(2n, n, w)
-        # C1 = R^T A + E1 (b x n, R has row weight w in F_2^{2n}, E1 has row weight w in F_2^n) -> SD(2n + n, n? No: [A^T | I_n] [R; E1] = C1^T, length 3n, dim 2n, weight 2w or per-block (2n, n, w)).
+        ratios = None
+        if iso_ref is not None:
+            iso_pk = iso_ref["wires"]["pk_bytes"]
+            iso_ct = iso_ref["wires"]["ct_bytes"]
+            ratios = {
+                "isograph_pk_bytes": iso_pk,
+                "isograph_ct_bytes": iso_ct,
+                "isograph_ct_bit0": iso_ref["classical"]["ct_bit0"],
+                "square_pk_ratio": sq["pk_bytes"] / iso_pk,
+                "square_ct_ratio": sq["ct_bytes"] / iso_ct,
+                "square_total_ratio": (sq["pk_bytes"] + sq["ct_bytes"]) / (iso_pk + iso_ct),
+                "asymmetric_pk_ratio": asym["pk_bytes"] / iso_pk,
+                "asymmetric_ct_ratio": asym["ct_bytes"] / iso_ct,
+            }
         return {
             "name": name,
+            "basis": basis,
             "security_target_bits": security_bits,
-            "overlaps": 2 if two_overlaps else 1,
+            "outer_decoder": decoder,
+            "target_dfr": target_dfr,
+            "overlaps": dims["overlaps"],
             "L": L,
             "layout": "Square",
-            "a": side,
-            "b": side,
-            "padding_bits": side * side - L,
+            "a": sq["a"],
+            "b": sq["b"],
+            "padding_bits": sq["padding_bits"],
             "n": n,
             "m_samples": m_samples,
+            "weight": weight,
             "weight_proxy": weight,
-            "noise_rate_E": weight / m_samples,
-            "noise_rate_E1": weight / n if two_overlaps else 0.0,
+            "noise_rate_E": dims["noise_rate_E"],
+            "noise_rate_E1": dims["noise_rate_E1"],
             "target_projected_ber": target_ber,
-            "actual_projected_ber": actual_ber,
+            "actual_projected_ber": dims["actual_projected_ber"],
             "pk_formula": "32 + ceil(2*n*a / 8)",
             "ct_formula": "ceil((n*b + a*b) / 8)",
-            "pk_bytes": pk_bytes,
-            "pk_kib": pk_bytes / 1024.0,
-            "ct_bytes": ct_bytes,
-            "ct_kib": ct_bytes / 1024.0,
-            "pk_plus_ct_kib": (pk_bytes + ct_bytes) / 1024.0,
+            "pk_bytes": sq["pk_bytes"],
+            "pk_kib": sq["pk_kib"],
+            "ct_bytes": sq["ct_bytes"],
+            "ct_kib": sq["ct_kib"],
+            "pk_plus_ct_kib": sq["pk_plus_ct_kib"],
+            "asymmetric_layout": asym,
             "sd_2n_n_w_internal_dumer": dumer_int["log2_bitops"],
             "sd_2n_n_w_bit1": t1,
             "sd_2n_n_w_bit1_algo": a1,
@@ -1055,48 +1005,135 @@ def run_dual_lpn_derivation(
             "sd_2n_n_w_bit0": t0,
             "sd_2n_n_w_bit0_algo": a0,
             "sd_2n_n_w_bit0_mem": m0,
+            "reduction_ratios_vs_isograph": ratios,
         }
 
-    # Evaluate SDEstimator on legacy Cat-1 square 2-overlap too
-    cat1_legacy_full = _build_dual_lpn_row(
-        "Cat-1 Legacy (RS(64,16)+Golay(20,8,8), DFR<2^-40)",
-        128,
-        cat1_sq2["encoded_bits"],
-        cat1_sq2["target_marginal_ber"],
-        two_overlaps=True,
-    )
-    cat1_v08_eph = _build_dual_lpn_row(
-        f"Cat-1 Matched to v0.8 Ephemeral ({eph_best['label']})",
+    def _find_security_matched_weight(
+        target_ber: float, target_bit0: float, init_w: int, two_overlaps: bool = True
+    ) -> int:
+        """Smallest weight w such that SDEstimator bit=0 on SD(2n(w), n(w), w) >= target_bit0."""
+        def _eval_w(w_val: int) -> float:
+            n_val = _minimum_n(target_ber, w_val, two_overlaps)
+            _, t0_val, _, _ = run_sd_suite(
+                2 * n_val, n_val, w_val, algo_names=CORE4_ALGOS, bit_complexities=0,
+                timeout_s=timeout_s, pool=pool,
+            )
+            return t0_val
+
+        lo, hi = init_w, init_w
+        if _eval_w(hi) >= target_bit0:
+            while lo > 32 and _eval_w(lo) >= target_bit0:
+                hi = lo
+                lo = max(32, lo - 16)
+        else:
+            while _eval_w(hi) < target_bit0:
+                lo = hi
+                hi += 16
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if _eval_w(mid) >= target_bit0:
+                hi = mid
+            else:
+                lo = mid
+        return hi
+
+    # Security-matched weights (primary baseline)
+    w_match_eph = _find_security_matched_weight(eph_best["dfr"]["p_hyp"], eph_best["classical"]["ct_bit0"], 120)
+    w_match_stat = _find_security_matched_weight(stat_best["dfr"]["p_hyp"], stat_best["classical"]["ct_bit0"], 128)
+    w_match_stat256 = _find_security_matched_weight(stat256["dfr"]["p_hyp"], stat256["classical"]["ct_bit0"], 240)
+
+    cat1_eph_matched = _build_dual_lpn_row(
+        f"Cat-1 Security-Matched to Ephemeral ({eph_best['label']})",
         128,
         eph_best["L"],
         eph_best["dfr"]["p_hyp"],
-        two_overlaps=True,
+        weight=w_match_eph,
+        basis="security_matched",
+        decoder=f"Single RM(1,5)-RS({eph_best['n_out']},22)",
+        target_dfr=f"2^-{eph_best['tier']}",
+        iso_ref=eph_best,
     )
-    cat1_v08_stat = _build_dual_lpn_row(
-        f"Cat-1 Matched to v0.8 Static ({stat_best['label']})",
+    cat1_stat_matched = _build_dual_lpn_row(
+        f"Cat-1 Security-Matched to Static ({stat_best['label']})",
         128,
         stat_best["L"],
         stat_best["dfr"]["p_hyp"],
-        two_overlaps=True,
+        weight=w_match_stat,
+        basis="security_matched",
+        decoder=f"Single RM(1,5)-RS({stat_best['n_out']},22)",
+        target_dfr=f"2^-{stat_best['tier']}",
+        iso_ref=stat_best,
     )
-    cat5_stat256 = _build_dual_lpn_row(
-        f"Cat-5 Matched to Static256 ({stat256['label']})",
+    cat5_stat256_matched = _build_dual_lpn_row(
+        f"Cat-5 Security-Matched to Static256 ({stat256['label']})",
         256,
         stat256["L"],
         stat256["dfr"]["p_hyp"],
-        two_overlaps=True,
+        weight=w_match_stat256,
+        basis="security_matched",
+        decoder="Dual RM(1,5)-RS(60,22)",
+        target_dfr="2^-128",
+        iso_ref=stat256,
+    )
+
+    # Fixed-weight proxy rows (secondary reference: w = ceil(lambda / 0.85))
+    cat1_v08_eph = _build_dual_lpn_row(
+        f"Cat-1 Fixed-Weight Proxy Matched to Ephemeral ({eph_best['label']})",
+        128,
+        eph_best["L"],
+        eph_best["dfr"]["p_hyp"],
+        weight=math.ceil(128 / 0.85),
+        basis="fixed_weight_proxy",
+        decoder=f"Single RM(1,5)-RS({eph_best['n_out']},22)",
+        target_dfr=f"2^-{eph_best['tier']}",
+        iso_ref=eph_best,
+    )
+    cat1_v08_stat = _build_dual_lpn_row(
+        f"Cat-1 Fixed-Weight Proxy Matched to Static ({stat_best['label']})",
+        128,
+        stat_best["L"],
+        stat_best["dfr"]["p_hyp"],
+        weight=math.ceil(128 / 0.85),
+        basis="fixed_weight_proxy",
+        decoder=f"Single RM(1,5)-RS({stat_best['n_out']},22)",
+        target_dfr=f"2^-{stat_best['tier']}",
+        iso_ref=stat_best,
+    )
+    cat5_stat256 = _build_dual_lpn_row(
+        f"Cat-5 Fixed-Weight Proxy Matched to Static256 ({stat256['label']})",
+        256,
+        stat256["L"],
+        stat256["dfr"]["p_hyp"],
+        weight=math.ceil(256 / 0.85),
+        basis="fixed_weight_proxy",
+        decoder="Dual RM(1,5)-RS(60,22)",
+        target_dfr="2^-128",
+        iso_ref=stat256,
+    )
+    cat1_legacy_full = _build_dual_lpn_row(
+        "Cat-1 Legacy Reference (RS(64,16)+Golay(20,8,8), DFR<2^-40)",
+        128,
+        cat1_sq2["encoded_bits"],
+        cat1_sq2["target_marginal_ber"],
+        weight=math.ceil(128 / 0.85),
+        basis="legacy_golay_proxy",
+        decoder="RS(64,16)+Golay(20,8,8)",
+        target_dfr="2^-40",
+        iso_ref=None,
     )
 
     return {
         "source_files": [
-            "python/src/sizing/dual_lpn.py",
-            "python/src/sizing/baselines.py",
-            "experiments/cat5_sizing_sweep.py",
+            "python/isograph/sizing/dual_lpn.py",
+            "python/isograph/sizing/baselines.py",
+            "experiments/baselines.py",
         ],
         "formulas": {
+            "security_matched_weight": "smallest w with SDEstimator bit=0 on SD(2n(w), n(w), w) >= Isograph CT ISD bit=0",
             "weight_proxy": "w = ceil(lambda / 0.85)  (151 for lambda=128, 302 for lambda=256)",
             "matrix_dims": "A in F_2^{(2n) x n}, S in F_2^{n x a}, B = A S + E in F_2^{(2n) x a}, C1 = R^T A + E1 in F_2^{b x n}, C2 = R^T B + M in F_2^{b x a}",
             "square_layout": "a = b = isqrt(L - 1) + 1",
+            "asymmetric_layout": "a = ceil(L / 4), b = 4",
             "overlap_ber_1": "p1(n, w) = Pr[|supp(r) cap supp(e)| is odd] for uniform weight-w subsets of [2n]",
             "overlap_ber_2": "p2(n, w) = p1(2n, w) + p1(n, w) - 2*p1(2n, w)*p1(n, w)",
             "n_selection": "smallest n >= 2w such that p2(n, w) <= target_projected_ber",
@@ -1112,11 +1149,25 @@ def run_dual_lpn_derivation(
             "ct_bytes": iso_legacy["ct_bytes"],
         },
         "legacy_cat1_all_layouts": cat1_legacy_rows,
-        "verified_baselines": [
-            cat1_legacy_full,
+        "security_matched_baselines": [
+            cat1_eph_matched,
+            cat1_stat_matched,
+            cat5_stat256_matched,
+        ],
+        "fixed_weight_proxy_baselines": [
             cat1_v08_eph,
             cat1_v08_stat,
             cat5_stat256,
+            cat1_legacy_full,
+        ],
+        "verified_baselines": [
+            cat1_eph_matched,
+            cat1_stat_matched,
+            cat5_stat256_matched,
+            cat1_v08_eph,
+            cat1_v08_stat,
+            cat5_stat256,
+            cat1_legacy_full,
         ],
     }
 
@@ -1303,6 +1354,7 @@ def main() -> None:
         out_path=Path(args.out),
         require_clean=args.require_clean,
     )
+    update_manifest(Path(args.out).parent)
     print(f"\nDONE in {report['total_wall_clock_s']:.1f}s. JSON written to {out_path}", flush=True)
 
 

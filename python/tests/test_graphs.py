@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 
 from isograph.graphs import (
-    init_column_budget, inject_matched_double_edges, is_connected_nonbipartite, labeled_host,
-    minimum_background_rows, repair_host_girth6,
+    init_column_budget, inject_matched_double_edges, inject_matched_triangles,
+    is_connected_nonbipartite, labeled_host,
+    minimum_background_rows, repair_host_girth, repair_host_girth6,
     sample_d_regular_host, sample_degree_matched_biadjacency,
 )
 
@@ -71,6 +72,26 @@ def test_double_edge_matching_preserves_degrees():
     counts = Counter(matched)
     assert max(counts.values()) == 2
     assert sum(count == 2 for count in counts.values()) == 3
+
+
+def test_triangle_injection_adds_exact_triangles_and_preserves_double_edges():
+    rng = np.random.default_rng(29)
+    k = 112
+    edges = sample_d_regular_host(k, 3, rng, batch_proposals=True)
+    edges = repair_host_girth(edges, k, 8, rng, max_steps=2400)
+    edges = inject_matched_double_edges(edges, k, 2, rng)
+    matched = inject_matched_triangles(edges, k, rng, lam_triangles=0.0, target_triangles=3)
+    assert len(matched) == 3 * k // 2
+    assert np.array_equal(np.bincount(np.ravel(matched)), np.full(k, 3))
+    counts = Counter(matched)
+    assert max(counts.values()) == 2
+    assert sum(count == 2 for count in counts.values()) == 2
+    adj = [set() for _ in range(k)]
+    for u, v in counts:
+        adj[u].add(v)
+        adj[v].add(u)
+    triangles = sum(len(adj[u] & adj[v]) for u, v in counts) // 3
+    assert triangles == 3
 
 
 def test_host_guard_checks_both_odd_cycles_and_connectivity():
