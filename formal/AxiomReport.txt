@@ -1,17 +1,40 @@
+'Isograph.berlekampMassey_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.berlekampMassey_length_update' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.berlekampMassey_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.berlekamp_guard_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.bernProb_eq_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.bernProb_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.bernoulli_parity_character_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.bernoulli_xor_piling_up' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.binom2_eq_choose' depends on axioms: [propext]
 'Isograph.binom3_eq_choose' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.bipartite_has_nonzero_real_left_kernel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.bounded_distance_iff_radius' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.card_WeightSet' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.connected_f2_left_kernel_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.connected_f2_left_kernel_trivial' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.connected_nonbipartite_real_left_kernel_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.constant_weight_vr1_even_kernel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.ctBitU64_spec' depends on axioms: [propext, Quot.sound]
 'Isograph.ctIsZeroU8_spec' depends on axioms: [propext, Quot.sound]
 'Isograph.ctMaskU8_spec' depends on axioms: [propext, Quot.sound]
+'Isograph.dual_block_dfr' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.efPos_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.eliasFano_injective' depends on axioms: [propext, Quot.sound]
+'Isograph.finite_product_pushforward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.fixed_weight_tilted_dfr_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floydStepMass_rust' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_distinct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_draw_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_in_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_mulShift192_event_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_mulShift192_tv_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floyd_uniform_probability' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.forney_formula_char2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.fwht32_hamming_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.fwht32_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.gf64Equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.gf64Equiv_apply' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.gf64_add_xor' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -21,17 +44,75 @@
 'Isograph.gfInvCt_zero' depends on axioms: [propext, Quot.sound]
 'Isograph.gfMulCt_agrees_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.instFactIrreduciblePolynomialZModOfNatNatPrimPoly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.joined192_lt' depends on axioms: [propext, Quot.sound]
 'Isograph.lexRankEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.lexRank_lexUnrank' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.lexRank_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.lexRank_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mem_WeightSet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192On_limbs' depends on axioms: [propext, Quot.sound]
+'Isograph.mulShift192_eq' depends on axioms: [propext, Quot.sound]
+'Isograph.mulShift192_fiber_balanced' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192_fiber_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192_lt' depends on axioms: [propext, Quot.sound]
+'Isograph.mulShift192_mass_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192_no_overflow' depends on axioms: [propext, Quot.sound]
+'Isograph.mulShift192_tv_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.primPoly_irreducible' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.primPoly_span_maximal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.projection_bernoulli_law' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.projection_cancels_mask' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmCost_le_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmDist_eq_weight_xor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmMask_getLsbD' depends on axioms: [propext, Quot.sound]
+'Isograph.rmMask_min_dist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmMask_pair_dist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmMask_rust_bit' depends on axioms: [propext, Quot.sound]
+'Isograph.rmMask_weight_enumerator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmMask_xor' depends on axioms: [propext, Quot.sound]
+'Isograph.rmSignedSymbol_score' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_balls_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_channel_coset' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_channel_prob_coset' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_cost_coset' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_cost_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_decode_exact_on_ball' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_error_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rm_weight_term_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsConcreteDecoder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsConcreteDecoder_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsConcreteDecoder_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEncodeSystematic_data' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEncodeSystematic_isCodeword' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEncodeSystematic_padOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsPoint_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsPoint_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsTheta_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsTheta_pow_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsTrinomialTail_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsTrinomialTail_quantized_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_codeword_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_concatenated_decode_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_concrete_projected_failure_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_dual_fixed_weight_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_erase_syndrome_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_fixed_weight_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_inner_radius' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_key_equation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_locator_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_min_dist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rs_projected_failure_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.selectU8_ctMaskU8' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.selectU8_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.single_projection_quadratic_wall_alg' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.single_projection_quadratic_wall_log' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.spreadness_bernoulli' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.spreadness_fixed_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.tv_event_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.tv_prod_le_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.tv_pushforward_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.worst_case_correctness_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.worst_case_dual_block_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.allBytes' depends on axioms: [propext]
 '_private.Formal.FieldCT.0.Isograph.bitCoeff_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.bitFlag_xor' depends on axioms: [propext, Quot.sound]
@@ -59,12 +140,121 @@
 '_private.Formal.FieldCT.0.Isograph.xor_lt' depends on axioms: [propext, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.xtime_bits' depends on axioms: [propext, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.xtime_lt' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.card_floyd_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.carry_chain' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.carry_le' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.finiteUniform_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_tv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWeightWord_eq_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_uniform_pushforward' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.limb_intermediate_lt' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192Range_pos' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_high' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_total' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift_fiber_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.nat_ceilDiv_add_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.product_mass_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.tv_pair_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.uniform_mass_total' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.incidence_vecMul_apply' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Formal.Projection.0.Isograph.parityChar_add' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.Projection.0.Isograph.parityChar_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.Projection.0.Isograph.parity_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.Projection.0.Isograph.projection_bernoulli_layout' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 '_private.Formal.Projection.0.Isograph.sum_zmod_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.bitExpectation_parameter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.bitExpectation_succ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.bitWeight_word' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.butterfly_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.fin64_toBitVec_xor' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.fin64_xor_cancel' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.fwht32_delta' depends on axioms: [propext]
+'_private.Formal.RMCodec.0.Isograph.rmCost_zero_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmDist_xor_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmLift_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmLift_frequency' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_zero' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmSign' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_non_success_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_wrong_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_cmul_degree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_length_jump' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_shift_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_shift_degree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_update_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.chienRoots_locator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.encodeByte_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rmChannelProb_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rmCost_hardDecision' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rm_block_mass_normalized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rm_blocks_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rm_cost_mass_normalized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rm_noise_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rm_outcome_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsCostExpectation_parameter' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsCostExpectation_succ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_congr' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_exp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsErrors_notMem_erase' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsEvaluator_degree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsForneyCorrect_complete' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsHardDecision_some' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsLocator_coeff_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsLocator_eval_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsLocator_extract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsLocator_natDegree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsModifiedSyndromes_exp' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsNoiseWord_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsNoiseWord_bits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsParityMatrix_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols_pad' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsSyndromePoly_codeword' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsSyndromePoly_geom' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_dual_labelled_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_exp_vandermonde' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.syndromeSeries_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.thetaBytePow_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.choose2_succ' depends on axioms: [propext]
 '_private.Formal.WireCodec.0.Isograph.choose3_succ' does not depend on any axioms
 '_private.Formal.WireCodec.0.Isograph.dual_lt_next' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -72,7 +262,25 @@
 '_private.Formal.WireCodec.0.Isograph.largestAtMost_spec' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.reflected_order' depends on axioms: [propext, Classical.choice, Quot.sound]
 'AdjoinRoot.powerBasis'.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Equiv.curry.eq_1' depends on axioms: [Quot.sound]
+'Equiv.prodCongr.eq_1' depends on axioms: [propext, Quot.sound]
+'Equiv.sumArrowEquivProdArrow.eq_1' depends on axioms: [Quot.sound]
+'Fin.consEquiv.eq_1' depends on axioms: [propext, Quot.sound]
+'Isograph.BoundedRSDecoder.complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BoundedRSDecoder.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.IsConnection.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.Walk.brecOn' does not depend on any axioms
+'Isograph.bipolar.eq_1' depends on axioms: [propext]
+'Isograph.bmPrefix.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.bmPrefix.eq_2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.bmStep.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.butterfly._proof_1' depends on axioms: [propext]
+'Isograph.chienRoots.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floydDrawMass.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floydStepMass.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.floydStepMass_rust._proof_2' depends on axioms: [propext, Quot.sound]
+'Isograph.floydStepMass_rust._proof_4' depends on axioms: [propext, Quot.sound]
+'Isograph.fwht32.eq_1' depends on axioms: [propext]
 'Isograph.incidenceMatrix.eq_1' does not depend on any axioms
 'Isograph.instFieldGF64Quot._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.instFieldGF64Quot._proof_10' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -87,10 +295,58 @@
 'Isograph.instFieldGF64Quot._proof_7' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.instFieldGF64Quot._proof_8' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.instFieldGF64Quot._proof_9' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.instFintypeBitVec_formal._proof_1' depends on axioms: [propext]
+'Isograph.instFintypeBitVec_formal._proof_2' does not depend on any axioms
+'Isograph.instFintypeFloydDraws._proof_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.instFintypeFloydDraws._proof_6' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.instLinearOrderStrictTriple._proof_1' depends on axioms: [Quot.sound]
+'Isograph.mem_WeightSet._simp_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192Fiber.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192Mass.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.mulShift192On.congr_simp' depends on axioms: [propext]
 'Isograph.primPoly.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmBit.eq_1' depends on axioms: [propext, Quot.sound]
+'Isograph.rmBits.eq_1' depends on axioms: [propext]
+'Isograph.rmCost.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmDist.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rmLift._proof_3' depends on axioms: [propext, Quot.sound]
+'Isograph.rmSignedSymbol.eq_1' depends on axioms: [propext, Quot.sound]
+'Isograph.rmWeight.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsConcreteDecoder._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsConcreteDecoder.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsDataSyndrome.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsDecodeConcrete._proof_1' does not depend on any axioms
+'Isograph.rsDecodeConcrete.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEncodeSystematic.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEncodeSystematic_data._proof_2' depends on axioms: [propext, Quot.sound]
+'Isograph.rsEraseFold.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEraseFold.eq_2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsErrors.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsEvaluator.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsFactor.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsForneyCorrect.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsInnerErasures.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsInnerReceived.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsLocator.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsPadOK._proof_2' depends on axioms: [propext, Quot.sound]
+'Isograph.rsPadOK.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsParityMatrix.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsPayloadBit._proof_2' depends on axioms: [propext, Quot.sound]
+'Isograph.rsPayloadBit.eq_1' depends on axioms: [propext, Quot.sound]
+'Isograph.rsRMOutcome._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsSyndrome.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsSyndromePoly.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsSystematicLayout._proof_2' depends on axioms: [propext, Quot.sound]
+'Isograph.rsSystematicLayout.congr_simp' depends on axioms: [propext, Quot.sound]
+'Isograph.rsTrinomialTail._proof_1' depends on axioms: [propext]
+'Isograph.rsTrinomialTail.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.rsZeroErasures.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.selectU8.eq_1' depends on axioms: [propext, Quot.sound]
 'Isograph.tripleKey.eq_1' depends on axioms: [Quot.sound]
+'Isograph.wordBitsEquiv._proof_1' depends on axioms: [propext, Quot.sound]
+'Isograph.wordBitsEquiv._proof_2' depends on axioms: [propext, Quot.sound]
+'Isograph.zmodBit._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.zmodBit._proof_2' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.berlekamp_guard_equiv._proof_1_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -114,21 +370,383 @@
 '_private.Formal.FieldCT.0.Isograph.high_bits_zero._proof_1_1' depends on axioms: [propext]
 '_private.Formal.FieldCT.0.Isograph.mask_zero_iff._proof_1_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.ofByte._proof_1' depends on axioms: [propext]
+'_private.Formal.FieldCT.0.Isograph.ofByte.congr_simp' depends on axioms: [propext]
 '_private.Formal.FieldCT.0.Isograph.ofCoeff.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.primPoly_irreducible._simp_1_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.quotientBasis.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.FieldCT.0.Isograph.xtime_bits._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_2' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_3' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_4' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_5' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_6' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.binarySupport.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.carry.eq_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.carry_le._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.carry_le._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.carry_le._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.ctBitU64_spec._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.finitePushforward.eq_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.finiteTV._proof_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.finiteTV.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.finiteUniform.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd.eq_2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total._simp_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_5' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_7' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_6' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_7' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_8' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_9' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_10' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_11' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_5' does not depend on any axioms
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_6' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_7' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_8' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_9' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass._proof_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass.eq_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass._proof_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_rust._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_rust._proof_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_total._simp_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydStepMass_total._simp_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWeightWord._proof_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWeightWord_eq_iff._simp_1_2' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.floydWordValue.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support._simp_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support._simp_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support._simp_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_distinct._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_inv._proof_1_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_inv._proof_1_4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_inv._proof_1_5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_uniform._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.floyd_uniform._proof_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.joined192_lt._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.limb_intermediate_lt._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.limb_intermediate_lt._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192.eq_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192Fiber.eq_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192Mass.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192On._proof_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192On.eq_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192Range.eq_1' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192RustOn._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_balanced._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_balanced._proof_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_high._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._proof_1_12' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_10' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_4' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_5' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_6' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_7' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_8' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_9' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift_fiber_iff._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.mulShift_fiber_iff._simp_1_2' depends on axioms: [propext]
+'_private.Formal.FixedWeight.0.Isograph.nat_ceilDiv_add_mul._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.tv_pair_le._simp_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.tv_pair_le._simp_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.FixedWeight.0.Isograph.tv_pushforward_le._simp_1_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.Walk.alternates' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.Walk.values_eq' does not depend on any axioms
 '_private.Formal.GraphKernel.0.Isograph.connected_nonbipartite_real_left_kernel_zero._proof_1_1' depends on axioms: [propext,
  Quot.sound]
+'_private.Formal.Projection.0.Isograph.WeightSet._proof_1' depends on axioms: [propext]
+'_private.Formal.Projection.0.Isograph.WeightSet.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.Projection.0.Isograph.bernProb.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.Projection.0.Isograph.bernWeight.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.Projection.0.Isograph.bernoulli_parity_character_sum._simp_1_2' depends on axioms: [propext,
  Quot.sound]
+'_private.Formal.Projection.0.Isograph.binarySupport.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.Projection.0.Isograph.finite_product_pushforward._simp_1_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.Projection.0.Isograph.parityChar.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.Projection.0.Isograph.projection_bernoulli_layout._simp_1_5' depends on axioms: [propext, Quot.sound]
+'_private.Formal.Projection.0.Isograph.projection_bernoulli_layout._simp_1_6' depends on axioms: [propext, Quot.sound]
+'_private.Formal.Projection.0.Isograph.spreadness_fixed_weight._simp_1_1' depends on axioms: [propext]
+'_private.Formal.RMCodec.0.Isograph.bitExpectation.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.bitWeight.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.delta.eq_1' does not depend on any axioms
+'_private.Formal.RMCodec.0.Isograph.fwht32_delta._proof_1_1' depends on axioms: [propext]
+'_private.Formal.RMCodec.0.Isograph.fwht32_hamming_identity._simp_1_1' does not depend on any axioms
+'_private.Formal.RMCodec.0.Isograph.fwht32_hamming_identity._simp_1_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmLift._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmLift._proof_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_rust_bit._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_weight._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_weight._simp_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_weight_enumerator._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmMask_zero._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rmSign._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_balls_disjoint._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_cost_monotone._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_cost_monotone._simp_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_cost_monotone._simp_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_6' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_non_success_tail._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_weight_term_monotone._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_weight_term_monotone._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_weight_term_monotone._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_wrong_weight._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RMCodec.0.Isograph.rm_wrong_weight._proof_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_exact._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_exact._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_exact._simp_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_length_update._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_length_update._proof_1_5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_10' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_11' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_12' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_13' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_14' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_15' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_16' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_17' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_7' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_8' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_9' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp._proof_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish._proof_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_length_jump._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_length_jump._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bm_length_jump._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.bounded_distance_iff_radius._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsConcreteDecoder_complete._proof_1_3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsConcreteDecoder_complete._proof_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsCostExpectation.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsEncodeSystematic_data._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_congr._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_congr._proof_1_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_ne_zero._simp_1_2' depends on axioms: [propext]
+'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_self._simp_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsGeom.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsModifiedSyndromes_exp._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPadOK._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPayloadBit._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols_pad._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols_pad._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPoint_injective._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsPoint_injective._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsSystematicLayout._proof_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_2' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_5' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rsTrinomialTail_monotone._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_dual_labelled_tail._simp_1_3' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_dual_labelled_tail._simp_1_4' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_inner_radius._simp_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_inner_radius._simp_1_5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_inner_radius._simp_1_6' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_key_equation._proof_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._proof_1_7' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_1' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_3' depends on axioms: [propext]
+'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_4' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_5' depends on axioms: [propext]
+'_private.Formal.RSDecoder.0.Isograph.rs_min_dist._proof_1_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.rs_projected_failure_eq._simp_1_1' depends on axioms: [propext]
+'_private.Formal.RSDecoder.0.Isograph.syndromeSeries_coeff._simp_1_1' depends on axioms: [propext]
+'_private.Formal.RSDecoder.0.Isograph.syndromeSeries_coeff._simp_1_2' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.thetaBytePow.eq_1' depends on axioms: [propext, Quot.sound]
+'_private.Formal.RSDecoder.0.Isograph.thetaBytePow.eq_2' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.binom3_eq_choose._proof_1_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.decodeDual._proof_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.decodeDual._proof_10' depends on axioms: [propext, Quot.sound]
@@ -188,8 +806,16 @@
  Classical.choice,
  Quot.sound]
 '_private.Formal.WireCodec.0.PSigma.casesOn._arg_pusher' does not depend on any axioms
+'Isograph.BMState.mk.inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BMState.mk.injEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BMState.mk.sizeOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BoundedRSDecoder.mk.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BoundedRSDecoder.mk.inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BoundedRSDecoder.mk.injEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Isograph.BoundedRSDecoder.mk.sizeOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.Walk.alternates._proof_1_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.Walk.alternates._proof_1_2' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.largestAtMost._unary._proof_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.largestAtMost._unary._proof_2' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.largestAtMost._unary.eq_def' depends on axioms: [propext, Quot.sound]
+Audited 627 theorems and lemmas across 8 modules.
