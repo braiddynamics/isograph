@@ -11,6 +11,8 @@ agent-tasks/
 target/
 /rust/target/
 /rust/Cargo.lock
+/rust/fuzz/target/
+/rust/fuzz/artifacts/
 formal/.lake/
 *.enc
 *.priv

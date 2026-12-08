@@ -1,0 +1,52 @@
+[package]
+name = "isograph-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.isograph]
+path = ".."
+features = ["hazmat"]
+
+[workspace]
+
+[[bin]]
+name = "fuzz_isog"
+path = "fuzz_targets/fuzz_isog.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_isgs"
+path = "fuzz_targets/fuzz_isgs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_isgk"
+path = "fuzz_targets/fuzz_isgk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_decrypt_decaps"
+path = "fuzz_targets/fuzz_decrypt_decaps.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_codec_decode"
+path = "fuzz_targets/fuzz_codec_decode.rs"
+test = false
+doc = false
+bench = false

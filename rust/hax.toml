@@ -1,0 +1,34 @@
+[tools]
+# Note: v4.36.0 Lean backend uses pereq-dev/aeneas@cfd79c8dfbf5c40cce1fb0bcf0cd0698ba648139
+aeneas = "build-2b9e3ea"
+charon = "nightly-2026.10.31"
+
+[versions]
+lean = "leanprover/lean4:v4.36.0"
+hax-lean-lib = "v0.3.44"
+
+[scenario.isograph-core]
+backend = "lean"
+output-dir = "../formal"
+no-default-features = true
+include = [
+  "isograph::codec::ct_mask_u8",
+  "isograph::codec::ct_is_zero_u8",
+  "isograph::codec::select_u8",
+  "isograph::codec::select_usize",
+  "isograph::codec::ct_lt_bit",
+  "isograph::codec::gf_mul_ct",
+  "isograph::codec::gf_inv_ct",
+  "isograph::codec::rm_decode",
+  "isograph::wire::binom2",
+  "isograph::wire::binom3",
+  "isograph::wire::lex_rank",
+  "isograph::wire::lex_unrank",
+  "isograph::wire::largest_at_most",
+  "isograph::pke::mul_shift_192",
+  "isograph::pke::ct_bit_u64",
+  "isograph::pke::ct_eq_u32_mask",
+  "isograph::pke::ct_eq_u32_mask_u32",
+  "isograph::pke::select_u32",
+  "isograph::kem::ct_equal_ct",
+]

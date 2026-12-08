@@ -22,3 +22,12 @@ jobs:
       - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --all-features -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --release --no-default-features
       - run: cargo test --manifest-path rust/Cargo.toml --release --all-features
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          cargo-lock: rust/Cargo.lock
