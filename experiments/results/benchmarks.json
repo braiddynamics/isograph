@@ -1,0 +1,278 @@
+{
+  "meta": {
+    "experiment": "benchmarks",
+    "preset_version": "0.8",
+    "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
+    "git_dirty": true,
+    "timestamp_utc": "2026-12-09T02:27:04.857397+00:00",
+    "host": {
+      "os": "Windows 11 (AMD64)",
+      "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+      "cores": 12
+    },
+    "toolchain": {
+      "python": "3.13.1",
+      "cryptographic_estimators": null,
+      "rustc": "1.100.1",
+      "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
+    },
+    "command": "python C:\\code\\isograph\\experiments\\benchmarks.py --bench",
+    "seeds": []
+  },
+  "data": {
+    "bench": {
+      "command": "cargo run --release --manifest-path C:\\code\\isograph\\rust\\Cargo.toml --features hazmat --example bench",
+      "returncode": 0,
+      "stdout": "\n## ephemeral preset  n=46382 m=185528 k=112 L=1408 pk=702236 ct=23191\n| Operation | Trials | Median | Min |\n| :--- | ---: | ---: | ---: |\n| `keygen` | 10 | 384.988 ms | 378.483 ms |\n| `PublicKey::to_bytes` | 10 | 3.035 ms | \u2014 |\n| `PublicKey::from_bytes` | 10 | 24.048 ms | \u2014 |\n| `compile_sender_cache` | 10 | 125.935 ms | \u2014 |\n| `kem::encaps cold` | 30 | 98.706 ms | 93.597 ms |\n| `kem::encaps cached` | 30 | 1.721 ms | 1.691 ms |\n| `kem::decaps cold` | 100 | 100.857 ms | \u2014 |\n| `kem::decaps cached` | 100 | 4.028 ms | \u2014 |\n| `pke::decrypt_ct` | 100 | 2.240 ms | \u2014 |\n\n## static preset  n=59032 m=236128 k=112 L=1792 pk=915770 ct=29516\n| Operation | Trials | Median | Min |\n| :--- | ---: | ---: | ---: |\n| `keygen` | 10 | 553.705 ms | 542.844 ms |\n| `PublicKey::to_bytes` | 10 | 3.530 ms | \u2014 |\n| `PublicKey::from_bytes` | 10 | 28.303 ms | \u2014 |\n| `compile_sender_cache` | 10 | 163.301 ms | \u2014 |\n| `kem::encaps cold` | 30 | 160.075 ms | 153.705 ms |\n| `kem::encaps cached` | 30 | 2.297 ms | 2.268 ms |\n| `kem::decaps cold` | 100 | 164.084 ms | \u2014 |\n| `kem::decaps cached` | 100 | 5.867 ms | \u2014 |\n| `pke::decrypt_ct` | 100 | 3.549 ms | \u2014 |\n\n## static256 preset  n=221366 m=885464 k=196 L=3840 pk=3887449 ct=110683\n| Operation | Trials | Median | Min |\n| :--- | ---: | ---: | ---: |\n| `keygen` | 10 | 2.481 s | 2.463 s |\n| `PublicKey::to_bytes` | 10 | 12.935 ms | \u2014 |\n| `PublicKey::from_bytes` | 10 | 114.621 ms | \u2014 |\n| `compile_sender_cache` | 10 | 769.924 ms | \u2014 |\n| `kem::encaps cold` | 30 | 747.420 ms | 735.923 ms |\n| `kem::encaps cached` | 30 | 13.509 ms | 13.180 ms |\n| `kem::decaps cold` | 100 | 792.183 ms | \u2014 |\n| `kem::decaps cached` | 100 | 61.248 ms | \u2014 |\n| `pke::decrypt_ct` | 100 | 26.996 ms | \u2014 |\n",
+      "stderr": "   Compiling isograph v0.8.0 (C:\\code\\isograph\\rust)\n    Finished `release` profile [optimized] target(s) in 0.97s\n     Running `rust\\target\\release\\examples\\bench.exe`\n",
+      "host": {
+        "os": "Windows 11 (AMD64)",
+        "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+        "cores": 12
+      },
+      "toolchain": {
+        "python": "3.13.1",
+        "cryptographic_estimators": null,
+        "rustc": "1.100.1",
+        "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
+      },
+      "timestamp_utc": "2026-12-09T02:27:04.783044+00:00",
+      "parsed_presets": {
+        "ephemeral": {
+          "preset": "ephemeral",
+          "n": 46382,
+          "m": 185528,
+          "k": 112,
+          "l": 1408,
+          "pk_bytes": 702236,
+          "ct_bytes": 23191,
+          "payload_bytes": 16,
+          "sender_cache_bytes": 2968448,
+          "sender_cache_mib": 2.831,
+          "seed": 101,
+          "operations": {
+            "keygen": {
+              "trials": 10,
+              "median_str": "384.988 ms",
+              "median_ms": 384.988,
+              "min_str": "378.483 ms",
+              "min_ms": 378.483
+            },
+            "PublicKey::to_bytes": {
+              "trials": 10,
+              "median_str": "3.035 ms",
+              "median_ms": 3.035,
+              "min_str": null,
+              "min_ms": null
+            },
+            "PublicKey::from_bytes": {
+              "trials": 10,
+              "median_str": "24.048 ms",
+              "median_ms": 24.048,
+              "min_str": null,
+              "min_ms": null
+            },
+            "compile_sender_cache": {
+              "trials": 10,
+              "median_str": "125.935 ms",
+              "median_ms": 125.935,
+              "min_str": null,
+              "min_ms": null
+            },
+            "kem::encaps cold": {
+              "trials": 30,
+              "median_str": "98.706 ms",
+              "median_ms": 98.706,
+              "min_str": "93.597 ms",
+              "min_ms": 93.597
+            },
+            "kem::encaps cached": {
+              "trials": 30,
+              "median_str": "1.721 ms",
+              "median_ms": 1.721,
+              "min_str": "1.691 ms",
+              "min_ms": 1.691
+            },
+            "kem::decaps cold": {
+              "trials": 100,
+              "median_str": "100.857 ms",
+              "median_ms": 100.857,
+              "min_str": null,
+              "min_ms": null
+            },
+            "kem::decaps cached": {
+              "trials": 100,
+              "median_str": "4.028 ms",
+              "median_ms": 4.028,
+              "min_str": null,
+              "min_ms": null
+            },
+            "pke::decrypt_ct": {
+              "trials": 100,
+              "median_str": "2.240 ms",
+              "median_ms": 2.24,
+              "min_str": null,
+              "min_ms": null
+            }
+          }
+        },
+        "static": {
+          "preset": "static",
+          "n": 59032,
+          "m": 236128,
+          "k": 112,
+          "l": 1792,
+          "pk_bytes": 915770,
+          "ct_bytes": 29516,
+          "payload_bytes": 16,
+          "sender_cache_bytes": 3778048,
+          "sender_cache_mib": 3.603,
+          "seed": 101,
+          "operations": {
+            "keygen": {
+              "trials": 10,
+              "median_str": "553.705 ms",
+              "median_ms": 553.705,
+              "min_str": "542.844 ms",
+              "min_ms": 542.844
+            },
+            "PublicKey::to_bytes": {
+              "trials": 10,
+              "median_str": "3.530 ms",
+              "median_ms": 3.53,
+              "min_str": null,
+              "min_ms": null
+            },
+            "PublicKey::from_bytes": {
+              "trials": 10,
+              "median_str": "28.303 ms",
+              "median_ms": 28.303,
+              "min_str": null,
+              "min_ms": null
+            },
+            "compile_sender_cache": {
+              "trials": 10,
+              "median_str": "163.301 ms",
+              "median_ms": 163.301,
+              "min_str": null,
+              "min_ms": null
+            },
+            "kem::encaps cold": {
+              "trials": 30,
+              "median_str": "160.075 ms",
+              "median_ms": 160.075,
+              "min_str": "153.705 ms",
+              "min_ms": 153.705
+            },
+            "kem::encaps cached": {
+              "trials": 30,
+              "median_str": "2.297 ms",
+              "median_ms": 2.297,
+              "min_str": "2.268 ms",
+              "min_ms": 2.268
+            },
+            "kem::decaps cold": {
+              "trials": 100,
+              "median_str": "164.084 ms",
+              "median_ms": 164.084,
+              "min_str": null,
+              "min_ms": null
+            },
+            "kem::decaps cached": {
+              "trials": 100,
+              "median_str": "5.867 ms",
+              "median_ms": 5.867,
+              "min_str": null,
+              "min_ms": null
+            },
+            "pke::decrypt_ct": {
+              "trials": 100,
+              "median_str": "3.549 ms",
+              "median_ms": 3.549,
+              "min_str": null,
+              "min_ms": null
+            }
+          }
+        },
+        "static256": {
+          "preset": "static256",
+          "n": 221366,
+          "m": 885464,
+          "k": 196,
+          "l": 3840,
+          "pk_bytes": 3887449,
+          "ct_bytes": 110683,
+          "payload_bytes": 32,
+          "sender_cache_bytes": 28334848,
+          "sender_cache_mib": 27.022,
+          "seed": 101,
+          "operations": {
+            "keygen": {
+              "trials": 10,
+              "median_str": "2.481 s",
+              "median_ms": 2481.0,
+              "min_str": "2.463 s",
+              "min_ms": 2463.0
+            },
+            "PublicKey::to_bytes": {
+              "trials": 10,
+              "median_str": "12.935 ms",
+              "median_ms": 12.935,
+              "min_str": null,
+              "min_ms": null
+            },
+            "PublicKey::from_bytes": {
+              "trials": 10,
+              "median_str": "114.621 ms",
+              "median_ms": 114.621,
+              "min_str": null,
+              "min_ms": null
+            },
+            "compile_sender_cache": {
+              "trials": 10,
+              "median_str": "769.924 ms",
+              "median_ms": 769.924,
+              "min_str": null,
+              "min_ms": null
+            },
+            "kem::encaps cold": {
+              "trials": 30,
+              "median_str": "747.420 ms",
+              "median_ms": 747.42,
+              "min_str": "735.923 ms",
+              "min_ms": 735.923
+            },
+            "kem::encaps cached": {
+              "trials": 30,
+              "median_str": "13.509 ms",
+              "median_ms": 13.509,
+              "min_str": "13.180 ms",
+              "min_ms": 13.18
+            },
+            "kem::decaps cold": {
+              "trials": 100,
+              "median_str": "792.183 ms",
+              "median_ms": 792.183,
+              "min_str": null,
+              "min_ms": null
+            },
+            "kem::decaps cached": {
+              "trials": 100,
+              "median_str": "61.248 ms",
+              "median_ms": 61.248,
+              "min_str": null,
+              "min_ms": null
+            },
+            "pke::decrypt_ct": {
+              "trials": 100,
+              "median_str": "26.996 ms",
+              "median_ms": 26.996,
+              "min_str": null,
+              "min_ms": null
+            }
+          }
+        }
+      }
+    }
+  }
+}

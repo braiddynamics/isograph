@@ -1,0 +1,75 @@
+==6385== Memcheck, a memory error detector
+==6385== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==6385== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==6385== Command: rust/target/release/examples/ct_valgrind
+==6385== 
+=== Valgrind Timecop Audit: Ephemeral ===
+  [Ephemeral] high-noise boundary ciphertext corrections = 15
+  [PASS] Ephemeral pke::encrypt_seeded (cold)
+  [PASS] Ephemeral pke::encrypt_seeded (cached)
+  [PASS] Ephemeral pke::decrypt_ct (noiseless)
+  [PASS] Ephemeral pke::decrypt_ct (normal-noisy)
+  [PASS] Ephemeral pke::decrypt_ct (high-noise-boundary)
+  [PASS] Ephemeral pke::decrypt_ct (uncorrectable-garbage)
+  [PASS] Ephemeral kem::encaps_seeded_with_hash (cold)
+  [PASS] Ephemeral kem::encaps_seeded_with_hash (cached)
+  [PASS] Ephemeral kem::decaps (cold, valid)
+  [PASS] Ephemeral kem::decaps (cold, 1-bit-flipped)
+  [PASS] Ephemeral kem::decaps (cold, random-garbage)
+  [PASS] Ephemeral kem::decaps (cold, truncated)
+  [PASS] Ephemeral kem::decaps (cached, valid)
+  [PASS] Ephemeral kem::decaps (cached, 1-bit-flipped)
+  [PASS] Ephemeral kem::decaps (cached, random-garbage)
+  [PASS] Ephemeral kem::decaps (cached, truncated)
+=== Valgrind Timecop Audit: Static ===
+  [Static] high-noise boundary ciphertext corrections = 18
+  [PASS] Static pke::encrypt_seeded (cold)
+  [PASS] Static pke::encrypt_seeded (cached)
+  [PASS] Static pke::decrypt_ct (noiseless)
+  [PASS] Static pke::decrypt_ct (normal-noisy)
+  [PASS] Static pke::decrypt_ct (high-noise-boundary)
+  [PASS] Static pke::decrypt_ct (uncorrectable-garbage)
+  [PASS] Static kem::encaps_seeded_with_hash (cold)
+  [PASS] Static kem::encaps_seeded_with_hash (cached)
+  [PASS] Static kem::decaps (cold, valid)
+  [PASS] Static kem::decaps (cold, 1-bit-flipped)
+  [PASS] Static kem::decaps (cold, random-garbage)
+  [PASS] Static kem::decaps (cold, truncated)
+  [PASS] Static kem::decaps (cached, valid)
+  [PASS] Static kem::decaps (cached, 1-bit-flipped)
+  [PASS] Static kem::decaps (cached, random-garbage)
+  [PASS] Static kem::decaps (cached, truncated)
+=== Valgrind Timecop Audit: Static256 ===
+  [Static256] high-noise boundary ciphertext corrections = 39
+  [PASS] Static256 pke::encrypt_seeded (cold)
+  [PASS] Static256 pke::encrypt_seeded (cached)
+  [PASS] Static256 pke::decrypt_ct (noiseless)
+  [PASS] Static256 pke::decrypt_ct (normal-noisy)
+  [PASS] Static256 pke::decrypt_ct (high-noise-boundary)
+  [PASS] Static256 pke::decrypt_ct (uncorrectable-garbage)
+  [PASS] Static256 kem::encaps_seeded_with_hash (cold)
+  [PASS] Static256 kem::encaps_seeded_with_hash (cached)
+  [PASS] Static256 kem::decaps (cold, valid)
+  [PASS] Static256 kem::decaps (cold, 1-bit-flipped)
+  [PASS] Static256 kem::decaps (cold, random-garbage)
+  [PASS] Static256 kem::decaps (cold, truncated)
+  [PASS] Static256 kem::decaps (cached, valid)
+  [PASS] Static256 kem::decaps (cached, 1-bit-flipped)
+  [PASS] Static256 kem::decaps (cached, random-garbage)
+  [PASS] Static256 kem::decaps (cached, truncated)
+All 48 Valgrind Timecop checks completed.
+==6385== 
+==6385== HEAP SUMMARY:
+==6385==     in use at exit: 65,452 bytes in 121 blocks
+==6385==   total heap usage: 1,290,332 allocs, 1,290,211 frees, 743,920,164 bytes allocated
+==6385== 
+==6385== LEAK SUMMARY:
+==6385==    definitely lost: 0 bytes in 0 blocks
+==6385==    indirectly lost: 0 bytes in 0 blocks
+==6385==      possibly lost: 2,432 bytes in 8 blocks
+==6385==    still reachable: 63,020 bytes in 113 blocks
+==6385==         suppressed: 0 bytes in 0 blocks
+==6385== Rerun with --leak-check=full to see details of leaked memory
+==6385== 
+==6385== For lists of detected and suppressed errors, rerun with: -s
+==6385== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

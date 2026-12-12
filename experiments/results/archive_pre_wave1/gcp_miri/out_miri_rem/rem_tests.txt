@@ -1,0 +1,10 @@
+graphs::tests::small_planted_graph_has_balanced_degrees_and_even_blocks
+kem::tests::fo_kem_round_trips_and_implicitly_rejects_on_all_presets
+pke::tests::static256_pke_wire_and_projection_round_trip
+gf2::tests::full_size_sparse_system_matches_generator
+pke::tests::fixed_weight_sampler_has_exact_weight_distinct_indices_and_uniform_marginals
+graphs::tests::static_planted_graph_meets_preset_invariants
+graphs::tests::hardened_planted_graph_meets_preset_invariants
+pke::tests::hardened_key_round_trips_through_the_wire
+pke::tests::oblivious_projection_matches_the_secret_xor
+pke::tests::seeded_key_bytes_are_deterministic

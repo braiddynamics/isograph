@@ -1,0 +1,7 @@
+info: syncing channel updates for nightly-2026-10-15-aarch64-unknown-linux-gnu
+info: latest update on 2026-10-15 for version 1.101.0-nightly (7df81381d 2026-10-14)
+info: downloading 4 components
+
+  nightly-2026-10-15-aarch64-unknown-linux-gnu installed - rustc 1.101.0-nightly (7df81381d 2026-10-14)
+
+info: checking for self-update (current version: 1.29.3)

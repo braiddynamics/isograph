@@ -40,12 +40,13 @@ from isograph.diagnostics.metrics import compute_auroc  # noqa: E402
 from isograph.graphs import (  # noqa: E402
     fill_background_stubs,
     init_column_budget,
+    inject_matched_cycles,
     inject_matched_double_edges,
-    inject_matched_triangles,
     is_connected_nonbipartite,
     repair_host_girth,
     repair_host_girth6,
     sample_d_regular_host,
+    sample_poisson_knuth,
 )
 from isograph.pke import (  # noqa: E402
     compile_sender_cache,
@@ -108,8 +109,10 @@ def sample_planted_graph_only(
     H_vals = np.ones((m, d), dtype=np.uint8)
 
     c_avg = (m * d) / n
-    lam_doubles = k * (d - 1) ** 2 * (2.0 * c_avg - 3.0) / (4 * m)
-    lam_triangles = k * (d - 1) ** 3 * max(0.0, c_avg - 2.0) / (2 * m)
+    lambdas = [
+        k * ((d - 1) ** r) * max(0.0, c_avg - 2.0) / (2.0 * m)
+        for r in range(2, 8)
+    ]
     p = (k * d) // 2
     host_tries = 1 if k == 6 and d == 3 else 8
 
@@ -131,11 +134,14 @@ def sample_planted_graph_only(
                     reg_edges = repair_host_girth(reg_edges, k, min_host_girth, rng, max_steps=max_steps)
                 except RuntimeError:
                     continue
-            t_dbl = int(rng.poisson(max(0.0, lam_doubles)))
+            protected: set[int] = set()
+            t_dbl = sample_poisson_knuth(lambdas[0], rng)
             if t_dbl > 0:
-                reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng)
-            if lam_triangles > 0.0:
-                reg_edges = inject_matched_triangles(reg_edges, k, rng, lam_triangles)
+                reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng, protected=protected)
+            for r in range(3, 8):
+                n_cyc = sample_poisson_knuth(lambdas[r - 2], rng)
+                if n_cyc > 0:
+                    reg_edges = inject_matched_cycles(reg_edges, k, r, n_cyc, protected, rng)
             if is_connected_nonbipartite(reg_edges, k):
                 break
         else:
@@ -469,6 +475,7 @@ def run_empirical_r1_ptilde_correlation(
     k: int,
     rs_n_out: int,
     *,
+    d1: int = 30,
     n_keys: int = 3,
     seed_base: int = 8100,
 ) -> dict[str, Any]:
@@ -488,10 +495,10 @@ def run_empirical_r1_ptilde_correlation(
 
         # Build exact sparse-factored (R1, P_tilde) for H_real and independent P_tilde* for H_null
         r_seed = rng.bytes(32)
-        cols, lengths = expand_R1_sparse(r_seed, m, t_cols, 16)
+        cols, lengths = expand_R1_sparse(r_seed, m, t_cols, d1)
         restricted = np.zeros((L, t_cols), dtype=np.uint8)
         np.bitwise_xor.at(restricted, (np.arange(L)[:, None], cols[V_rows, :-1].reshape(L, -1)), 1)
-        v_extra = lengths[V_rows] == 16
+        v_extra = lengths[V_rows] == d1
         if np.any(v_extra):
             blk_idx, _ = np.nonzero(v_extra)
             np.bitwise_xor.at(restricted, (blk_idx, cols[V_rows[v_extra], -1]), 1)
@@ -499,8 +506,8 @@ def run_empirical_r1_ptilde_correlation(
         assert P_tilde is not None, "Failed to solve V R1 P_tilde = G_ecc"
         P_star = rng.integers(0, 2, size=(t_cols, d_msg), dtype=np.uint8)
 
-        pk_real = {"injection_mode": "sparse_factored", "r_seed": r_seed, "m": m, "d1": 16, "P_tilde": P_tilde}
-        pk_null = {"injection_mode": "sparse_factored", "r_seed": r_seed, "m": m, "d1": 16, "P_tilde": P_star}
+        pk_real = {"injection_mode": "sparse_factored", "r_seed": r_seed, "m": m, "d1": d1, "P_tilde": P_tilde}
+        pk_null = {"injection_mode": "sparse_factored", "r_seed": r_seed, "m": m, "d1": d1, "P_tilde": P_star}
         T_real = compile_sender_cache(pk_real)
         T_null = compile_sender_cache(pk_null)
 
@@ -564,11 +571,12 @@ def _optional_sd_p_tilde(n_len: int, k_dim: int, w: int, log2_nsol: float) -> di
     return out
 
 
-def _host_retry_worker(args: tuple[int, int, int, float, float]) -> dict[str, Any]:
-    """Run ``n_blocks`` independent girth-8 host-repair attempts (up to 16 retries each)."""
-    k, n_blocks, seed, lam_doubles, lam_triangles = args
+def _host_retry_worker(args: tuple[int, int, int, int]) -> dict[str, Any]:
+    """Run ``n_blocks`` independent girth-8 + C4-C14 compensation host-repair attempts (up to 16 retries each)."""
+    k, m, n_blocks, seed = args
     rng = np.random.default_rng(seed)
     max_steps = 2400 if k <= 128 else 4800
+    lambdas = [5.0 * (2 ** r) * k / m for r in range(2, 8)]
     hist: dict[int, int] = {}
     exhausted = 0
     for _ in range(n_blocks):
@@ -579,11 +587,14 @@ def _host_retry_worker(args: tuple[int, int, int, float, float]) -> dict[str, An
                 reg_edges = repair_host_girth(reg_edges, k, 8, rng, max_steps=max_steps)
             except RuntimeError:
                 continue
-            t_dbl = int(rng.poisson(max(0.0, lam_doubles)))
+            protected: set[int] = set()
+            t_dbl = sample_poisson_knuth(lambdas[0], rng)
             if t_dbl > 0:
-                reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng)
-            if lam_triangles > 0.0:
-                reg_edges = inject_matched_triangles(reg_edges, k, rng, lam_triangles)
+                reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng, protected=protected)
+            for r in range(3, 8):
+                n_cyc = sample_poisson_knuth(lambdas[r - 2], rng)
+                if n_cyc > 0:
+                    reg_edges = inject_matched_cycles(reg_edges, k, r, n_cyc, protected, rng)
             if is_connected_nonbipartite(reg_edges, k):
                 hist[attempt] = hist.get(attempt, 0) + 1
                 succeeded = True
@@ -599,17 +610,17 @@ def compute_keygen_retry_bound(
     workers: int = 10,
     seed_base: int = 9100,
 ) -> dict[str, Any]:
-    """Empirical 10,000-block host-repair retry distribution + exact r_seed full-rank bound."""
+    """Empirical 10,000-block host-repair + C4-C14 retry distribution + exact r_seed full-rank bound."""
     configs = [
-        ("k112_ephemeral_static", 112, 112 * 4 * 21.0 / (4 * 185_528), 40.0 * 112 / 185_528),
-        ("k196_static256", 196, 196 * 4 * 21.0 / (4 * 885_464), 40.0 * 196 / 885_464),
+        ("k112_ephemeral_static", 112, 185_528),
+        ("k196_static256", 196, 885_464),
     ]
     host_results: dict[str, Any] = {}
-    for cfg_idx, (label, k, lam_d, lam_t) in enumerate(configs):
+    for cfg_idx, (label, k, m_ref) in enumerate(configs):
         per_worker = n_blocks // workers
         rem = n_blocks % workers
         tasks = [
-            (k, per_worker + (1 if w < rem else 0), seed_base + cfg_idx * 100 + w, lam_d, lam_t)
+            (k, m_ref, per_worker + (1 if w < rem else 0), seed_base + cfg_idx * 100 + w)
             for w in range(workers)
         ]
         hist: dict[int, int] = {}
@@ -677,6 +688,237 @@ def compute_keygen_retry_bound(
     }
 
 
+def _eval_rust_key_worker(args: tuple[str, int, int, int, int, int, bool, bool, bool]) -> dict[str, Any]:
+    """Audit one dumped compiled Rust key (ISOG pk + raw u32 sk_v_rows)."""
+    key_dir, seed_byte, n, m, L, k, check_row_auroc, check_vr1, compute_global = args
+    from isograph.wire import deserialize_public_key
+    from isograph.pke import _gf2_rref
+
+    p_dir = Path(key_dir)
+    pk_bytes = (p_dir / f"pk_{seed_byte}.bin").read_bytes()
+    sk_bytes = (p_dir / f"sk_{seed_byte}.bin").read_bytes()
+    pk = deserialize_public_key(pk_bytes)
+    h_cols = pk["H_cols"].astype(np.int32)
+    v_rows = np.frombuffer(sk_bytes, dtype="<u4").reshape(L, k).astype(np.int32)
+
+    assert h_cols.shape == (m, 3) and pk["n"] == n and pk["m"] == m and pk["L"] == L
+    col_deg = np.bincount(h_cols.ravel(), minlength=n)
+    biregular_ok = bool(np.all(col_deg == 12))
+    distinct_ok = bool(
+        np.all((h_cols[:, 0] < h_cols[:, 1]) & (h_cols[:, 1] < h_cols[:, 2]))
+    )
+    # Check VH = 0 mod 2 across all L blocks
+    vh_zero_ok = True
+    for blk in range(L):
+        cols = h_cols[v_rows[blk]].ravel()
+        _, cnts = np.unique(cols, return_counts=True)
+        if np.any(cnts & 1):
+            vh_zero_ok = False
+            break
+
+    out: dict[str, Any] = {
+        "seed_byte": seed_byte,
+        "d1": int(pk["d1"]),
+        "biregular_ok": biregular_ok,
+        "distinct_ok": distinct_ok,
+        "vh_zero_ok": vh_zero_ok,
+    }
+    if check_row_auroc:
+        row_cyc = _row_level_c4_c6_auroc(h_cols, v_rows, n, 12)
+        out["row_c4_auroc"] = row_cyc["c4_row_auroc"]
+        out["row_c6_auroc"] = row_cyc["c6_row_auroc"]
+
+    if check_vr1:
+        t = 2 * L
+        cols_r1, lengths_r1 = expand_R1_sparse(pk["r_seed"], m, t, pk["d1"])
+        M = np.zeros((L, t), dtype=np.uint8)
+        for blk in range(L):
+            rows_b = v_rows[blk]
+            for r_idx in rows_b:
+                ln = int(lengths_r1[r_idx])
+                M[blk, cols_r1[r_idx, :ln]] ^= 1
+        row_weights = M.sum(axis=1)
+        density = float(M.mean())
+        odd_row_frac = float(np.mean((row_weights & 1) == 1))
+        one_not_in_ker = bool(np.any((row_weights & 1) == 1))
+        _, pivots = _gf2_rref(M, np.zeros((L, 1), dtype=np.uint8))
+        rank = len(pivots)
+        out["vr1_check"] = {
+            "d1": int(pk["d1"]),
+            "density": density,
+            "odd_row_frac": odd_row_frac,
+            "one_not_in_ker": one_not_in_ker,
+            "rank": rank,
+            "full_rank": rank == L,
+            "kernel_dim": t - rank,
+        }
+
+    if compute_global:
+        A = biadjacency(h_cols, n=n)
+        bh = exact_biregular_hashimoto_traces(A, 3, 12, max_r=6, compute_spectrum=True)
+        out["global"] = {
+            "cycles": bh["cycles"],
+            "tr_B": bh["tr_B"],
+            "spectrum": bh["spectrum"],
+            "c4_partition": _count_c4_partition(h_cols, v_rows, n),
+        }
+    return out
+
+
+def run_rust_50key_structural_audit(
+    *,
+    workers: int = 10,
+    ephemeral_count: int = 100,
+    static_count: int = 100,
+    static256_count: int = 3,
+    row_auroc_keys: int = 50,
+    vr1_keys: int = 5,
+    global_pairs: int = 100,
+) -> dict[str, Any]:
+    """Run compiled-Rust structural audit: 50-key row C4/C6 AUROC + 5/5/3 M=VR1 + 100v100 global C4-C12."""
+    import subprocess
+    import tempfile
+    from experiments.common import REPO_ROOT
+
+    t0 = time.perf_counter()
+    preset_specs = [
+        ("ephemeral", 46_382, 185_528, 1_408, 112, ephemeral_count, True, 4100),
+        ("static", 59_032, 236_128, 1_792, 112, static_count, True, 5100),
+        ("static256", 221_366, 885_464, 3_840, 196, static256_count, False, 6100),
+    ]
+    results: dict[str, Any] = {}
+    with tempfile.TemporaryDirectory(prefix="isograph-rust-audit-") as tmp_root:
+        for preset_name, n, m, L, k, count, do_global, null_seed_base in preset_specs:
+            p_dir = Path(tmp_root) / preset_name
+            p_dir.mkdir(parents=True, exist_ok=True)
+            print(f"\n--- Dumping {count} compiled Rust v0.8 keys for {preset_name} ---", flush=True)
+            proc = subprocess.run(
+                [
+                    "cargo", "run", "--release",
+                    "--manifest-path", str(REPO_ROOT / "rust" / "Cargo.toml"),
+                    "--features", "hazmat", "--example", "interop", "--",
+                    "dump-batch", preset_name, "101", str(count), str(p_dir),
+                ],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(f"interop dump-batch failed for {preset_name}: {proc.stderr}")
+
+            tasks = [
+                (
+                    str(p_dir),
+                    101 + i,
+                    n,
+                    m,
+                    L,
+                    k,
+                    i < min(row_auroc_keys, count),
+                    i < min(vr1_keys, count),
+                    do_global and (i < min(global_pairs, count)),
+                )
+                for i in range(count)
+            ]
+            with ProcessPoolExecutor(max_workers=min(workers, count)) as pool:
+                key_reports = list(pool.map(_eval_rust_key_worker, tasks))
+
+            c4_aurocs = [r["row_c4_auroc"] for r in key_reports if "row_c4_auroc" in r]
+            c6_aurocs = [r["row_c6_auroc"] for r in key_reports if "row_c6_auroc" in r]
+            vr1_list = [r["vr1_check"] for r in key_reports if "vr1_check" in r]
+
+            entry: dict[str, Any] = {
+                "preset": preset_name,
+                "n": n,
+                "m": m,
+                "L": L,
+                "k": k,
+                "d1": key_reports[0]["d1"] if key_reports else None,
+                "keys_audited": count,
+                "row_auroc_keys": len(c4_aurocs),
+                "seeds": list(range(101, 101 + count)),
+                "all_biregular": all(r["biregular_ok"] for r in key_reports),
+                "all_distinct_rows": all(r["distinct_ok"] for r in key_reports),
+                "all_vh_zero": all(r["vh_zero_ok"] for r in key_reports),
+                "row_level_c4_auroc": {
+                    "mean": float(np.mean(c4_aurocs)),
+                    "std": float(np.std(c4_aurocs, ddof=1)) if len(c4_aurocs) > 1 else 0.0,
+                    "min": float(np.min(c4_aurocs)),
+                    "max": float(np.max(c4_aurocs)),
+                },
+                "row_level_c6_auroc": {
+                    "mean": float(np.mean(c6_aurocs)),
+                    "std": float(np.std(c6_aurocs, ddof=1)) if len(c6_aurocs) > 1 else 0.0,
+                    "min": float(np.min(c6_aurocs)),
+                    "max": float(np.max(c6_aurocs)),
+                },
+                "vr1_matrix_check": {
+                    "keys_checked": len(vr1_list),
+                    "all_full_rank": all(v["full_rank"] for v in vr1_list),
+                    "all_one_not_in_ker": all(v["one_not_in_ker"] for v in vr1_list),
+                    "rank_expected": L,
+                    "kernel_dim_expected": L,
+                    "mean_density": float(np.mean([v["density"] for v in vr1_list])),
+                    "min_density": float(np.min([v["density"] for v in vr1_list])),
+                    "max_density": float(np.max([v["density"] for v in vr1_list])),
+                    "mean_odd_row_frac": float(np.mean([v["odd_row_frac"] for v in vr1_list])),
+                    "per_key": vr1_list,
+                },
+            }
+
+            if do_global:
+                planted_g = [r["global"] for r in key_reports if "global" in r]
+                null_tasks = [
+                    ("null", n, m, L, k, 3, 8, null_seed_base + i)
+                    for i in range(len(planted_g))
+                ]
+                with ProcessPoolExecutor(max_workers=min(workers, len(null_tasks))) as pool:
+                    null_g = list(pool.map(_eval_one_graph_task, null_tasks))
+
+                def _cmp_g(ext) -> dict[str, Any]:
+                    return two_sample_distinguisher_stats(
+                        [ext(r) for r in planted_g], [ext(r) for r in null_g]
+                    )
+
+                g_summary = {
+                    "C4_exact": _cmp_g(lambda r: r["cycles"]["C4_exact"]),
+                    "C6_exact": _cmp_g(lambda r: r["cycles"]["C6_exact"]),
+                    "C8_trace_adj": _cmp_g(lambda r: r["cycles"]["C8_trace_adj"]),
+                    "C10_trace": _cmp_g(lambda r: r["cycles"]["C10_trace"]),
+                    "C12_trace": _cmp_g(lambda r: r["cycles"]["C12_trace"]),
+                    "mu_nontriv_top": _cmp_g(lambda r: r["spectrum"]["mu_nontriv_top"]),
+                }
+                g_key = f"global_{len(planted_g)}v{len(null_g)}_rust_vs_null"
+                entry[g_key] = {
+                    "n_pairs": len(planted_g),
+                    "summary": g_summary,
+                    "detectable_metrics": [
+                        name for name, st in g_summary.items() if st["statistically_detectable"]
+                    ],
+                }
+                print(
+                    f"  {preset_name}: {count} keys OK | row C4({len(c4_aurocs)})={entry['row_level_c4_auroc']['mean']:.4f}, "
+                    f"C6={entry['row_level_c6_auroc']['mean']:.4f} | VR1 full_rank={entry['vr1_matrix_check']['all_full_rank']} "
+                    f"one_not_in_ker={entry['vr1_matrix_check']['all_one_not_in_ker']} "
+                    f"(density={entry['vr1_matrix_check']['mean_density']:.4f}) | "
+                    f"{len(planted_g)}v{len(null_g)} detectable={entry[g_key]['detectable_metrics']}",
+                    flush=True,
+                )
+            else:
+                print(
+                    f"  {preset_name}: {count} keys OK | row C4({len(c4_aurocs)})={entry['row_level_c4_auroc']['mean']:.4f}, "
+                    f"C6={entry['row_level_c6_auroc']['mean']:.4f} | VR1 full_rank={entry['vr1_matrix_check']['all_full_rank']} "
+                    f"one_not_in_ker={entry['vr1_matrix_check']['all_one_not_in_ker']} "
+                    f"(density={entry['vr1_matrix_check']['mean_density']:.4f})",
+                    flush=True,
+                )
+            results[preset_name] = entry
+
+    results["wall_clock_s"] = round(time.perf_counter() - t0, 1)
+    return results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Global 4-12 cycle / Hashimoto & (R1, P~) factorization audit")
     parser.add_argument("--workers", type=int, default=min(10, os.cpu_count() or 4))
@@ -687,7 +929,72 @@ def main() -> None:
         default=str(RESULTS_DIR / "structural_audit.json"),
     )
     parser.add_argument("--require-clean", action="store_true")
+    parser.add_argument(
+        "--rust-audit-only",
+        action="store_true",
+        help="Run the compiled-Rust structural audit (50-key row AUROC + 5/5/3 VR1 + 100v100 global + 10k retry) and merge into structural_audit.json",
+    )
+    parser.add_argument(
+        "--global-pairs",
+        type=int,
+        default=100,
+        help="Number of planted vs null pairs for the compiled-Rust global C4-C12 audit",
+    )
+    parser.add_argument(
+        "--retry-blocks",
+        type=int,
+        default=10_000,
+        help="Number of host blocks per k for the 10k-block girth-8 + C4-C14 retry audit",
+    )
     args = parser.parse_args()
+
+    if args.rust_audit_only:
+        import json as _json
+
+        out_p = Path(args.out)
+        existing_data: dict[str, Any] = {}
+        if out_p.is_file():
+            doc = _json.loads(out_p.read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("data"), dict):
+                existing_data = dict(doc["data"])
+        existing_data["rust_v08_50key_audit"] = run_rust_50key_structural_audit(
+            workers=args.workers,
+            ephemeral_count=max(50, args.global_pairs),
+            static_count=max(50, args.global_pairs),
+            static256_count=3,
+            row_auroc_keys=50,
+            vr1_keys=5,
+            global_pairs=args.global_pairs,
+        )
+        print(f"\n--- Running {args.retry_blocks:,}-block host girth-8 + C4-C14 retry audit ---", flush=True)
+        existing_data["keygen_retry_bound"] = compute_keygen_retry_bound(
+            n_blocks=args.retry_blocks,
+            workers=args.workers,
+        )
+        existing_data["factorization_cryptanalysis"] = [
+            factorization_cryptanalysis(
+                "Ephemeral-T48-RS44-k112", 46_382, 185_528, 1_408, 112, 128,
+                d1_max=30, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
+            ),
+            factorization_cryptanalysis(
+                "Static-T128-RS56-k112", 59_032, 236_128, 1_792, 112, 128,
+                d1_max=38, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
+            ),
+            factorization_cryptanalysis(
+                "Static256-RS60x2-k196", 221_366, 885_464, 3_840, 196, 256,
+                d1_max=46, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
+            ),
+        ]
+        written = write_result(
+            "structural_audit",
+            existing_data,
+            seeds=list(range(101, 101 + max(50, args.global_pairs))),
+            out_path=out_p,
+            require_clean=args.require_clean,
+        )
+        update_manifest(out_p.parent)
+        print(f"\nRust audit + 100v100 global + 10k retry merged into {written}", flush=True)
+        return
 
     t_all = time.perf_counter()
     print("=" * 100)
@@ -717,15 +1024,15 @@ def main() -> None:
     fact_reports = [
         factorization_cryptanalysis(
             "Ephemeral-T48-RS44-k112", 46_382, 185_528, 1_408, 112, 128,
-            d1_max=16, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
+            d1_max=30, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
         ),
         factorization_cryptanalysis(
             "Static-T128-RS56-k112", 59_032, 236_128, 1_792, 112, 128,
-            d1_max=16, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
+            d1_max=38, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
         ),
         factorization_cryptanalysis(
             "Static256-RS60x2-k196", 221_366, 885_464, 3_840, 196, 256,
-            d1_max=16, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
+            d1_max=46, n_trials=3, sd_eval_fn=_optional_sd_p_tilde,
         ),
     ]
     for fr in fact_reports:
@@ -741,10 +1048,10 @@ def main() -> None:
 
     print("\n--- Empirical (H, R1, P_tilde) vs (H*, R1, P_tilde*) Correlation Audit ---", flush=True)
     corr_eph = run_empirical_r1_ptilde_correlation(
-        "Ephemeral-T48-RS44-k112", 46_382, 185_528, 1_408, 112, 44, n_keys=3, seed_base=8100,
+        "Ephemeral-T48-RS44-k112", 46_382, 185_528, 1_408, 112, 44, d1=30, n_keys=3, seed_base=8100,
     )
     corr_stat = run_empirical_r1_ptilde_correlation(
-        "Static-T128-RS56-k112", 59_032, 236_128, 1_792, 112, 56, n_keys=3, seed_base=8200,
+        "Static-T128-RS56-k112", 59_032, 236_128, 1_792, 112, 56, d1=38, n_keys=3, seed_base=8200,
     )
     for cr in (corr_eph, corr_stat):
         print(

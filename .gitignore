@@ -13,6 +13,8 @@ target/
 /rust/Cargo.lock
 /rust/fuzz/target/
 /rust/fuzz/artifacts/
+/rust/fuzz/corpus/*/*
+!/rust/fuzz/corpus/*/*.bin
 formal/.lake/
 *.enc
 *.priv

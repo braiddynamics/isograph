@@ -1,0 +1,268 @@
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.01s
+     Running unittests src/lib.rs (rust/target/miri/aarch64-unknown-linux-gnu/debug/build/isograph/47bc6a109778510f/out/isograph-47bc6a109778510f)
+
+running 1 test
+test pke::tests::seeded_key_bytes_are_deterministic ... warning: integer-to-pointer cast
+   --> /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/atomic.rs:204:11
+    |
+204 |         &*(ptr as *const T)
+    |           ^^^^^^^^^^^^^^^^^ integer-to-pointer cast
+    |
+    = help: this program is using integer-to-pointer casts or (equivalently) `ptr::with_exposed_provenance`, which means that Miri might miss pointer bugs in this program
+    = help: see https://doc.rust-lang.org/nightly/std/ptr/fn.with_exposed_provenance.html for more details on that operation
+    = help: to ensure that Miri does not miss bugs in your program, use Strict Provenance APIs (https://doc.rust-lang.org/nightly/std/ptr/index.html#strict-provenance, https://crates.io/crates/sptr) instead
+    = help: you can then set `MIRIFLAGS=-Zmiri-strict-provenance` to ensure you are not relying on `with_exposed_provenance` semantics
+    = help: alternatively, `MIRIFLAGS=-Zmiri-permissive-provenance` disables this warning
+    = note: this is on thread `unnamed-2`
+    = note: stack backtrace:
+            0: <crossbeam_epoch::internal::Local as crossbeam_epoch::atomic::Pointable>::deref::<'_>
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/atomic.rs:204:11: 204:28
+            1: crossbeam_epoch::atomic::Shared::<'_, crossbeam_epoch::internal::Local>::deref
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/atomic.rs:1414:9: 1414:22
+            2: crossbeam_epoch::sync::list::List::<crossbeam_epoch::internal::Local>::insert
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/sync/list.rs:176:41: 176:58
+            3: crossbeam_epoch::internal::Local::register
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:348:13: 348:65
+            4: crossbeam_epoch::collector::Collector::register
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/collector.rs:45:9: 45:30
+            5: crossbeam_epoch::default::HANDLE::__rust_std_internal_init_fn
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:34:34: 34:56
+            6: crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}::{closure#0}
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/mod.rs:104:90: 104:146
+            7: std::thread::local_impl::LazyStorage::<crossbeam_epoch::collector::LocalHandle, ()>::get_or_init_slow::<{closure@crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}::{closure#0}}>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/lazy.rs:80:17: 80:59
+            8: std::thread::local_impl::LazyStorage::<crossbeam_epoch::collector::LocalHandle, ()>::get_or_init::<{closure@crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}::{closure#0}}>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/lazy.rs:62:22: 62:49
+            9: crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/mod.rs:104:25: 104:147
+            10: <{closure@crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}} as std::ops::FnOnce<(std::option::Option<&mut std::option::Option<crossbeam_epoch::collector::LocalHandle>>,)>>::call_once - shim
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5: 250:71
+            11: std::thread::LocalKey::<crossbeam_epoch::collector::LocalHandle>::try_with::<{closure@crossbeam_epoch::default::with_handle<{closure@crossbeam_epoch::default::is_pinned::{closure#0}}, bool>::{closure#0}}, bool>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/local.rs:469:37: 469:55
+            12: crossbeam_epoch::default::with_handle::<{closure@crossbeam_epoch::default::is_pinned::{closure#0}}, bool>
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:59:5: 60:28
+            13: crossbeam_epoch::default::is_pinned
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:46:5: 46:45
+            14: crossbeam_deque::deque::Stealer::<rayon_core::job::JobRef>::steal
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-deque-0.8.8/src/deque.rs:665:12: 665:30
+            15: rayon_core::registry::WorkerThread::take_local_job
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:757:19: 757:39
+            16: rayon_core::registry::WorkerThread::wait_until_cold
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:791:32: 791:53
+            17: rayon_core::registry::WorkerThread::wait_until::<rayon_core::latch::OnceLatch>
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:775:13: 775:40
+            18: rayon_core::registry::WorkerThread::wait_until_out_of_work
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:824:9: 824:65
+            19: rayon_core::registry::main_loop
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:929:5: 929:43
+            20: rayon::ThreadBuilder::run
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:50:18: 50:33
+            21: <rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:95:20: 95:32
+            22: std::sys::backtrace::__rust_begin_short_backtrace::<{closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/backtrace.rs:166:18: 166:21
+            23: std::thread::lifecycle::spawn_unchecked::<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/lifecycle.rs:70:13: 70:67
+            24: <std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}> as std::ops::FnOnce<()>>::call_once
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panic/unwind_safe.rs:272:9: 272:19
+            25: std::panicking::catch_unwind::do_call::<std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>, ()>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:583:43: 583:46
+            26: std::panicking::catch_unwind::<(), std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:551:19: 551:77
+            27: std::panic::catch_unwind::<std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>, ()>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panic.rs:359:14: 359:40
+            28: std::thread::lifecycle::spawn_unchecked::<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/lifecycle.rs:68:26: 71:12
+            29: <{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}} as std::ops::FnOnce<()>>::call_once - shim(vtable)
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5: 250:71
+            30: <std::boxed::Box<dyn std::ops::FnOnce() + std::marker::Send> as std::ops::FnOnce<()>>::call_once
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/boxed.rs:2456:9: 2456:52
+            31: std::sys::thread::unix::Thread::new::thread_start
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread/unix.rs:128:17: 128:29
+note: the last function in that backtrace got called indirectly due to this code
+   --> src/graphs.rs:673:37
+    |
+673 |       let hosts: Vec<Vec<(u8, u8)>> = (0..l)
+    |  _____________________________________^
+674 | |         .into_par_iter()
+675 | |         .map(|block| {
+676 | |             sample_block_host(
+...   |
+684 | |         })
+685 | |         .collect();
+    | |__________________^
+
+warning: integer-to-pointer cast
+    --> /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/atomic.rs:1338:9
+     |
+1338 |         raw as *const _
+     |         ^^^^^^^^^^^^^^^ integer-to-pointer cast
+     |
+     = note: this is on thread `unnamed-2`
+     = note: stack backtrace:
+             0: crossbeam_epoch::atomic::Shared::<'_, crossbeam_epoch::internal::Local>::as_raw
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/atomic.rs:1338:9: 1338:24
+             1: crossbeam_epoch::internal::Local::register
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:350:24: 350:38
+             2: crossbeam_epoch::collector::Collector::register
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/collector.rs:45:9: 45:30
+             3: crossbeam_epoch::default::HANDLE::__rust_std_internal_init_fn
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:34:34: 34:56
+             4: crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}::{closure#0}
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/mod.rs:104:90: 104:146
+             5: std::thread::local_impl::LazyStorage::<crossbeam_epoch::collector::LocalHandle, ()>::get_or_init_slow::<{closure@crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}::{closure#0}}>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/lazy.rs:80:17: 80:59
+             6: std::thread::local_impl::LazyStorage::<crossbeam_epoch::collector::LocalHandle, ()>::get_or_init::<{closure@crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}::{closure#0}}>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/lazy.rs:62:22: 62:49
+             7: crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread_local/native/mod.rs:104:25: 104:147
+             8: <{closure@crossbeam_epoch::default::HANDLE::{constant#0}::{closure#0}} as std::ops::FnOnce<(std::option::Option<&mut std::option::Option<crossbeam_epoch::collector::LocalHandle>>,)>>::call_once - shim
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5: 250:71
+             9: std::thread::LocalKey::<crossbeam_epoch::collector::LocalHandle>::try_with::<{closure@crossbeam_epoch::default::with_handle<{closure@crossbeam_epoch::default::is_pinned::{closure#0}}, bool>::{closure#0}}, bool>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/local.rs:469:37: 469:55
+             10: crossbeam_epoch::default::with_handle::<{closure@crossbeam_epoch::default::is_pinned::{closure#0}}, bool>
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:59:5: 60:28
+             11: crossbeam_epoch::default::is_pinned
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:46:5: 46:45
+             12: crossbeam_deque::deque::Stealer::<rayon_core::job::JobRef>::steal
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-deque-0.8.8/src/deque.rs:665:12: 665:30
+             13: rayon_core::registry::WorkerThread::take_local_job
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:757:19: 757:39
+             14: rayon_core::registry::WorkerThread::wait_until_cold
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:791:32: 791:53
+             15: rayon_core::registry::WorkerThread::wait_until::<rayon_core::latch::OnceLatch>
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:775:13: 775:40
+             16: rayon_core::registry::WorkerThread::wait_until_out_of_work
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:824:9: 824:65
+             17: rayon_core::registry::main_loop
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:929:5: 929:43
+             18: rayon::ThreadBuilder::run
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:50:18: 50:33
+             19: <rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}
+                 at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:95:20: 95:32
+             20: std::sys::backtrace::__rust_begin_short_backtrace::<{closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/backtrace.rs:166:18: 166:21
+             21: std::thread::lifecycle::spawn_unchecked::<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/lifecycle.rs:70:13: 70:67
+             22: <std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}> as std::ops::FnOnce<()>>::call_once
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panic/unwind_safe.rs:272:9: 272:19
+             23: std::panicking::catch_unwind::do_call::<std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>, ()>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:583:43: 583:46
+             24: std::panicking::catch_unwind::<(), std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:551:19: 551:77
+             25: std::panic::catch_unwind::<std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>, ()>
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panic.rs:359:14: 359:40
+             26: std::thread::lifecycle::spawn_unchecked::<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/lifecycle.rs:68:26: 71:12
+             27: <{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}} as std::ops::FnOnce<()>>::call_once - shim(vtable)
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5: 250:71
+             28: <std::boxed::Box<dyn std::ops::FnOnce() + std::marker::Send> as std::ops::FnOnce<()>>::call_once
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/boxed.rs:2456:9: 2456:52
+             29: std::sys::thread::unix::Thread::new::thread_start
+                 at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread/unix.rs:128:17: 128:29
+note: the last function in that backtrace got called indirectly due to this code
+    --> src/graphs.rs:673:37
+     |
+ 673 |       let hosts: Vec<Vec<(u8, u8)>> = (0..l)
+     |  _____________________________________^
+ 674 | |         .into_par_iter()
+ 675 | |         .map(|block| {
+ 676 | |             sample_block_host(
+...    |
+ 684 | |         })
+ 685 | |         .collect();
+     | |__________________^
+
+error: Undefined Behavior: trying to retag from <842310815> for SharedReadWrite permission at alloc119307234[0x8], but that tag does not exist in the borrow stack for this location
+   --> /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:567:9
+    |
+567 |         &*local_ptr
+    |         ^^^^^^^^^^^ this error occurs as part of retag at alloc119307234[0x0..0x180]
+    |
+    = help: this indicates a potential bug in the program: it performed an invalid operation, but the Stacked Borrows rules it violated are still experimental
+    = help: see https://github.com/rust-lang/unsafe-code-guidelines/blob/master/wip/stacked-borrows.md for further information
+help: <842310815> was created by a SharedReadWrite retag at offsets [0x0..0x8]
+   --> /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:566:26
+    |
+566 |         let local_ptr = (entry as *const Entry).cast::<Self>();
+    |                          ^^^^^
+    = note: this is on thread `unnamed-2`
+    = note: stack backtrace:
+            0: <crossbeam_epoch::internal::Local as crossbeam_epoch::sync::list::IsElement<crossbeam_epoch::internal::Local>>::element_of
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:567:9: 567:20
+            1: <crossbeam_epoch::sync::list::Iter<'_, crossbeam_epoch::internal::Local, crossbeam_epoch::internal::Local> as std::iter::Iterator>::next
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/sync/list.rs:290:37: 290:53
+            2: crossbeam_epoch::internal::Global::try_advance
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:245:22: 245:45
+            3: crossbeam_epoch::internal::Global::collect
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:200:28: 200:51
+            4: crossbeam_epoch::internal::Local::pin
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/internal.rs:453:17: 453:46
+            5: crossbeam_epoch::collector::LocalHandle::pin
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/collector.rs:81:18: 81:37
+            6: crossbeam_epoch::default::pin::{closure#0}
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:40:26: 40:38
+            7: crossbeam_epoch::default::with_handle::<{closure@crossbeam_epoch::default::pin::{closure#0}}, crossbeam_epoch::guard::Guard>::{closure#0}
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:60:23: 60:27
+            8: std::thread::LocalKey::<crossbeam_epoch::collector::LocalHandle>::try_with::<{closure@crossbeam_epoch::default::with_handle<{closure@crossbeam_epoch::default::pin::{closure#0}}, crossbeam_epoch::guard::Guard>::{closure#0}}, crossbeam_epoch::guard::Guard>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/local.rs:470:12: 470:27
+            9: crossbeam_epoch::default::with_handle::<{closure@crossbeam_epoch::default::pin::{closure#0}}, crossbeam_epoch::guard::Guard>
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:59:5: 60:28
+            10: crossbeam_epoch::default::pin
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-epoch-0.9.21/src/default.rs:40:5: 40:39
+            11: crossbeam_deque::deque::Stealer::<rayon_core::job::JobRef>::steal
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crossbeam-deque-0.8.8/src/deque.rs:669:22: 669:34
+            12: rayon_core::registry::WorkerThread::take_local_job
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:757:19: 757:39
+            13: rayon_core::registry::WorkerThread::wait_until_cold
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:791:32: 791:53
+            14: rayon_core::registry::WorkerThread::wait_until::<rayon_core::latch::OnceLatch>
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:775:13: 775:40
+            15: rayon_core::registry::WorkerThread::wait_until_out_of_work
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:824:9: 824:65
+            16: rayon_core::registry::main_loop
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:929:5: 929:43
+            17: rayon::ThreadBuilder::run
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:50:18: 50:33
+            18: <rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}
+                at /home/rfish/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/registry.rs:95:20: 95:32
+            19: std::sys::backtrace::__rust_begin_short_backtrace::<{closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/backtrace.rs:166:18: 166:21
+            20: std::thread::lifecycle::spawn_unchecked::<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/lifecycle.rs:70:13: 70:67
+            21: <std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}> as std::ops::FnOnce<()>>::call_once
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panic/unwind_safe.rs:272:9: 272:19
+            22: std::panicking::catch_unwind::do_call::<std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>, ()>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:583:43: 583:46
+            23: std::panicking::catch_unwind::<(), std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:551:19: 551:77
+            24: std::panic::catch_unwind::<std::panic::AssertUnwindSafe<{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}::{closure#0}}>, ()>
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panic.rs:359:14: 359:40
+            25: std::thread::lifecycle::spawn_unchecked::<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/lifecycle.rs:68:26: 71:12
+            26: <{closure@std::thread::lifecycle::spawn_unchecked<'_, {closure@<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}}, ()>::{closure#1}} as std::ops::FnOnce<()>>::call_once - shim(vtable)
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5: 250:71
+            27: <std::boxed::Box<dyn std::ops::FnOnce() + std::marker::Send> as std::ops::FnOnce<()>>::call_once
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/boxed.rs:2456:9: 2456:52
+            28: std::sys::thread::unix::Thread::new::thread_start
+                at /home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/thread/unix.rs:128:17: 128:29
+note: the last function in that backtrace got called indirectly due to this code
+   --> src/graphs.rs:673:37
+    |
+673 |       let hosts: Vec<Vec<(u8, u8)>> = (0..l)
+    |  _____________________________________^
+674 | |         .into_par_iter()
+675 | |         .map(|block| {
+676 | |             sample_block_host(
+...   |
+684 | |         })
+685 | |         .collect();
+    | |__________________^
+
+error: aborting due to 1 previous error; 2 warnings emitted
+
+error: test failed, to rerun pass `--lib`
+
+Caused by:
+  process didn't exit successfully: `/home/rfish/.rustup/toolchains/nightly-aarch64-unknown-linux-gnu/bin/cargo-miri runner /home/rfish/isograph/rust/target/miri/aarch64-unknown-linux-gnu/debug/build/isograph/47bc6a109778510f/out/isograph-47bc6a109778510f --exact 'pke::tests::seeded_key_bytes_are_deterministic'` (exit status: 1)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.

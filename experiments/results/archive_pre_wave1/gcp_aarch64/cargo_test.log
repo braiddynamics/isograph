@@ -1,0 +1,135 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded cpufeatures v0.2.17
+  Downloaded crossbeam-deque v0.8.8
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded block-buffer v0.10.4
+  Downloaded digest v0.10.7
+  Downloaded cfg-if v1.0.5
+  Downloaded crypto-common v0.1.7
+  Downloaded either v1.19.0
+  Downloaded zeroize_derive v1.5.0
+  Downloaded version_check v0.9.5
+  Downloaded generic-array v0.14.7
+  Downloaded keccak v0.1.6
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded quote v1.0.47
+  Downloaded zeroize v1.9.2
+  Downloaded crabgrind v0.6.0
+  Downloaded rustversion v1.0.23
+  Downloaded pkg-config v0.3.34
+  Downloaded shlex v2.0.1
+  Downloaded find-msvc-tools v0.1.17
+  Downloaded unicode-ident v1.0.27
+  Downloaded proc-macro2 v1.0.107
+  Downloaded getrandom v0.3.4
+  Downloaded rayon-core v1.13.0
+  Downloaded memchr v2.8.4
+  Downloaded typenum v1.20.1
+  Downloaded cc v1.13.0
+  Downloaded rayon v1.12.0
+  Downloaded syn v2.0.119
+  Downloaded object v0.39.1
+  Downloaded sha3 v0.10.9
+  Downloaded libc v0.2.191
+   Compiling version_check v0.9.5
+   Compiling proc-macro2 v1.0.107
+   Compiling crossbeam-utils v0.8.23
+   Compiling libc v0.2.191
+   Compiling typenum v1.20.1
+   Compiling crossbeam-epoch v0.9.21
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling crossbeam-deque v0.8.8
+   Compiling object v0.39.1
+   Compiling rustversion v1.0.23
+   Compiling generic-array v0.14.7
+   Compiling rayon-core v1.13.0
+   Compiling find-msvc-tools v0.1.17
+   Compiling shlex v2.0.1
+   Compiling getrandom v0.3.4
+   Compiling memchr v2.8.4
+   Compiling cc v1.13.0
+   Compiling pkg-config v0.3.34
+   Compiling either v1.19.0
+   Compiling syn v2.0.119
+   Compiling cfg-if v1.0.5
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling cpufeatures v0.2.17
+   Compiling digest v0.10.7
+   Compiling keccak v0.1.6
+   Compiling sha3 v0.10.9
+   Compiling rayon v1.12.0
+   Compiling crabgrind v0.6.0
+   Compiling zeroize_derive v1.5.0
+   Compiling zeroize v1.9.2
+   Compiling isograph v0.8.0 (/home/rfish/isograph/rust)
+    Finished `release` profile [optimized] target(s) in 5.08s
+     Running unittests src/lib.rs (rust/target/release/build/isograph/15b2b77b470c3735/out/isograph-15b2b77b470c3735)
+
+running 41 tests
+test codec::tests::constant_time_field_matches_the_reference_tables ... ok
+test codec::tests::field_and_rm_tables_match_the_code_parameters ... ok
+test codec::tests::rm_tie_break_matches_python ... ok
+test codec::tests::encode_and_generator_match_python ... ok
+test codec::tests::decode_hits_the_error_and_erasure_boundary ... ok
+test gf2::tests::solver_matches_small_affine_system_and_rejects_rank_loss ... ok
+test graphs::tests::connectivity_guard_rejects_bipartite_and_disconnected_hosts ... ok
+test gf2::tests::solver_crosses_the_u64_word_boundary ... ok
+test graphs::tests::fenwick_find_matches_a_linear_prefix_scan ... ok
+test gf2::tests::compute_vr1_xors_block_supports ... ok
+test codec::tests::static_rs48_matches_python_and_the_correction_boundary ... ok
+test codec::tests::static256_dual_rs60_codec_hits_boundary_and_linearity ... ok
+test graphs::tests::inject_matched_cycles_r3_to_r7_preserve_degrees_and_inject_exact_cycles ... ok
+test graphs::tests::matched_doubles_preserve_degree_and_edge_count ... ok
+test graphs::tests::inject_matched_triangles_adds_exact_triangles_without_parallel_edges ... ok
+test graphs::tests::cubic_sampler_is_regular_and_repair_meets_girth ... ok
+test codec::tests::noisy_words_at_projected_ber_decode ... ok
+test graphs::tests::small_planted_graph_has_balanced_degrees_and_even_blocks ... ok
+test pke::tests::fixed_weight_sampler_has_exact_weight_distinct_indices_and_uniform_marginals ... ok
+test pke::tests::public_online_entrypoints_never_panic_on_malformed_inputs ... ok
+test codec::tests::constant_time_decoder_covers_the_radius_at_random ... ok
+test gf2::tests::full_size_sparse_system_matches_generator ... ok
+test tests::hardened_preset_invariants ... ok
+test wire::tests::elias_fano_round_trips_duplicates_and_endpoints ... ok
+test wire::tests::hardened_public_key_wire_is_fixed_length ... ok
+test wire::tests::isgs_and_isgk_round_trip_and_reject_corruption ... ok
+test wire::tests::lex_rank_is_consecutive_on_small_universes ... ok
+test wire::tests::locked_isog_v1_vector_matches_the_published_bytes ... ok
+test wire::tests::pack_bits_rejects_trailing_padding ... ok
+test wire::tests::static256_isog_v2_wire_and_bounds_round_trip ... ok
+test wire::tests::wire_rejects_corrupt_headers_padding_and_popcount ... ok
+test xof::tests::expand_r1_variable_parity_is_deterministic_and_balanced ... ok
+test xof::tests::gen_range_is_deterministic_and_bounded ... ok
+test xof::tests::xof_prefix_and_u16_match_python_shake ... ok
+test graphs::tests::hardened_planted_graph_meets_preset_invariants ... ok
+test graphs::tests::static_planted_graph_meets_preset_invariants ... ok
+test pke::tests::oblivious_projection_matches_the_secret_xor ... ok
+test pke::tests::seeded_key_bytes_are_deterministic ... ok
+test pke::tests::hardened_key_round_trips_through_the_wire ... ok
+test pke::tests::static256_pke_wire_and_projection_round_trip ... ok
+test kem::tests::fo_kem_round_trips_and_implicitly_rejects_on_all_presets ... ok
+
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.99s
+
+     Running unittests src/bin/isograph.rs (rust/target/release/build/isograph/89c3cf99ec8f1959/out/isograph-89c3cf99ec8f1959)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/kat.rs (rust/target/release/build/isograph/b8626ffc86b67831/out/kat-b8626ffc86b67831)
+
+running 1 test
+test kat_v1_vectors_match_rust_exactly ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.14s
+
+   Doc-tests isograph
+
+running 1 test
+test src/lib.rs - (line 11) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+

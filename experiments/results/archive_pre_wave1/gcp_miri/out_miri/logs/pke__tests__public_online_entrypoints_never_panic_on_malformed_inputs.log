@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (rust/target/miri/aarch64-unknown-linux-gnu/debug/build/isograph/47bc6a109778510f/out/isograph-47bc6a109778510f)
+
+running 1 test
+test pke::tests::public_online_entrypoints_never_panic_on_malformed_inputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.25s
+

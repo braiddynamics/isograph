@@ -1,0 +1,8 @@
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running tests/kat.rs (rust/target/release/build/isograph/b8626ffc86b67831/out/kat-b8626ffc86b67831)
+
+running 1 test
+test kat_v1_vectors_match_rust_exactly ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.12s
+

@@ -1,0 +1,7 @@
+DudeCT Statistical Timing Verification (N_PER_CLASS = 4000, threshold |t| < 4.5)
+Preset     Test                                    n/cls Mean 0(us) Mean 1(us)   Raw t Peak|t|(crop) Result      
+----------------------------------------------------------------------------------------------------------------
+Static256  pke::decrypt_ct (valid vs garbage)       4000   37215.31   37216.22   -0.07    1.99 (p70) PASS        
+Static256  kem::decaps (valid vs 1-bit-flip)        4000   51990.92   51975.76   +1.22    1.85 (p90) PASS        
+Static256  kem::decaps (valid vs garbage)           4000   52118.77   52098.08   +1.41    2.05 (p90) PASS        
+Static256  pke::encrypt_seeded (zero vs rand)       4000   14384.67   14388.55   -1.47    1.61 (p70) PASS        

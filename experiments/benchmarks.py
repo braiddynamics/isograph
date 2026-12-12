@@ -22,6 +22,7 @@ from experiments.common import (
     RESULTS_DIR,
     host_metadata,
     toolchain_metadata,
+    update_manifest,
     write_result,
 )
 
@@ -47,6 +48,79 @@ def _run_cmd(cmd: list[str]) -> dict[str, Any]:
     }
 
 
+def _parse_duration_ms(text: str) -> float | None:
+    s = text.strip()
+    if s in ("", "—", "-"):
+        return None
+    parts = s.split()
+    if len(parts) != 2:
+        return None
+    val = float(parts[0])
+    unit = parts[1]
+    if unit == "s":
+        return round(val * 1000.0, 6)
+    if unit == "ms":
+        return round(val, 6)
+    if unit in ("µs", "us"):
+        return round(val / 1000.0, 6)
+    return None
+
+
+def _parse_bench_stdout(stdout: str) -> dict[str, Any]:
+    """Parse ``cargo run --release --example bench`` Markdown tables into structured metrics."""
+    import re
+
+    presets: dict[str, Any] = {}
+    current: dict[str, Any] | None = None
+    header_re = re.compile(
+        r"^##\s+(\w+)\s+preset\s+n=(\d+)\s+m=(\d+)\s+k=(\d+)\s+L=(\d+)\s+pk=(\d+)\s+ct=(\d+)"
+    )
+    row_re = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|")
+    for line in stdout.splitlines():
+        m_hdr = header_re.match(line.strip())
+        if m_hdr:
+            name = m_hdr.group(1)
+            n = int(m_hdr.group(2))
+            m = int(m_hdr.group(3))
+            k = int(m_hdr.group(4))
+            l_val = int(m_hdr.group(5))
+            pk_bytes = int(m_hdr.group(6))
+            ct_bytes = int(m_hdr.group(7))
+            payload_bytes = 32 if name == "static256" else 16
+            sender_cache_bytes = m * payload_bytes
+            current = {
+                "preset": name,
+                "n": n,
+                "m": m,
+                "k": k,
+                "l": l_val,
+                "pk_bytes": pk_bytes,
+                "ct_bytes": ct_bytes,
+                "payload_bytes": payload_bytes,
+                "sender_cache_bytes": sender_cache_bytes,
+                "sender_cache_mib": round(sender_cache_bytes / (1024.0 * 1024.0), 3),
+                "seed": 101,
+                "operations": {},
+            }
+            presets[name] = current
+            continue
+        if current is not None:
+            m_row = row_re.match(line.strip())
+            if m_row:
+                op_name = m_row.group(1)
+                trials = int(m_row.group(2))
+                median_str = m_row.group(3).strip()
+                min_str = m_row.group(4).strip()
+                current["operations"][op_name] = {
+                    "trials": trials,
+                    "median_str": median_str,
+                    "median_ms": _parse_duration_ms(median_str),
+                    "min_str": None if min_str in ("—", "-") else min_str,
+                    "min_ms": _parse_duration_ms(min_str),
+                }
+    return presets
+
+
 def run_bench() -> dict[str, Any]:
     cmd = [
         "cargo", "run", "--release",
@@ -58,6 +132,7 @@ def run_bench() -> dict[str, Any]:
     if res["returncode"] != 0:
         sys.stderr.write(res["stderr"])
         raise SystemExit(res["returncode"])
+    res["parsed_presets"] = _parse_bench_stdout(res["stdout"])
     return res
 
 
@@ -159,6 +234,7 @@ def main() -> None:
         out_path=out_path,
         require_clean=args.require_clean,
     )
+    update_manifest(out_path.parent)
     print(f"Benchmarks written to {written}", flush=True)
 
 

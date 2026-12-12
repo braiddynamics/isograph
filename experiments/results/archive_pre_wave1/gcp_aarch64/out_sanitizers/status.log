@@ -1,0 +1,12 @@
+START Thu Dec 10 08:27:28 UTC 2026
+=== 1. ASAN (41/41 release+debug-assertions, native aarch64) ===
+ASAN_DONE Thu Dec 10 08:29:28 UTC 2026
+=== 2. TSAN (41/41 release, Rayon race detection, native aarch64) ===
+=== 2. TSAN (-Zbuild-std, 41/41 release, native aarch64) Thu Dec 10 08:47:25 UTC 2026 ===
+TSAN_RC=101 Thu Dec 10 08:47:45 UTC 2026
+=== 3. VALGRIND MEMCHECK (41/41 release, native aarch64) Thu Dec 10 08:47:45 UTC 2026 ===
+MEMCHECK_BIN=/home/rfish/isograph/rust/target/release/build/isograph/614a7bab9e84516d/out/isograph-614a7bab9e84516d
+MEMCHECK_RC=0 Thu Dec 10 09:36:15 UTC 2026
+ALL_SANITIZERS_DONE Thu Dec 10 09:36:15 UTC 2026
+=== 2b. TSAN (nightly-2026-10-15, -Zbuild-std, 41/41 release, aarch64) Thu Dec 10 09:43:23 UTC 2026 ===
+TSAN_1015_RC=0 Thu Dec 10 09:53:43 UTC 2026

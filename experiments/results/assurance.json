@@ -1,0 +1,472 @@
+{
+  "meta": {
+    "experiment": "assurance",
+    "preset_version": "0.8",
+    "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
+    "git_dirty": true,
+    "timestamp_utc": "2026-12-09T11:16:04.478421+00:00",
+    "host": {
+      "os": "Windows 11 (AMD64)",
+      "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+      "cores": 12
+    },
+    "toolchain": {
+      "python": "3.13.1",
+      "cryptographic_estimators": null,
+      "rustc": "1.100.1",
+      "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
+    },
+    "command": "python -",
+    "seeds": []
+  },
+  "data": {
+    "layers": {
+      "lean_sanity": {
+        "layer": "lean_sanity",
+        "tool_version": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+        "passed": true,
+        "lake_offline_no_build": {
+          "command": "D:\\lean\\elan\\bin\\lake.exe --offline --no-build build",
+          "exit_code": 0,
+          "duration_s": 43.27,
+          "job_count": 7265,
+          "output": "\u26a0 [7243/7265] Replayed IsographCore.Verification.Scalars\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:29:66: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.ct_mask_u8, lift, Aeneas.Std.bind_ok, core.num.U8.wrapping_sub,\n    rust_primitives.arithmetic.wrapping_sub_u8, black_box_identity]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:37:30: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.ct_is_zero_u8, core.U32.Insts.CoreConvertFromU8.from, core.num.U32.wrapping_neg,\n    rust_primitives.arithmetic.wrapping_sub_u32, lift, Aeneas.Std.bind_ok, shiftRightWord]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:42:85: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.select_u8, black_box_identity, lift, Aeneas.Std.bind_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:47:64: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.pke.select_u32, lift, Aeneas.Std.bind_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:54:68: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.select_usize, lift, Aeneas.Std.bind_ok, core.Usize.Insts.CoreConvertFromU8.from,\n    core.num.Usize.wrapping_sub, rust_primitives.arithmetic.wrapping_sub_usize, black_box_identity]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:62:24: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.gf_mul_ct, ct_mask_u8_equiv, lift, Aeneas.Std.bind_ok, shiftLeftByte,\n    shiftRightByteOne, shiftRightByteFive]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:71:76: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.gf_inv_ct, gf_mul_ct_equiv, Aeneas.Std.bind_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:88:50: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [gf_inv_ct_equiv, Aeneas.Std.bind_ok, gf_mul_ct_equiv]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:108:50: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.pke.ct_eq_u32_mask_u32, core.num.U32.wrapping_neg, core.num.U32.wrapping_sub,\n    rust_primitives.arithmetic.wrapping_sub_u32, black_box_identity, lift, Aeneas.Std.bind_ok, shiftRightWord]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:117:50: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.pke.ct_eq_u32_mask, core.U64.Insts.CoreConvertFromU32.from, core.num.U64.wrapping_neg,\n    core.num.U64.wrapping_sub, rust_primitives.arithmetic.wrapping_sub_u64, black_box_identity, lift,\n    Aeneas.Std.bind_ok, shiftRightDoubleWord]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:169:35: This simp argument is unused:\n  ite_eq_left rfl\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [d, BitVec.xor_self]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:187:57: This simp argument is unused:\n  ite_eq_left rfl\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [d, BitVec.xor_self, BitVec.setWidth_zero]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:234:71: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.codec.ct_lt_bit, hsub, hshift, core.num.Usize.wrapping_sub,\n    rust_primitives.arithmetic.wrapping_sub_usize, Aeneas.Std.bind_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Scalars.lean:247:64: This simp argument is unused:\n  UScalarTy.numBits\n\nHint: Omit it from the simp argument list.\n  [apply] simp [w, h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [7247/7265] Replayed IsographCore.Verification.Wire\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:104:19: This simp argument is unused:\n  WP.spec_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [invariant]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:98:8: Unused tactic linter: `change search mid.val b.val = search a.val b.val` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:107:8: Unused tactic linter: `change search a.val hi'.val = search a.val b.val` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:178:60: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [massert, hn', ite_eq_left, Aeneas.Std.bind_ok, lift, hi0, hi1, hi2,\n    core.U64.Insts.CoreConvertFromU32.from]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:213:8: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:213:8: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:268:39: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [lift, Aeneas.Std.bind_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:272:18: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:273:24: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:274:22: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:283:20: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:285:24: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:286:26: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:295:20: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:297:20: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:299:20: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:272:18: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:273:24: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:274:22: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:283:20: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:285:24: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:286:26: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:295:20: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:297:20: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Wire.lean:299:20: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\n\u26a0 [7249/7265] Replayed IsographCore.Verification.Sampling\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:62:13: This simp argument is unused:\n  WP.spec_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [UScalar.cast_val_eq]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:67:35: This simp argument is unused:\n  UInt32.toNat_ofNat\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Isograph.mulShift192, Isograph.carry, Nat.add_zero]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:69:2: Unused tactic linter: `all_goals` can be removed.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:124:2: Unused tactic linter: there are no goals left for `all_goals rfl`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:124:12: this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unreachableTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:132:46: Unused tactic linter: `<;>` can be removed.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:132:50: Unused tactic linter: `rfl` is never executed.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/Sampling.lean:132:50: this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unreachableTactic false`\n\u26a0 [7253/7265] Replayed IsographCore.Verification.SliceEquality\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:61:10: This simp argument is unused:\n  Slice.len_val\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Slice.length, hs]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:61:25: This simp argument is unused:\n  Slice.length\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Slice.len_val, hs]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:72:10: This simp argument is unused:\n  Slice.len_val\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Slice.length, hs] at h'\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:72:25: This simp argument is unused:\n  Slice.length\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Slice.len_val, hs] at h'\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:112:19: This simp argument is unused:\n  Aeneas.Std.bind_assoc\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [isograph.kem.ct_equal_ct_loop.body, xorOr,\n    core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next, hn, hn', Aeneas.Std.bind_ok,\n    Aeneas.Std.uncurry, hxor, lift]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:86:4: Unused tactic linter: there are no goals left for `all_goals rfl`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:100:6: Unused tactic linter: there are no goals left for `all_goals rfl`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:86:14: this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unreachableTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:100:16: this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unreachableTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:160:6: This simp argument is unused:\n  core.iter.traits.collect.IntoIterator.Blanket\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [core.iter.traits.iterator.Iterator.zip.default,\n    core.iter.traits.collect.IntoIterator.Blanket.into_iter, core.iter.adapters.zip.Zip.new, Aeneas.Std.bind_ok,\n    bind_tc_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:161:58: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [core.iter.traits.iterator.Iterator.zip.default, core.iter.traits.collect.IntoIterator.Blanket,\n    core.iter.traits.collect.IntoIterator.Blanket.into_iter, core.iter.adapters.zip.Zip.new, Aeneas.Std.bind_ok]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/SliceEquality.lean:163:39: This simp argument is unused:\n  bind_tc_ok\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [hlen, Aeneas.Std.bind_ok, initial_acc, hi, hz, equal_loop_eq left.val right.val _ _ _ rfl rfl,\n    core.U32.Insts.CoreConvertFromU8.from, core.num.U32.wrapping_neg, rust_primitives.arithmetic.wrapping_sub_u32,\n    shiftRightWord, core.num.U8.wrapping_sub, rust_primitives.arithmetic.wrapping_sub_u8, lift, black_box_identity]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\u26a0 [7255/7265] Replayed IsographCore.Verification.RMInput\nwarning: ../rust/proofs/lean/IsographCore/Verification/RMInput.lean:73:14: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/RMInput.lean:73:57: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/RMInput.lean:73:14: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/RMInput.lean:73:57: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nwarning: ../rust/proofs/lean/IsographCore/Verification/RMInput.lean:125:40: This simp argument is unused:\n  he\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [inv, Slice.from_val, List.length_cons, hstep]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nAll targets up-to-date (7265 jobs)."
+        },
+        "check_axioms": {
+          "command": "D:\\lean\\elan\\bin\\lake.exe --offline --no-build env lean CheckAxioms.lean",
+          "exit_code": 0,
+          "duration_s": 259.61,
+          "output": "'Isograph.berlekampMassey_exact' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.berlekampMassey_length_update' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.berlekampMassey_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.berlekamp_guard_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.bernProb_eq_weight' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.bernProb_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.bernoulli_parity_character_sum' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.bernoulli_xor_piling_up' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.binom2_eq_choose' depends on axioms: [propext]\n'Isograph.binom3_eq_choose' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.bipartite_has_nonzero_real_left_kernel' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.bounded_distance_iff_radius' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.card_WeightSet' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.connected_f2_left_kernel_iff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.connected_f2_left_kernel_trivial' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.connected_nonbipartite_real_left_kernel_zero' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.constant_weight_vr1_even_kernel' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.ctBitU64_spec' depends on axioms: [propext, Quot.sound]\n'Isograph.ctIsZeroU8_spec' depends on axioms: [propext, Quot.sound]\n'Isograph.ctMaskU8_spec' depends on axioms: [propext, Quot.sound]\n'Isograph.dual_block_dfr' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.efPos_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.eliasFano_injective' depends on axioms: [propext, Quot.sound]\n'Isograph.finite_product_pushforward' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.fixed_weight_tilted_dfr_bound' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floydStepMass_rust' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_card' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_distinct' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_draw_count' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_in_range' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_mulShift192_event_bound' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_mulShift192_tv_le' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.floyd_uniform_probability' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.forney_formula_char2' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.fwht32_hamming_identity' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.fwht32_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.gf64Equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.gf64Equiv_apply' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.gf64_add_xor' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.gf64_mul_ct' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.gfInvCt_agrees_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.gfInvCt_spec' depends on axioms: [propext, Quot.sound]\n'Isograph.gfInvCt_zero' depends on axioms: [propext, Quot.sound]\n'Isograph.gfMulCt_agrees_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.joined192_lt' depends on axioms: [propext, Quot.sound]\n'Isograph.lexRankEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.lexRank_lexUnrank' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.lexRank_lt' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.lexRank_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.mem_WeightSet' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.mulShift192On_limbs' depends on axioms: [propext, Quot.sound]\n'Isograph.mulShift192_eq' depends on axioms: [propext, Quot.sound]\n'Isograph.mulShift192_fiber_balanced' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.mulShift192_fiber_count' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.mulShift192_lt' depends on axioms: [propext, Quot.sound]\n'Isograph.mulShift192_mass_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.mulShift192_no_overflow' depends on axioms: [propext, Quot.sound]\n'Isograph.mulShift192_tv_le' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.primPoly_irreducible' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.primPoly_span_maximal' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.projection_bernoulli_law' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.projection_cancels_mask' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rmCost_le_two' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rmDist_eq_weight_xor' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rmMask_getLsbD' depends on axioms: [propext, Quot.sound]\n'Isograph.rmMask_min_dist' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rmMask_pair_dist' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rmMask_rust_bit' depends on axioms: [propext, Quot.sound]\n'Isograph.rmMask_weight_enumerator' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rmMask_xor' depends on axioms: [propext, Quot.sound]\n'Isograph.rmSignedSymbol_score' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_balls_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_channel_coset' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_channel_prob_coset' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_cost_coset' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_cost_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_decode_exact_on_ball' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_error_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rm_weight_term_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsConcreteDecoder' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsConcreteDecoder_complete' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsConcreteDecoder_sound' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsEncodeSystematic_data' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsEncodeSystematic_isCodeword' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsEncodeSystematic_padOK' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsPoint_injective' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsPoint_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsTheta_order' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsTheta_pow_injective' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsTrinomialTail_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rsTrinomialTail_quantized_le' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_codeword_sub' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_concatenated_decode_iff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_concrete_projected_failure_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_dual_fixed_weight_bound' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_erase_syndrome_step' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_fixed_weight_bound' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_inner_radius' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_key_equation' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_locator_unique' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_min_dist' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.rs_projected_failure_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.selectU8_ctMaskU8' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.selectU8_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.single_projection_quadratic_wall_alg' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.single_projection_quadratic_wall_log' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.spreadness_bernoulli' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.spreadness_fixed_weight' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.tv_event_le' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.tv_prod_le_sum' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.tv_pushforward_le' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.worst_case_correctness_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Isograph.worst_case_dual_block_eq' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.allBytes' depends on axioms: [propext]\n'_private.Formal.FieldCT.0.Isograph.bitCoeff_shift' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.bitFlag_xor' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.byteEquiv_apply' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.byte_injective' depends on axioms: [propext]\n'_private.Formal.FieldCT.0.Isograph.byte_lt' depends on axioms: [propext]\n'_private.Formal.FieldCT.0.Isograph.byte_ofByte' depends on axioms: [propext]\n'_private.Formal.FieldCT.0.Isograph.coeff_xor' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.coeffs_injective' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.encodeByte_mask' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.encodeByte_mul_ct' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.encodeByte_one' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.encodeByte_xor' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.encodeByte_xtime' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.encodeByte_zero' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.gfMulCt_lt' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.high_bits_zero' depends on axioms: [propext]\n'_private.Formal.FieldCT.0.Isograph.mask_lt' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.mask_zero_iff' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.primPoly_degree' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.primPoly_monic' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.quotientBasis_apply' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.small_frobenius_coprime' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.theta_six' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.xor_lt' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.xtime_bits' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FieldCT.0.Isograph.xtime_lt' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.card_floyd_step' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.carry_chain' depends on axioms: [propext]\n'_private.Formal.FixedWeight.0.Isograph.carry_le' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.finiteUniform_pair' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydStepMass_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydStepMass_total' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydStepMass_tv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydWeightWord_eq_iff' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floyd_inv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.floyd_uniform_pushforward' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.limb_intermediate_lt' depends on axioms: [propext, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.mulShift192Range_pos' depends on axioms: [propext]\n'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_high' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_total' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.mulShift_fiber_iff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.nat_ceilDiv_add_mul' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.product_mass_total' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.tv_pair_le' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.FixedWeight.0.Isograph.uniform_mass_total' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.GraphKernel.0.Isograph.incidence_vecMul_apply' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.Projection.0.Isograph.parityChar_add' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.Projection.0.Isograph.parityChar_sum' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.Projection.0.Isograph.parity_mass' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.Projection.0.Isograph.projection_bernoulli_layout' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.Projection.0.Isograph.sum_zmod_two' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.bitExpectation_parameter' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.bitExpectation_succ' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.bitWeight_word' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.butterfly_sum' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.fin64_toBitVec_xor' depends on axioms: [propext, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.fin64_xor_cancel' depends on axioms: [propext, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.fwht32_delta' depends on axioms: [propext]\n'_private.Formal.RMCodec.0.Isograph.rmCost_zero_weight' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rmDist_xor_right' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rmLift_constant' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rmLift_frequency' depends on axioms: [propext, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rmMask_weight' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rmMask_zero' depends on axioms: [propext, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rmSign' depends on axioms: [propext, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rm_non_success_tail' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RMCodec.0.Isograph.rm_wrong_weight' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_cmul_degree' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_length_jump' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_shift_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_shift_degree' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.bm_update_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.chienRoots_locator' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.encodeByte_two' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rmChannelProb_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rmCost_hardDecision' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rm_block_mass_normalized' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rm_blocks_law' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rm_cost_mass_normalized' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rm_noise_mass' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rm_outcome_mass' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsCostExpectation_parameter' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsCostExpectation_succ' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_congr' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_exp' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsErrors_notMem_erase' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsEvaluator_degree' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_self' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsForneyCorrect_complete' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsHardDecision_some' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsLocator_coeff_zero' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsLocator_eval_iff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsLocator_extract' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsLocator_natDegree' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsModifiedSyndromes_exp' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsNoiseWord_add' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsNoiseWord_bits' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsParityMatrix_det' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols_pad' depends on axioms: [propext, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsSyndromePoly_codeword' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rsSyndromePoly_geom' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rs_dual_labelled_tail' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.rs_exp_vandermonde' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.syndromeSeries_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.RSDecoder.0.Isograph.thetaBytePow_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.WireCodec.0.Isograph.choose2_succ' depends on axioms: [propext]\n'_private.Formal.WireCodec.0.Isograph.choose3_succ' does not depend on any axioms\n'_private.Formal.WireCodec.0.Isograph.dual_lt_next' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.WireCodec.0.Isograph.dual_lt_universe' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec' depends on axioms: [propext, Quot.sound]\n'_private.Formal.WireCodec.0.Isograph.reflected_order' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.GraphKernel.0.Isograph.Walk.alternates' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.Formal.GraphKernel.0.Isograph.Walk.values_eq' does not depend on any axioms\nPublic user-written theorems/lemmas: 111\nPrivate user-written helper theorems/lemmas: 124\nTotal audited kernel declarations (including compiler-generated proofs): 826 across 8 modules."
+        },
+        "check_isograph_core_axioms": {
+          "command": "D:\\lean\\elan\\bin\\lake.exe --offline --no-build env lean CheckIsographCoreAxioms.lean",
+          "exit_code": 0,
+          "duration_s": 104.77,
+          "output": "'IsographVerification.array_repeat_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.binom2_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.binom3_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.black_box_identity' depends on axioms: [propext, Quot.sound]\n'IsographVerification.ct_bit_u64_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_bit_u64_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_eq_u32_mask_bits' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_eq_u32_mask_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_eq_u32_mask_u32_bits' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_eq_u32_mask_u32_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_equal_ct_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_is_zero_u8_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_lt_bit_berlekamp' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_lt_bit_bits' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_lt_bit_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.ct_mask_u8_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.fwht32_bipolar_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.fwht32_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_inv_ct_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_inv_ct_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_inv_ct_range' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_inv_ct_sixty_five' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_inv_ct_zero' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_mul_ct_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.gf_mul_ct_range' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.largest_at_most_spec' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.lex_rank_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.lex_rank_unrank' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.lex_unrank_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.lex_unrank_rank' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.mul_shift_192_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.mul_shift_192_lt' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.rmScore_set' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.rm_decode_input_pass' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.rm_decode_input_scores' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.rm_masks_loop_safe' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.rm_masks_safe' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.search_binomial_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.select_u32_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.select_u8_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.select_usize_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.usize_range_done' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.usize_range_increment' depends on axioms: [propext, Classical.choice, Quot.sound]\n'IsographVerification.usize_range_next' depends on axioms: [propext, Classical.choice, Quot.sound]\n'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat_clone_list' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat_worker' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.block_step_bound' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.fwht32_rounds' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.fwhtRound_five' depends on axioms: [propext]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_at' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_fin' depends on axioms: [propext]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_indices' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_separate' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pow2_le_16' depends on axioms: [propext]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.score_index' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_bounded' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_butterfly' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_init' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_update' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.walsh_blocks' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.walsh_offsets' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_done' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.limb_product_bound' depends on axioms: [propext]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.next_u32_at_end' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.next_u32_in_range' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.one_usize_to_u32' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.shr128_64' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.u32_to_u128' depends on axioms: [propext]\n'_private.IsographCore.Verification.Sampling.0.IsographVerification.u64_to_u128' depends on axioms: [propext]\n'_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero_shift' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Scalars.0.IsographVerification.shiftLeftByte' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Scalars.0.IsographVerification.shiftRightByteFive' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Scalars.0.IsographVerification.shiftRightByteOne' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Scalars.0.IsographVerification.shiftRightDoubleWord' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Scalars.0.IsographVerification.shiftRightWord' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold_zero' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equal_loop_eq' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.folded_equality' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.initial_acc' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.slice_next_cons' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.slice_next_empty' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.xorOr_zero' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.zip_all_eq' depends on axioms: [propext]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_product_bound' depends on axioms: [propext,\n Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_product_bound' depends on axioms: [propext,\n Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.cast_columns' depends on axioms: [propext, Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.choose3_u64' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n'_private.IsographCore.Verification.Wire.0.IsographVerification.returns_iff' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\nPublic user-written theorems/lemmas: 44\nPrivate user-written helper theorems/lemmas: 50\nTotal audited kernel declarations (including compiler-generated proofs): 768 across 17 modules."
+        },
+        "lean_manager": {
+          "command": "powershell -NoProfile -ExecutionPolicy Bypass -File D:\\lean\\lean-manager.ps1",
+          "exit_code": 0,
+          "duration_s": 18.89,
+          "summary": "=== Global Lean Environment ===\n  User ELAN_HOME : D:\\lean\\elan\n  Active elan    : D:\\lean\\elan\\bin\\elan.exe\n  Current target : leanprover/lean4:v4.36.0 (shared: D:\\lean\\packages\\v4.36.0)\n  Mathlib cache  : LinkType=Junction -> D:\\lean\\cache\\mathlib\n\n=== Registered Projects (6) ===\n\nName            Policy Toolchain LinkMode          Status Notes\n----            ------ --------- --------          ------ -----\nisograph-formal active v4.36.0   package-overrides OK          \nqbd             active v4.36.0   none              OK          \nQBDMathlib      active v4.36.0   package-overrides OK          \nvacuum_phase    pinned v4.33.1   junction          OK          \nchain_challenge pinned v4.33.1   shared-parent     OK          \ngeometric_unity pinned v4.33.1   shared-parent     OK          \n\n\n=== Scanning for Unregistered Lean Projects ===\n  None found.\n\nSummary: All checks passed (0 issues)."
+        }
+      },
+      "dudect": {
+        "layer": "dudect",
+        "tool_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "host_env": "Linux 5.15.167.4-microsoft-standard-WSL2 x86_64",
+        "cpu_pinning": "taskset -c 0",
+        "build": {
+          "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; cd /mnt/c/code/isograph && cargo build --release --manifest-path rust/Cargo.toml --features hazmat --example ct_dudect",
+          "exit_code": 0,
+          "duration_s": 13.14
+        },
+        "passed": true,
+        "row_count": 12,
+        "max_abs_t": 2.36,
+        "threshold": 4.5,
+        "runs": {
+          "ephemeral": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; taskset -c 0 /mnt/c/code/isograph/rust/target/release/examples/ct_dudect --preset ephemeral --samples 20000",
+            "exit_code": 0,
+            "duration_s": 476.0,
+            "samples_per_class": 20000,
+            "row_count": 4,
+            "max_abs_t": 2.36
+          },
+          "static": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; taskset -c 0 /mnt/c/code/isograph/rust/target/release/examples/ct_dudect --preset static --samples 20000",
+            "exit_code": 0,
+            "duration_s": 714.97,
+            "samples_per_class": 20000,
+            "row_count": 4,
+            "max_abs_t": 1.64
+          },
+          "static256": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; taskset -c 0 /mnt/c/code/isograph/rust/target/release/examples/ct_dudect --preset static256 --samples 4000",
+            "exit_code": 0,
+            "duration_s": 999.62,
+            "samples_per_class": 4000,
+            "row_count": 4,
+            "max_abs_t": 1.98
+          }
+        },
+        "rows": [
+          {
+            "preset": "Ephemeral",
+            "operation": "pke::decrypt_ct (valid vs garbage)",
+            "samples_per_class": 20000,
+            "mean0_us": 2317.12,
+            "mean1_us": 2317.18,
+            "raw_t": -0.03,
+            "peak_abs_t": 2.36,
+            "peak_crop": "p80",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Ephemeral",
+            "operation": "kem::decaps (valid vs 1-bit-flip)",
+            "samples_per_class": 20000,
+            "mean0_us": 3935.7,
+            "mean1_us": 3937.7,
+            "raw_t": -0.8,
+            "peak_abs_t": 1.36,
+            "peak_crop": "p70",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Ephemeral",
+            "operation": "kem::decaps (valid vs garbage)",
+            "samples_per_class": 20000,
+            "mean0_us": 3914.93,
+            "mean1_us": 3914.66,
+            "raw_t": 0.13,
+            "peak_abs_t": 1.34,
+            "peak_crop": "p60",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Ephemeral",
+            "operation": "pke::encrypt_seeded (zero vs rand)",
+            "samples_per_class": 20000,
+            "mean0_us": 1564.72,
+            "mean1_us": 1566.27,
+            "raw_t": -1.8,
+            "peak_abs_t": 2.09,
+            "peak_crop": "p95",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static",
+            "operation": "pke::decrypt_ct (valid vs garbage)",
+            "samples_per_class": 20000,
+            "mean0_us": 3691.7,
+            "mean1_us": 3690.63,
+            "raw_t": 0.33,
+            "peak_abs_t": 0.86,
+            "peak_crop": "p95",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static",
+            "operation": "kem::decaps (valid vs 1-bit-flip)",
+            "samples_per_class": 20000,
+            "mean0_us": 5986.64,
+            "mean1_us": 5981.81,
+            "raw_t": 1.15,
+            "peak_abs_t": 1.58,
+            "peak_crop": "p99",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static",
+            "operation": "kem::decaps (valid vs garbage)",
+            "samples_per_class": 20000,
+            "mean0_us": 5963.95,
+            "mean1_us": 5968.7,
+            "raw_t": -1.15,
+            "peak_abs_t": 1.64,
+            "peak_crop": "p99",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static",
+            "operation": "pke::encrypt_seeded (zero vs rand)",
+            "samples_per_class": 20000,
+            "mean0_us": 2117.54,
+            "mean1_us": 2117.54,
+            "raw_t": 0.0,
+            "peak_abs_t": 1.12,
+            "peak_crop": "p90",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static256",
+            "operation": "pke::decrypt_ct (valid vs garbage)",
+            "samples_per_class": 4000,
+            "mean0_us": 27241.46,
+            "mean1_us": 27291.01,
+            "raw_t": -1.54,
+            "peak_abs_t": 1.54,
+            "peak_crop": "raw",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static256",
+            "operation": "kem::decaps (valid vs 1-bit-flip)",
+            "samples_per_class": 4000,
+            "mean0_us": 40673.08,
+            "mean1_us": 40684.8,
+            "raw_t": -0.4,
+            "peak_abs_t": 0.81,
+            "peak_crop": "p99",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static256",
+            "operation": "kem::decaps (valid vs garbage)",
+            "samples_per_class": 4000,
+            "mean0_us": 40829.12,
+            "mean1_us": 40814.76,
+            "raw_t": 0.37,
+            "peak_abs_t": 1.98,
+            "peak_crop": "p70",
+            "verdict": "PASS"
+          },
+          {
+            "preset": "Static256",
+            "operation": "pke::encrypt_seeded (zero vs rand)",
+            "samples_per_class": 4000,
+            "mean0_us": 13095.7,
+            "mean1_us": 13084.25,
+            "raw_t": 1.06,
+            "peak_abs_t": 1.67,
+            "peak_crop": "p95",
+            "verdict": "PASS"
+          }
+        ]
+      },
+      "rust_tests_and_kats": {
+        "layer": "rust_tests_and_kats",
+        "tool_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "passed": true,
+        "all_features": {
+          "command": "cargo test --release --manifest-path C:\\code\\isograph\\rust\\Cargo.toml --all-features",
+          "exit_code": 0,
+          "duration_s": 68.79,
+          "suites": [
+            {
+              "status": "ok",
+              "passed": 41,
+              "failed": 0,
+              "ignored": 0
+            },
+            {
+              "status": "ok",
+              "passed": 0,
+              "failed": 0,
+              "ignored": 0
+            },
+            {
+              "status": "ok",
+              "passed": 1,
+              "failed": 0,
+              "ignored": 0
+            },
+            {
+              "status": "ok",
+              "passed": 1,
+              "failed": 0,
+              "ignored": 0
+            }
+          ],
+          "total_passed": 43,
+          "total_failed": 0,
+          "total_ignored": 0
+        },
+        "kat_test": {
+          "command": "cargo test --release --manifest-path C:\\code\\isograph\\rust\\Cargo.toml --features hazmat --test kat",
+          "exit_code": 0,
+          "duration_s": 10.64,
+          "suites": [
+            {
+              "status": "ok",
+              "passed": 1,
+              "failed": 0,
+              "ignored": 0
+            }
+          ],
+          "total_passed": 1,
+          "total_failed": 0,
+          "total_ignored": 0
+        },
+        "summary": {
+          "unit_passed": 41,
+          "kat_passed": 1,
+          "doctest_passed": 1,
+          "total_passed_all_features": 43,
+          "total_failed": 0
+        }
+      },
+      "python_tests_interop": {
+        "layer": "python_tests_interop",
+        "tool_version": "Python 3.13.1; pytest 9.0.1",
+        "passed": true,
+        "unit_tests": {
+          "command": "C:\\code\\isograph\\.venv\\Scripts\\python.exe -m pytest -v python/tests",
+          "exit_code": 0,
+          "duration_s": 90.39,
+          "passed": 81,
+          "failed": 0,
+          "skipped": 0,
+          "deselected": 3
+        },
+        "interop_tests": {
+          "command": "C:\\code\\isograph\\.venv\\Scripts\\python.exe -m pytest -v -m interop python/tests",
+          "exit_code": 0,
+          "duration_s": 84.47,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "deselected": 81
+        }
+      },
+      "cargo_audit": {
+        "layer": "cargo_audit",
+        "tool_version": "cargo-audit-audit 0.23.0",
+        "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; cd /mnt/c/code/isograph && cargo audit -f rust/Cargo.lock --json",
+        "exit_code": 0,
+        "duration_s": 3.84,
+        "passed": true,
+        "advisory_db_count": 1629,
+        "advisory_db_commit": "35cac1c5054654c38bccc4e77818412dd03f1f3d",
+        "advisory_db_date": "2026-12-08T12:47:55+01:00",
+        "dependency_count": 36,
+        "vulnerabilities_count": 0,
+        "vulnerabilities_found": false,
+        "warning_counts": {}
+      },
+      "miri": {
+        "layer": "miri",
+        "tool_version": "rustc 1.102.0-nightly (d25cb0721 2026-12-06)",
+        "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; cd /mnt/c/code/isograph && cargo +nightly miri test --manifest-path rust/Cargo.toml --lib -- --skip constant_time_decoder_covers_the_radius_at_random --skip noisy_words_at_projected_ber_decode --skip full_size_sparse_system --skip expand_r1_variable_parity --skip static256_isog_v2 --skip hardened_public_key_wire --skip hardened_planted_graph --skip static_planted_graph --skip small_planted_graph --skip cubic_sampler --skip oblivious_projection --skip seeded_key_bytes --skip hardened_key_round_trips --skip static256_pke --skip fixed_weight_sampler --skip fo_kem_round_trips --skip inject_matched_triangles --skip inject_matched_cycles_r3_to_r7 --skip encode_and_generator_match_python --skip static_rs48_matches_python --skip static256_dual_rs60_codec --skip isgs_and_isgk_round_trip --skip decode_hits_the_error_and_erasure_boundary",
+        "exit_code": 0,
+        "duration_s": 251.03,
+        "passed": true,
+        "passed_tests": 18,
+        "skipped_tests": 23,
+        "failed_tests": 0,
+        "ignored_tests": 0,
+        "undefined_behavior_count": 0
+      },
+      "valgrind_timecop": {
+        "layer": "valgrind_timecop",
+        "tool_version": {
+          "valgrind": "valgrind-3.22.0",
+          "rustc_wsl": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+        },
+        "passed": true,
+        "build": {
+          "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; cd /mnt/c/code/isograph && CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --release --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind",
+          "exit_code": 0,
+          "duration_s": 14.14
+        },
+        "self_test_positive_control": {
+          "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes /mnt/c/code/isograph/rust/target/release/examples/ct_valgrind --self-test",
+          "exit_code": 1,
+          "duration_s": 0.84,
+          "taint_errors_detected": 1,
+          "confirmed_live_taint": true
+        },
+        "full_run": {
+          "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes /mnt/c/code/isograph/rust/target/release/examples/ct_valgrind",
+          "exit_code": 0,
+          "duration_s": 1030.57,
+          "checks_passed": null,
+          "checks_total": null,
+          "valgrind_errors": 0,
+          "valgrind_contexts": 0,
+          "stdout_summary": "=== Valgrind Timecop Audit: Ephemeral ===\n  [Ephemeral] high-noise boundary ciphertext corrections = 15\n  [PASS] Ephemeral pke::encrypt_seeded (cold)\n  [PASS] Ephemeral pke::encrypt_seeded (cached)\n  [PASS] Ephemeral pke::decrypt_ct (noiseless)\n  [PASS] Ephemeral pke::decrypt_ct (normal-noisy)\n  [PASS] Ephemeral pke::decrypt_ct (high-noise-boundary)\n  [PASS] Ephemeral pke::decrypt_ct (uncorrectable-garbage)\n  [PASS] Ephemeral kem::encaps_seeded_with_hash (cold)\n  [PASS] Ephemeral kem::encaps_seeded_with_hash (cached)\n  [PASS] Ephemeral kem::decaps (cold, valid)\n  [PASS] Ephemeral kem::decaps (cold, 1-bit-flipped)\n  [PASS] Ephemeral kem::decaps (cold, random-garbage)\n  [PASS] Ephemeral kem::decaps (cold, truncated)\n  [PASS] Ephemeral kem::decaps (cached, valid)\n  [PASS] Ephemeral kem::decaps (cached, 1-bit-flipped)\n  [PASS] Ephemeral kem::decaps (cached, random-garbage)\n  [PASS] Ephemeral kem::decaps (cached, truncated)\n=== Valgrind Timecop Audit: Static ===\n  [Static] high-noise boundary ciphertext corrections = 18\n  [PASS] Static pke::encrypt_seeded (cold)\n  [PASS] Static pke::encrypt_seeded (cached)\n  [PASS] Static pke::decrypt_ct (noiseless)\n  [PASS] Static pke::decrypt_ct (normal-noisy)\n  [PASS] Static pke::decrypt_ct (high-noise-boundary)\n  [PASS] Static pke::decrypt_ct (uncorrectable-garbage)\n  [PASS] Static kem::encaps_seeded_with_hash (cold)\n  [PASS] Static kem::encaps_seeded_with_hash (cached)\n  [PASS] Static kem::decaps (cold, valid)\n  [PASS] Static kem::decaps (cold, 1-bit-flipped)\n  [PASS] Static kem::decaps (cold, random-garbage)\n  [PASS] Static kem::decaps (cold, truncated)\n  [PASS] Static kem::decaps (cached, valid)\n  [PASS] Static kem::decaps (cached, 1-bit-flipped)\n  [PASS] Static kem::decaps (cached, random-garbage)\n  [PASS] Static kem::decaps (cached, truncated)\n=== Valgrind Timecop Audit: Static256 ===\n  [Static256] high-noise boundary ciphertext corrections = 39\n  [PASS] Static256 pke::encrypt_seeded (cold)\n  [PASS] Static256 pke::encrypt_seeded (cached)\n  [PASS] Static256 pke::decrypt_ct (noiseless)\n  [PASS] Static256 pke::decrypt_ct (normal-noisy)\n  [PASS] Static256 pke::decrypt_ct (high-noise-boundary)\n  [PASS] Static256 pke::decrypt_ct (uncorrectable-garbage)\n  [PASS] Static256 kem::encaps_seeded_with_hash (cold)\n  [PASS] Static256 kem::encaps_seeded_with_hash (cached)\n  [PASS] Static256 kem::decaps (cold, valid)\n  [PASS] Static256 kem::decaps (cold, 1-bit-flipped)\n  [PASS] Static256 kem::decaps (cold, random-garbage)\n  [PASS] Static256 kem::decaps (cold, truncated)\n  [PASS] Static256 kem::decaps (cached, valid)\n  [PASS] Static256 kem::decaps (cached, 1-bit-flipped)\n  [PASS] Static256 kem::decaps (cached, random-garbage)\n  [PASS] Static256 kem::decaps (cached, truncated)\nAll 48 Valgrind Timecop checks completed."
+        }
+      },
+      "kani": {
+        "layer": "kani",
+        "tool_version": {
+          "kani": "Kani Rust Verifier 0.68.0 (cargo plugin)",
+          "cbmc": "bash: line 1: cbmc: command not found"
+        },
+        "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; cd /mnt/c/code/isograph && cargo kani --manifest-path rust/Cargo.toml --features hazmat",
+        "exit_code": 0,
+        "duration_s": 480.47,
+        "passed": true,
+        "verified_count": 17,
+        "failure_count": 0,
+        "total_harnesses": 17,
+        "harnesses": [
+          "codec::kani_proofs::kani_rm_decode_bounds_and_exactness",
+          "codec::kani_proofs::kani_berlekamp_guard_no_overflow",
+          "codec::kani_proofs::kani_ct_primitives",
+          "codec::kani_proofs::kani_gf_inv_ct_spec",
+          "codec::kani_proofs::kani_gf_mul_ct_matches_lut",
+          "kem::kani_proofs::kani_ct_equal_ct_spec",
+          "pke::kani_proofs::kani_backward_floyd_distinct_and_bounded",
+          "pke::kani_proofs::kani_multiply_shift_192_bounds",
+          "pke::kani_proofs::kani_ct_eq_and_select_u32",
+          "pke::kani_proofs::kani_ct_bit_u64_spec",
+          "wire::kani_proofs::kani_deserialize_isgk_no_panic",
+          "wire::kani_proofs::kani_deserialize_isgs_no_panic",
+          "wire::kani_proofs::kani_deserialize_isog_no_panic",
+          "wire::kani_proofs::kani_ef_layout_no_panic",
+          "wire::kani_proofs::kani_lex_rank_unrank_presets_and_max_columns",
+          "wire::kani_proofs::kani_lex_rank_unrank_roundtrip",
+          "wire::kani_proofs::kani_binom_no_overflow"
+        ]
+      },
+      "cargo_fuzz": {
+        "layer": "cargo_fuzz",
+        "tool_version": {
+          "cargo_fuzz": "cargo-fuzz 0.13.2",
+          "rustc_nightly_wsl": "rustc 1.102.0-nightly (d25cb0721 2026-12-06)"
+        },
+        "passed": true,
+        "seconds_per_target": 60,
+        "total_executions": 45130968,
+        "total_crashes": 0,
+        "targets": {
+          "fuzz_isog": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; rm -rf /tmp/isograph-fuzz-corpus/fuzz_isog && mkdir -p /tmp/isograph-fuzz-corpus/fuzz_isog && (cp /mnt/c/code/isograph/rust/fuzz/corpus/fuzz_isog/*.bin /tmp/isograph-fuzz-corpus/fuzz_isog/ 2>/dev/null || true) && cd /mnt/c/code/isograph/rust && cargo +nightly fuzz run fuzz_isog /tmp/isograph-fuzz-corpus/fuzz_isog -- -max_total_time=60",
+            "exit_code": 0,
+            "duration_s": 75.37,
+            "jobs": 1,
+            "fuzz_flags": "-max_total_time=60",
+            "executions": 18179769,
+            "execs_per_sec": 241207,
+            "crashes": 0
+          },
+          "fuzz_isgs": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; rm -rf /tmp/isograph-fuzz-corpus/fuzz_isgs && mkdir -p /tmp/isograph-fuzz-corpus/fuzz_isgs && (cp /mnt/c/code/isograph/rust/fuzz/corpus/fuzz_isgs/*.bin /tmp/isograph-fuzz-corpus/fuzz_isgs/ 2>/dev/null || true) && cd /mnt/c/code/isograph/rust && cargo +nightly fuzz run fuzz_isgs /tmp/isograph-fuzz-corpus/fuzz_isgs -- -max_total_time=60",
+            "exit_code": 0,
+            "duration_s": 67.73,
+            "jobs": 1,
+            "fuzz_flags": "-max_total_time=60",
+            "executions": 18399002,
+            "execs_per_sec": 271652,
+            "crashes": 0
+          },
+          "fuzz_isgk": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; rm -rf /tmp/isograph-fuzz-corpus/fuzz_isgk && mkdir -p /tmp/isograph-fuzz-corpus/fuzz_isgk && (cp /mnt/c/code/isograph/rust/fuzz/corpus/fuzz_isgk/*.bin /tmp/isograph-fuzz-corpus/fuzz_isgk/ 2>/dev/null || true) && cd /mnt/c/code/isograph/rust && cargo +nightly fuzz run fuzz_isgk /tmp/isograph-fuzz-corpus/fuzz_isgk -- -max_total_time=60",
+            "exit_code": 0,
+            "duration_s": 67.6,
+            "jobs": 1,
+            "fuzz_flags": "-max_total_time=60",
+            "executions": 8015327,
+            "execs_per_sec": 118570,
+            "crashes": 0
+          },
+          "fuzz_decrypt_decaps": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; rm -rf /tmp/isograph-fuzz-corpus/fuzz_decrypt_decaps /tmp/isograph-fuzz-work/fuzz_decrypt_decaps && mkdir -p /tmp/isograph-fuzz-corpus/fuzz_decrypt_decaps /tmp/isograph-fuzz-work/fuzz_decrypt_decaps && (cp /mnt/c/code/isograph/rust/fuzz/corpus/fuzz_decrypt_decaps/*.bin /tmp/isograph-fuzz-corpus/fuzz_decrypt_decaps/ 2>/dev/null || true) && cd /mnt/c/code/isograph/rust && cargo +nightly fuzz build fuzz_decrypt_decaps && cd /tmp/isograph-fuzz-work/fuzz_decrypt_decaps && /mnt/c/code/isograph/rust/fuzz/target/x86_64-unknown-linux-gnu/release/fuzz_decrypt_decaps /tmp/isograph-fuzz-corpus/fuzz_decrypt_decaps -runs=6500 -jobs=8 -workers=8 && grep -h 'stat::number_of_executed_units:' fuzz-*.log",
+            "exit_code": 0,
+            "duration_s": 328.76,
+            "jobs": 8,
+            "fuzz_flags": "-runs=6500 -jobs=8 -workers=8",
+            "executions": 52000,
+            "execs_per_sec": 158,
+            "crashes": 0
+          },
+          "fuzz_codec_decode": {
+            "command": "wsl -d Ubuntu -- bash -c export PATH=/home/rfish/.cargo/bin:/usr/local/bin:/usr/bin:/bin; rm -rf /tmp/isograph-fuzz-corpus/fuzz_codec_decode /tmp/isograph-fuzz-work/fuzz_codec_decode && mkdir -p /tmp/isograph-fuzz-corpus/fuzz_codec_decode /tmp/isograph-fuzz-work/fuzz_codec_decode && (cp /mnt/c/code/isograph/rust/fuzz/corpus/fuzz_codec_decode/*.bin /tmp/isograph-fuzz-corpus/fuzz_codec_decode/ 2>/dev/null || true) && cd /mnt/c/code/isograph/rust && cargo +nightly fuzz build fuzz_codec_decode && cd /tmp/isograph-fuzz-work/fuzz_codec_decode && /mnt/c/code/isograph/rust/fuzz/target/x86_64-unknown-linux-gnu/release/fuzz_codec_decode /tmp/isograph-fuzz-corpus/fuzz_codec_decode -max_total_time=60 -jobs=8 -workers=8 && grep -h 'stat::number_of_executed_units:' fuzz-*.log",
+            "exit_code": 0,
+            "duration_s": 66.27,
+            "jobs": 8,
+            "fuzz_flags": "-max_total_time=60 -jobs=8 -workers=8",
+            "executions": 484870,
+            "execs_per_sec": 7317,
+            "crashes": 0
+          }
+        }
+      }
+    },
+    "all_9_layers_present": true,
+    "all_present_passed": true
+  }
+}

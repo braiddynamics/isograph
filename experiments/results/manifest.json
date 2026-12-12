@@ -1,23 +1,41 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-08T19:50:28.481242+00:00",
-  "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+  "generated_utc": "2026-12-09T11:16:05.490452+00:00",
+  "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
   "git_dirty": true,
   "toolchain": {
     "python": "3.13.1",
     "cryptographic_estimators": null,
     "rustc": "1.100.1",
-    "lean": null
+    "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
   },
   "results": {
+    "assurance.json": {
+      "sha256": "a6ba030a2ec1b3d49b6a0ee0b201aa00de2d6c320e9e42b8df6b82227492954b",
+      "bytes": 78994,
+      "experiment": "assurance",
+      "preset_version": "0.8",
+      "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
+      "git_dirty": true,
+      "timestamp_utc": "2026-12-09T11:16:04.478421+00:00"
+    },
     "baselines.json": {
-      "sha256": "0b66998dc4204230cf87827f384cd29137b9cee5b4fdc3f5065e3964c04cb807",
-      "bytes": 35269,
+      "sha256": "0ab10c2d890f9d6b516e2a24715ce97ef8109a4887360eceffdc900a583b5b62",
+      "bytes": 35428,
       "experiment": "baselines",
       "preset_version": "0.8",
-      "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+      "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
       "git_dirty": true,
-      "timestamp_utc": "2026-12-08T16:59:46.619127+00:00"
+      "timestamp_utc": "2026-12-08T19:58:30.239603+00:00"
+    },
+    "benchmarks.json": {
+      "sha256": "3bf887ab46dddb7f69fb0c64fa774e9232fa1af0a72edfb7cba5d00bd9d5f783",
+      "bytes": 10700,
+      "experiment": "benchmarks",
+      "preset_version": "0.8",
+      "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
+      "git_dirty": true,
+      "timestamp_utc": "2026-12-09T02:27:04.857397+00:00"
     },
     "formal_audit.json": {
       "sha256": "d2a27d7015f75387d64a6db449485fa837be6997cff253f3e3b2bef2617b9142",
@@ -29,22 +47,22 @@
       "timestamp_utc": "2026-12-08T18:56:12.108759+00:00"
     },
     "sizing.json": {
-      "sha256": "43dcc4ee9bf2b69c81bcf64d3cdc9b3c65130a11efd9c21b894a58feb1199a2f",
-      "bytes": 318609,
+      "sha256": "7d847eafb4cd359bf7ef724f11c01d86d1f1e35febb0dd2053aedddf8bde78df",
+      "bytes": 327749,
       "experiment": "sizing",
       "preset_version": "0.8",
-      "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+      "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
       "git_dirty": true,
-      "timestamp_utc": "2026-12-08T16:59:44.359512+00:00"
+      "timestamp_utc": "2026-12-09T02:27:03.225053+00:00"
     },
     "structural_audit.json": {
-      "sha256": "3c409c02f71b763c8378e8861b295f939c419e448482a20cc7b99366d9452cc8",
-      "bytes": 101393,
+      "sha256": "c94bc065bbd2ff553f2c15c72d567ac4884fb5b26e2285851931790b8e9a76ab",
+      "bytes": 120344,
       "experiment": "structural_audit",
       "preset_version": "0.8",
-      "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+      "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
       "git_dirty": true,
-      "timestamp_utc": "2026-12-08T19:26:54.358367+00:00"
+      "timestamp_utc": "2026-12-09T03:08:03.972988+00:00"
     },
     "xorsat_ablation.json": {
       "sha256": "0d0ee327a10bdeb2154e860ed111d2fd85fdada33dfefeca9e533608a8409e0b",

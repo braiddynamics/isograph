@@ -21,6 +21,7 @@ EXPERIMENTS: tuple[str, ...] = (
     "xorsat_ablation",
     "benchmarks",
     "formal_audit",
+    "assurance",
 )
 
 

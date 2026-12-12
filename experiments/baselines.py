@@ -63,22 +63,56 @@ def dual_lpn_square_sizes(ber: float, encoded_bits: int, weight: int) -> dict[st
     }
 
 
-def build_baselines(sizing_path: Path) -> dict[str, Any]:
-    """Assemble Dual-LPN baselines and reference schemes from ``experiments/results/sizing.json``."""
+def _find_candidate(candidates: list[dict[str, Any]], label: str) -> dict[str, Any]:
+    for cand in candidates:
+        if cand.get("label") == label:
+            return cand
+    raise KeyError(f"Candidate '{label}' not found in sizing.json")
+
+
+def build_baselines(sizing_path: Path, *, workers: int = 8, sd_timeout: int = 180) -> dict[str, Any]:
+    """Assemble Dual-LPN baselines and reference schemes for the locked v0.8 presets."""
     sizing_doc: dict[str, Any] | None = None
     if sizing_path.is_file():
         sizing_doc = json.loads(sizing_path.read_text(encoding="utf-8"))
 
     sizing_data = sizing_doc.get("data", {}) if isinstance(sizing_doc, dict) else {}
-    dual_lpn = sizing_data.get("dual_lpn_derivation")
-    if dual_lpn is None:
-        raise FileNotFoundError(
-            f"{sizing_path} does not exist or lacks data.dual_lpn_derivation. "
-            "Run `python -m experiments.sizing` first."
+    eph_locked = _find_candidate(
+        sizing_data.get("ephemeral_top_candidates", []),
+        "Ephemeral-T48-RS44-k112",
+    )
+    stat_locked = _find_candidate(
+        sizing_data.get("static_top_candidates", []),
+        "Static-T128-RS56-k112",
+    )
+    stat256_locked = sizing_data.get("static256_audit")
+    if not isinstance(stat256_locked, dict):
+        raise FileNotFoundError(f"{sizing_path} lacks data.static256_audit")
+
+    import importlib.util
+
+    sizing_spec = importlib.util.spec_from_file_location(
+        "_isograph_sizing_helper",
+        Path(__file__).resolve().with_name("sizing.py"),
+    )
+    assert sizing_spec is not None and sizing_spec.loader is not None
+    sizing_mod = importlib.util.module_from_spec(sizing_spec)
+    sizing_spec.loader.exec_module(sizing_mod)
+
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        dual_lpn = sizing_mod.run_dual_lpn_derivation(
+            eph_locked, stat_locked, stat256_locked, pool, timeout_s=sd_timeout
         )
 
     return {
         "source_sizing_file": str(sizing_path.name),
+        "locked_presets": {
+            "ephemeral": eph_locked["label"],
+            "static": stat_locked["label"],
+            "static256": stat256_locked["label"],
+        },
         "policy": {
             "retired_golay_baseline": True,
             "primary_baseline": "security_matched_sdestimator_bit0",

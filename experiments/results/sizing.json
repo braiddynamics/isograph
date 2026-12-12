@@ -2,21 +2,21 @@
   "meta": {
     "experiment": "sizing",
     "preset_version": "0.8",
-    "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+    "git_sha": "57f03db650f60006f098a1afb3298723f50dbba5",
     "git_dirty": true,
-    "timestamp_utc": "2026-12-08T16:59:44.359512+00:00",
+    "timestamp_utc": "2026-12-09T02:27:03.225053+00:00",
     "host": {
-      "os": "Linux 5.15.167.4-microsoft-standard-WSL2 (x86_64)",
-      "cpu": "x86_64",
+      "os": "Windows 11 (AMD64)",
+      "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
       "cores": 12
     },
     "toolchain": {
-      "python": "3.12.3",
-      "cryptographic_estimators": "2.1.1",
+      "python": "3.13.1",
+      "cryptographic_estimators": null,
       "rustc": "1.100.1",
-      "lean": null
+      "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
     },
-    "command": "python /mnt/c/code/isograph/experiments/sizing.py",
+    "command": "python -",
     "seeds": []
   },
   "data": {
@@ -25,11 +25,30 @@
       "c": 12,
       "m_over_n": 4,
       "d1_set": [
-        15,
-        16
+        29,
+        30,
+        37,
+        38,
+        45,
+        46
       ],
       "noise_model": "fixed_weight_S_{m, w_ct}",
-      "workers": 10
+      "workers": 10,
+      "d1_by_preset": {
+        "ephemeral": [
+          29,
+          30
+        ],
+        "static": [
+          37,
+          38
+        ],
+        "static256": [
+          45,
+          46
+        ]
+      },
+      "host_cycle_compensation": "unified_poisson_C4_to_C14_v3"
     },
     "ephemeral_sweep": [
       {
@@ -1813,16 +1832,16 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.3636213184597836,
-          "emp_density": 0.3636875974348072,
-          "odd_row_frac": 0.5114087301587301,
+          "d1_pair": "{29,30}",
+          "theory_density": 0.4583669682705568,
+          "emp_density": 0.4586794298882748,
+          "odd_row_frac": 0.49975198412698413,
           "one_not_in_ker": "3/3",
           "full_rank": "3/3",
-          "uM_wt4_theory": 1336.5611602775664,
-          "uM_wt4_mean": 1336.695497311828,
-          "uM_wt4_min": 1239,
-          "log2_ambient_coset_min": 2542.135698162036
+          "uM_wt4_theory": 1343.935394215962,
+          "uM_wt4_mean": 1344.1752688172044,
+          "uM_wt4_min": 1245,
+          "log2_ambient_coset_min": 2543.45162313467
         },
         "elapsed_s": 16.9
       },
@@ -2525,8 +2544,8 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.3552776863889297
+          "d1_pair": "{29,30}",
+          "theory_density": 0.45333073560687337
         },
         "elapsed_s": 14.2
       },
@@ -3229,8 +3248,8 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.36980459777643304
+          "d1_pair": "{29,30}",
+          "theory_density": 0.4619036538295518
         },
         "elapsed_s": 14.1
       },
@@ -3933,8 +3952,8 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.3552776863889297
+          "d1_pair": "{29,30}",
+          "theory_density": 0.45333073560687337
         },
         "elapsed_s": 13.8
       },
@@ -4637,8 +4656,8 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.3472187538137156
+          "d1_pair": "{29,30}",
+          "theory_density": 0.4482074458380273
         },
         "elapsed_s": 13.6
       }
@@ -5729,16 +5748,16 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.3110194397107401,
-          "emp_density": 0.31100131703071854,
-          "odd_row_frac": 0.5037202380952381,
+          "d1_pair": "{37,38}",
+          "theory_density": 0.45319512027471887,
+          "emp_density": 0.4534030836455676,
+          "odd_row_frac": 0.4914434523809524,
           "one_not_in_ker": "3/3",
           "full_rank": "3/3",
-          "uM_wt4_theory": 1755.4298689214074,
-          "uM_wt4_mean": 1755.529569892473,
-          "uM_wt4_min": 1611,
-          "log2_ambient_coset_min": 3423.357765579761
+          "uM_wt4_theory": 1791.8623987046526,
+          "uM_wt4_mean": 1792.0236559139785,
+          "uM_wt4_min": 1669,
+          "log2_ambient_coset_min": 3437.584312731334
         },
         "elapsed_s": 17.0
       },
@@ -6441,8 +6460,8 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.31747348651103924
+          "d1_pair": "{37,38}",
+          "theory_density": 0.4569916677113728
         },
         "elapsed_s": 14.4
       },
@@ -7145,8 +7164,8 @@
           }
         },
         "r1_density_check": {
-          "d1_pair": "{15,16}",
-          "theory_density": 0.30454391610357623
+          "d1_pair": "{37,38}",
+          "theory_density": 0.4491691517406656
         },
         "elapsed_s": 14.8
       }
@@ -7820,16 +7839,16 @@
         }
       },
       "r1_density_check": {
-        "d1_pair": "{15,16}",
-        "theory_density": 0.27370007035852717,
-        "emp_density": 0.2736471218532986,
-        "odd_row_frac": 0.4996527777777778,
+        "d1_pair": "{45,46}",
+        "theory_density": 0.4516559275442235,
+        "emp_density": 0.45164893256293404,
+        "odd_row_frac": 0.4966145833333333,
         "one_not_in_ker": "3/3",
         "full_rank": "3/3",
-        "uM_wt4_theory": 3678.8653712756786,
-        "uM_wt4_mean": 3678.517002688172,
-        "uM_wt4_min": 3504,
-        "log2_ambient_coset_min": 7374.7567790142075
+        "uM_wt4_theory": 3839.664398312756,
+        "uM_wt4_mean": 3839.609879032258,
+        "uM_wt4_min": 3655,
+        "log2_ambient_coset_min": 7404.359061744645
       },
       "elapsed_s": 37.3
     },
