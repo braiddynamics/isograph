@@ -2,9 +2,9 @@
   "meta": {
     "experiment": "formal_audit",
     "preset_version": "0.8",
-    "git_sha": "de500e73951fcaab326a09e2652cd26d8f328233",
+    "git_sha": "9f58526e20e28666259e0b7ed05e37248116e9f9",
     "git_dirty": true,
-    "timestamp_utc": "2026-12-08T18:56:12.108759+00:00",
+    "timestamp_utc": "2026-12-12T03:48:37.373135+00:00",
     "host": {
       "os": "Windows 11 (AMD64)",
       "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
@@ -16,7 +16,7 @@
       "rustc": "1.100.1",
       "lean": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
     },
-    "command": "python C:\\code\\isograph\\experiments\\formal_audit.py",
+    "command": "python C:\\code\\isograph\\experiments\\formal_audit.py --run-lake",
     "seeds": []
   },
   "data": {
@@ -93,9 +93,9 @@
         }
       },
       "isograph_core_verification": {
-        "public": 44,
+        "public": 45,
         "private": 50,
-        "total": 94,
+        "total": 95,
         "by_file": {
           "ArrayRepeat.lean": {
             "public": 1,
@@ -103,9 +103,9 @@
             "total": 3
           },
           "RMInput.lean": {
-            "public": 3,
+            "public": 4,
             "private": 0,
-            "total": 3
+            "total": 4
           },
           "RMMasks.lean": {
             "public": 2,
@@ -146,7 +146,7 @@
       }
     },
     "formal_axiom_audit": {
-      "report": "formal/AxiomReport.txt",
+      "report": "CheckAxioms.lean",
       "public_user_theorems": 111,
       "private_user_theorems": 124,
       "total_user_theorems": 235,
@@ -161,13 +161,13 @@
       "standard_axioms_only": true
     },
     "core_axiom_audit": {
-      "report": "formal/IsographCoreAxiomReport.txt",
-      "public_user_theorems": 44,
+      "report": "CheckIsographCoreAxioms.lean",
+      "public_user_theorems": 45,
       "private_user_theorems": 50,
-      "total_user_theorems": 94,
-      "total_audited_kernel_declarations": 768,
+      "total_user_theorems": 95,
+      "total_audited_kernel_declarations": 771,
       "module_count": 17,
-      "printed_declarations_count": 52,
+      "printed_declarations_count": 53,
       "axioms_used": [
         "Classical.choice",
         "Quot.sound",
@@ -193,7 +193,7 @@
         {
           "rust_path": "isograph::codec::RM_MASKS",
           "source_file": "src/codec.rs",
-          "source_lines": "121:0-121:39",
+          "source_lines": "127:0-127:39",
           "lean_def": "isograph.codec.RM_MASKS"
         },
         {
@@ -212,7 +212,7 @@
         {
           "rust_path": "isograph::codec::rm_masks",
           "source_file": "src/codec.rs",
-          "source_lines": "104:0-119:1",
+          "source_lines": "110:0-125:1",
           "lean_def": "isograph.codec.rm_masks",
           "classification": "panic_freedom_only",
           "verification_module": "IsographCore.Verification.RMMasks",
@@ -225,7 +225,7 @@
         {
           "rust_path": "isograph::codec::fwht32",
           "source_file": "src/codec.rs",
-          "source_lines": "164:0-179:1",
+          "source_lines": "170:0-185:1",
           "lean_def": "isograph.codec.fwht32",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.RMWalsh",
@@ -328,7 +328,7 @@
         {
           "rust_path": "isograph::codec::rm_decode",
           "source_file": "src/decode_ct.rs",
-          "source_lines": "124:0-158:1",
+          "source_lines": "124:0-159:1",
           "lean_def": "isograph.codec.rm_decode",
           "classification": "partial_loop_spec",
           "verification_module": "IsographCore.Verification.RMInput",
@@ -341,7 +341,7 @@
         {
           "rust_path": "isograph::kem::ct_equal_ct",
           "source_file": "src/kem.rs",
-          "source_lines": "350:0-358:1",
+          "source_lines": "325:0-333:1",
           "lean_def": "isograph.kem.ct_equal_ct",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.SliceEquality",
@@ -353,7 +353,7 @@
         {
           "rust_path": "isograph::pke::ct_eq_u32_mask",
           "source_file": "src/pke.rs",
-          "source_lines": "512:0-516:1",
+          "source_lines": "531:0-535:1",
           "lean_def": "isograph.pke.ct_eq_u32_mask",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.Scalars",
@@ -366,7 +366,7 @@
         {
           "rust_path": "isograph::pke::ct_eq_u32_mask_u32",
           "source_file": "src/pke.rs",
-          "source_lines": "518:0-522:1",
+          "source_lines": "537:0-541:1",
           "lean_def": "isograph.pke.ct_eq_u32_mask_u32",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.Scalars",
@@ -379,7 +379,7 @@
         {
           "rust_path": "isograph::pke::select_u32",
           "source_file": "src/pke.rs",
-          "source_lines": "524:0-526:1",
+          "source_lines": "543:0-545:1",
           "lean_def": "isograph.pke.select_u32",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.Scalars",
@@ -391,7 +391,7 @@
         {
           "rust_path": "isograph::pke::mul_shift_192",
           "source_file": "src/pke.rs",
-          "source_lines": "529:0-534:1",
+          "source_lines": "548:0-553:1",
           "lean_def": "isograph.pke.mul_shift_192",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.Sampling",
@@ -404,7 +404,7 @@
         {
           "rust_path": "isograph::pke::ct_bit_u64",
           "source_file": "src/pke.rs",
-          "source_lines": "545:0-555:1",
+          "source_lines": "564:0-574:1",
           "lean_def": "isograph.pke.ct_bit_u64",
           "classification": "full_functional_equivalence",
           "verification_module": "IsographCore.Verification.Sampling",

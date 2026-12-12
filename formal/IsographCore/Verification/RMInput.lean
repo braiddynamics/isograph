@@ -141,4 +141,11 @@ theorem rm_decode_input_scores (input : Slice U8) (scores : RMScoreArray)
       change i < 0 at hi
       omega
 
+/-- For any scan outcome, clearing the 32 scores preserves the result
+    and leaves every modeled score zero. -/
+theorem rm_finish_spec (scores : RMScoreArray) (symbol : U8) (distance : Usize) :
+    (isograph.codec.rm_finish scores symbol distance).1 = (symbol, distance) ∧
+    (isograph.codec.rm_finish scores symbol distance).2.val = List.replicate 32 (0#i32 : I32) := by
+  constructor <;> rfl
+
 end IsographVerification

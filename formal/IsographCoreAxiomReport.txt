@@ -33,6 +33,7 @@
 'IsographVerification.rmScore_set' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.rm_decode_input_pass' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.rm_decode_input_scores' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IsographVerification.rm_finish_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.rm_masks_loop_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.rm_masks_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.search_binomial_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -174,6 +175,6 @@
 '_private.IsographCore.Verification.Wire.0.IsographVerification.returns_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-Public user-written theorems/lemmas: 44
+Public user-written theorems/lemmas: 45
 Private user-written helper theorems/lemmas: 50
-Total audited kernel declarations (including compiler-generated proofs): 768 across 17 modules.
+Total audited kernel declarations (including compiler-generated proofs): 771 across 17 modules.
