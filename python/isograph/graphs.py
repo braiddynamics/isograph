@@ -170,6 +170,8 @@ def sample_d_regular_host(
     Sample a random simple d-regular graph on k vertices via circulant init +
     degree-preserving double-edge swaps, picking the lowest-triangle sample.
     """
+    if k > 255:
+        raise ValueError("ISGS supports k <= 255")
     assert (k * d) % 2 == 0 and d < k
     base_edges = set()
     for step in range(1, d // 2 + 1):
@@ -249,6 +251,8 @@ def repair_host_girth(
     max_steps: int = 1600,
 ) -> list[tuple[int, int]]:
     """Preserve degrees and repair a simple host to girth six, seven, or eight."""
+    if k > 255:
+        raise ValueError("ISGS supports k <= 255")
     if target_girth not in (6, 7, 8):
         raise ValueError("Expected target girth 6, 7, or 8")
     left_radius, right_radius = (target_girth - 2) // 2, (target_girth - 1) // 2
@@ -323,26 +327,43 @@ def repair_host_girth6(
     return repair_host_girth(edges, k, 6, rng, max_steps)
 
 
+HOST_BLOCK_DOMAIN = b"Isograph Host Block v3\x00"
+
+
 def inject_matched_double_edges(
     edges: list[tuple[int, int]],
     k: int,
     target_doubles: int,
     rng: np.random.Generator,
+    protected: set[int] | None = None,
 ) -> list[tuple[int, int]]:
     """
     Convert `target_doubles` single edges into double edges via exact degree-preserving
-    swaps (no self-loops, no triple edges) to match the background 4-cycle rate.
+    swaps (no self-loops, no triple edges), avoiding `protected` vertices and marking
+    touched endpoints protected.
     """
+    if k > 255:
+        raise ValueError("ISGS supports k <= 255")
     if target_doubles <= 0:
         return list(edges)
 
-    counts = Counter(edges)
+    counts: Counter[tuple[int, int]] = Counter(
+        (u, v) if u < v else (v, u) for u, v in edges
+    )
+    blocked = set(protected) if protected is not None else set()
+    for (u, v), c in counts.items():
+        if c > 1:
+            blocked.add(u)
+            blocked.add(v)
+
     for _ in range(target_doubles):
-        single_edges = [e for e, c in counts.items() if c == 1]
+        single_edges = sorted(
+            e for e, c in counts.items()
+            if c == 1 and e[0] not in blocked and e[1] not in blocked
+        )
         if not single_edges:
             break
 
-        # Build single-edge adjacency list for fast swap candidate lookup
         single_adj = [list() for _ in range(k)]
         for u, v in single_edges:
             single_adj[u].append(v)
@@ -361,6 +382,13 @@ def inject_matched_double_edges(
             e_vy = (v, y) if v < y else (y, v)
             if counts[e_vy] != 0:
                 continue
+            full = [set() for _ in range(k)]
+            for (i, j), multiplicity in counts.items():
+                if multiplicity:
+                    full[i].add(j)
+                    full[j].add(i)
+            if not _dist_at_least_7_without(full, u, v, x, y):
+                continue
 
             e_uv = (u, v) if u < v else (v, u)
             e_xy = (x, y) if x < y else (y, x)
@@ -369,6 +397,12 @@ def inject_matched_double_edges(
             del counts[e_xy]
             counts[e_ux] = 2
             counts[e_vy] = 1
+            for vert in (u, x, v, y):
+                blocked.add(vert)
+                if protected is not None:
+                    protected.add(vert)
+            break
+        else:
             break
 
     out: list[tuple[int, int]] = []
@@ -391,6 +425,151 @@ def sample_poisson_knuth(lam: float, rng: np.random.Generator) -> int:
         count += 1
 
 
+def _dfs_simple_paths_le6(
+    adj: list[set[int]],
+    cur: int,
+    depth: int,
+    target_dist: int,
+    visited: set[int],
+    path_count: list[int],
+    min_dist: list[int],
+    path_nodes: list[set[int] | None],
+) -> None:
+    next_depth = depth + 1
+    for nxt in sorted(adj[cur]):
+        if nxt in visited:
+            continue
+        visited.add(nxt)
+        path_count[nxt] += 1
+        if next_depth < min_dist[nxt]:
+            min_dist[nxt] = next_depth
+        if next_depth == target_dist and path_count[nxt] == 1:
+            path_nodes[nxt] = set(visited)
+        if next_depth < 6:
+            _dfs_simple_paths_le6(
+                adj, nxt, next_depth, target_dist, visited, path_count, min_dist, path_nodes
+            )
+        visited.remove(nxt)
+
+
+def _dist_at_least_7_without(adj: list[set[int]], a: int, u: int, b: int, v: int) -> bool:
+    adj[a].remove(u)
+    adj[u].remove(a)
+    adj[b].remove(v)
+    adj[v].remove(b)
+    left = _host_ball(adj, u, u, 3)
+    right = _host_ball(adj, v, v, 3)
+    adj[a].add(u)
+    adj[u].add(a)
+    adj[b].add(v)
+    adj[v].add(b)
+    return left.isdisjoint(right)
+
+
+def inject_matched_cycles(
+    edges: list[tuple[int, int]],
+    k: int,
+    r: int,
+    count: int,
+    protected: set[int],
+    rng: np.random.Generator,
+) -> list[tuple[int, int]]:
+    """
+    Inject `count` host `r`-cycles (`r` in 3..=7) via exact degree-preserving 2-edge swaps
+    `(a, u), (b, v) -> (a, b), (u, v)` matching Rust `inject_matched_cycles` bit-for-bit.
+    """
+    if k > 255:
+        raise ValueError("ISGS supports k <= 255")
+    if not 3 <= r <= 7:
+        raise ValueError("Cycle length r must be in 3..=7")
+    if count <= 0 or r > k:
+        return list(edges)
+
+    target_dist = r - 1
+    counts: Counter[tuple[int, int]] = Counter(
+        (u, v) if u < v else (v, u) for u, v in edges
+    )
+    blocked = set(protected)
+    adj: list[set[int]] = [set() for _ in range(k)]
+    for (u, v), c in counts.items():
+        if c > 1:
+            blocked.add(u)
+            blocked.add(v)
+        if c >= 1:
+            adj[u].add(v)
+            adj[v].add(u)
+
+    for _ in range(count):
+        eligible = [v for v in range(k) if v not in blocked and len(adj[v]) >= 2]
+        if not eligible:
+            break
+        for _attempt in range(500):
+            a = eligible[int(rng.integers(0, len(eligible)))]
+            path_count = [0] * k
+            min_dist = [255] * k
+            path_nodes: list[set[int] | None] = [None] * k
+            _dfs_simple_paths_le6(adj, a, 0, target_dist, {a}, path_count, min_dist, path_nodes)
+
+            candidates_b = [
+                b for b in range(k)
+                if b not in blocked
+                and min_dist[b] == target_dist
+                and path_count[b] == 1
+                and path_nodes[b] is not None
+                and path_nodes[b].isdisjoint(blocked)
+            ]
+            if not candidates_b:
+                continue
+            b = candidates_b[int(rng.integers(0, len(candidates_b)))]
+            path_set = path_nodes[b]
+            assert path_set is not None
+
+            u_nbrs = [x for x in sorted(adj[a]) if x not in blocked and x not in path_set]
+            v_nbrs = [x for x in sorted(adj[b]) if x not in blocked and x not in path_set]
+            if not u_nbrs or not v_nbrs:
+                continue
+            u = u_nbrs[int(rng.integers(0, len(u_nbrs)))]
+            v = v_nbrs[int(rng.integers(0, len(v_nbrs)))]
+            if u == v or v in adj[u]:
+                continue
+
+            e_au = (a, u) if a < u else (u, a)
+            e_bv = (b, v) if b < v else (v, b)
+            e_ab = (a, b) if a < b else (b, a)
+            e_uv = (u, v) if u < v else (v, u)
+            if counts[e_au] != 1 or counts[e_bv] != 1 or counts[e_ab] != 0 or counts[e_uv] != 0:
+                continue
+            if not _dist_at_least_7_without(adj, a, u, b, v):
+                continue
+
+            del counts[e_au]
+            del counts[e_bv]
+            counts[e_ab] = 1
+            counts[e_uv] = 1
+            adj[a].remove(u)
+            adj[u].remove(a)
+            adj[b].remove(v)
+            adj[v].remove(b)
+            adj[a].add(b)
+            adj[b].add(a)
+            adj[u].add(v)
+            adj[v].add(u)
+            protected.update(path_set)
+            protected.add(u)
+            protected.add(v)
+            blocked.update(path_set)
+            blocked.add(u)
+            blocked.add(v)
+            break
+        else:
+            break
+
+    out: list[tuple[int, int]] = []
+    for e, cnt in counts.items():
+        out.extend([e] * cnt)
+    return out
+
+
 def inject_matched_triangles(
     edges: list[tuple[int, int]],
     k: int,
@@ -399,83 +578,9 @@ def inject_matched_triangles(
     *,
     target_triangles: int | None = None,
 ) -> list[tuple[int, int]]:
-    """
-    Inject Poisson(lam_triangles) triangles into a 3-regular host via exact
-    degree-preserving 2-edge swaps that each add exactly +1 triangle and 0 new
-    parallel edges while avoiding all vertices incident to existing double edges.
-    """
+    """Inject Poisson(lam_triangles) triangles via `inject_matched_cycles(r=3)`."""
     n_tri = sample_poisson_knuth(lam_triangles, rng) if target_triangles is None else int(target_triangles)
-    if n_tri <= 0:
-        return list(edges)
-
-    counts: Counter[tuple[int, int]] = Counter(
-        (u, v) if u < v else (v, u) for u, v in edges
-    )
-    double_verts = {x for (u, v), c in counts.items() if c > 1 for x in (u, v)}
-    adj: list[set[int]] = [set() for _ in range(k)]
-    for (u, v), c in counts.items():
-        if c >= 1:
-            adj[u].add(v)
-            adj[v].add(u)
-
-    for _ in range(n_tri):
-        eligible_v = [v for v in range(k) if v not in double_verts and len(adj[v]) >= 2]
-        if not eligible_v:
-            break
-        for _attempt in range(500):
-            v = eligible_v[int(rng.integers(0, len(eligible_v)))]
-            v_nbrs = [x for x in sorted(adj[v]) if x not in double_verts]
-            if len(v_nbrs) < 2:
-                continue
-            i1 = int(rng.integers(0, len(v_nbrs)))
-            i2 = int(rng.integers(0, len(v_nbrs) - 1))
-            if i2 >= i1:
-                i2 += 1
-            u, w = v_nbrs[i1], v_nbrs[i2]
-            if w in adj[u]:
-                continue
-            u_nbrs = [x for x in sorted(adj[u]) if x != v and x not in double_verts]
-            w_nbrs = [x for x in sorted(adj[w]) if x != v and x not in double_verts]
-            if not u_nbrs or not w_nbrs:
-                continue
-            a = u_nbrs[int(rng.integers(0, len(u_nbrs)))]
-            b = w_nbrs[int(rng.integers(0, len(w_nbrs)))]
-            if a == b or a in (u, v, w) or b in (u, v, w) or b in adj[a]:
-                continue
-            # Ensure removing (u, a) and (w, b) destroys 0 existing triangles
-            if (adj[u] & adj[a]) or (adj[w] & adj[b]):
-                continue
-            # Ensure adding (u, w) creates ONLY (u, v, w) and adding (a, b) creates 0 triangles
-            if ((adj[u] - {a}) & (adj[w] - {b})) != {v}:
-                continue
-            if (adj[a] - {u}) & (adj[b] - {w}):
-                continue
-
-            e_ua = (u, a) if u < a else (a, u)
-            e_wb = (w, b) if w < b else (b, w)
-            e_uw = (u, w) if u < w else (w, u)
-            e_ab = (a, b) if a < b else (b, a)
-            if counts[e_ua] != 1 or counts[e_wb] != 1 or counts[e_uw] != 0 or counts[e_ab] != 0:
-                continue
-
-            del counts[e_ua]
-            del counts[e_wb]
-            counts[e_uw] = 1
-            counts[e_ab] = 1
-            adj[u].remove(a)
-            adj[a].remove(u)
-            adj[w].remove(b)
-            adj[b].remove(w)
-            adj[u].add(w)
-            adj[w].add(u)
-            adj[a].add(b)
-            adj[b].add(a)
-            break
-
-    out: list[tuple[int, int]] = []
-    for e, cnt in counts.items():
-        out.extend([e] * cnt)
-    return out
+    return inject_matched_cycles(edges, k, 3, n_tri, set(), rng)
 
 
 def sample_bipartite_3regular_bethe(

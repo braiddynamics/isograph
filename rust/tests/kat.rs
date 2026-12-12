@@ -43,6 +43,14 @@ fn kat_v1_vectors_match_rust_exactly() {
         assert_eq!(message.len(), params.payload_bytes);
 
         let (pk, kem_sk) = keygen_kem_seeded(preset, &kem_seed);
+        let mut z = [0; 32];
+        isograph::xof::XofRng::new_indexed(
+            isograph::kem::KEM_KEYGEN_Z_DOMAIN,
+            &kem_seed,
+            params.id.into(),
+        )
+        .fill_bytes(&mut z);
+        assert_eq!(kem_sk.z, z);
         let pk_bytes = pk.to_bytes();
         let pke_sk_bytes = kem_sk.sk.to_bytes();
         let kem_sk_bytes = kem_sk.to_bytes();

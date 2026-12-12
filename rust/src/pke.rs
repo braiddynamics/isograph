@@ -1,13 +1,13 @@
 //! Seeded key generation, encryption, and decryption.
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::codec::{self, generator_matrix_dual_for, generator_matrix_for};
 use crate::gf2::{compute_vr1, solve_underdetermined_gf2, solve_underdetermined_gf2_256};
 use crate::graphs::sample_planted_graph;
 use crate::wire::{self, pack_bits, DecodedPublicKey, WireError};
 use crate::xof::{R1Cursor, XofRng};
-use crate::{Preset, D1, MAX_PAYLOAD_BYTES, PAYLOAD_BYTES};
+use crate::{Preset, MAX_PAYLOAD_BYTES, PAYLOAD_BYTES};
 
 const GRAPH_DOMAIN: &[u8] = b"Isograph KeyGen Graph v1\x00";
 const R1_SEED_DOMAIN: &[u8] = b"Isograph KeyGen R1Seed v1\x00";
@@ -17,15 +17,14 @@ const ENCRYPT_DOMAIN: &[u8] = b"Isograph Encrypt v2\x00";
 /// Sparse-factored public key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublicKey {
-    pub n: usize,
-    pub m: usize,
-    pub l: usize,
-    pub d1: usize,
-    pub payload_bytes: usize,
-    pub h_cols: Vec<[u32; 3]>,
-    pub r_seed: [u8; 32],
-    /// Flat row-major words: `2 * l` `u128`s for 16-byte presets, `4 * l` `u128`s (`[w0, w1]` per row) for 32-byte presets.
-    pub p_tilde: Vec<u128>,
+    fields: DecodedPublicKey,
+    pub(crate) digest: [u8; 32],
+}
+impl std::ops::Deref for PublicKey {
+    type Target = DecodedPublicKey;
+    fn deref(&self) -> &Self::Target {
+        &self.fields
+    }
 }
 
 impl PublicKey {
@@ -43,32 +42,29 @@ impl PublicKey {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WireError> {
-        let DecodedPublicKey {
-            n,
-            m,
-            l,
-            d1,
-            payload_bytes,
-            r_seed,
-            p_tilde,
-            h_cols,
-        } = wire::deserialize_public_key(bytes)?;
         Ok(Self {
-            n,
-            m,
-            l,
-            d1,
-            payload_bytes,
-            h_cols,
-            r_seed,
-            p_tilde,
+            fields: wire::deserialize_public_key(bytes)?,
+            digest: crate::xof::shake256_32(bytes),
         })
+    }
+    pub(crate) fn generated(fields: DecodedPublicKey) -> Self {
+        let mut pk = Self {
+            fields,
+            digest: [0; 32],
+        };
+        pk.digest = crate::xof::shake256_32(&pk.to_bytes());
+        pk
     }
 }
 
 /// Planted secret checks.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SecretKey {
+#[derive(Clone, PartialEq, Eq)]
+pub struct SecretKey(SecretFields);
+
+/// Read-only access preserves the checked row and owner invariants.
+#[derive(Clone, PartialEq, Eq, zeroize::ZeroizeOnDrop)]
+#[non_exhaustive]
+pub struct SecretFields {
     pub n: usize,
     pub m: usize,
     pub k: usize,
@@ -80,10 +76,45 @@ pub struct SecretKey {
     pub owner_bit: Vec<u64>,
 }
 
+impl std::ops::Deref for SecretKey {
+    type Target = SecretFields;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 impl SecretKey {
-    pub fn from_rows(n: usize, m: usize, k: usize, l: usize, v_rows: Vec<Vec<u32>>) -> Self {
+    pub fn from_rows(
+        n: usize,
+        m: usize,
+        k: usize,
+        l: usize,
+        v_rows: Vec<Vec<u32>>,
+    ) -> Result<Self, WireError> {
+        let mut rows = Zeroizing::new(v_rows);
+        if !(3..=wire::MAX_COLUMNS).contains(&n)
+            || m > 4 * wire::MAX_COLUMNS
+            || !(1..=255).contains(&k)
+            || !(1..=16320).contains(&l)
+            || k * l >= m
+            || rows.len() != l
+            || Preset::from_nml(n, m, l).is_some_and(|p| p.params().k != k)
+        {
+            return Err(WireError::BadHeader);
+        }
+        let mut seen = Zeroizing::new(vec![false; m]);
+        for block in rows.iter() {
+            if block.len() != k {
+                return Err(WireError::BadHeader);
+            }
+            for &row in block {
+                if row as usize >= m || std::mem::replace(&mut seen[row as usize], true) {
+                    return Err(WireError::BadHeader);
+                }
+            }
+        }
+        let v_rows = std::mem::take(&mut *rows);
         let (owner_word, owner_bit) = row_owners(m, &v_rows);
-        Self {
+        Ok(Self(SecretFields {
             n,
             m,
             k,
@@ -91,7 +122,7 @@ impl SecretKey {
             v_rows,
             owner_word,
             owner_bit,
-        }
+        }))
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -99,28 +130,14 @@ impl SecretKey {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WireError> {
-        let decoded = wire::deserialize_secret_key(bytes)?;
-        Ok(Self::from_rows(
+        let mut decoded = wire::deserialize_secret_key(bytes)?;
+        Self::from_rows(
             decoded.n,
             decoded.m,
             decoded.k,
             decoded.l,
-            decoded.v_rows,
-        ))
-    }
-}
-
-impl Zeroize for SecretKey {
-    fn zeroize(&mut self) {
-        self.v_rows.zeroize();
-        self.owner_word.zeroize();
-        self.owner_bit.zeroize();
-    }
-}
-
-impl Drop for SecretKey {
-    fn drop(&mut self) {
-        self.zeroize();
+            std::mem::take(&mut decoded.v_rows),
+        )
     }
 }
 
@@ -141,10 +158,11 @@ fn row_owners(m: usize, v_rows: &[Vec<u32>]) -> (Vec<u8>, Vec<u64>) {
 /// XOR of the variable-parity `P_tilde` columns selected by each row of `R1`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SenderCache {
+    pub(crate) digest: [u8; 32],
     pub m: usize,
     pub payload_bytes: usize,
     /// Flat row-major words: `m` `u128`s for 16-byte presets, `2 * m` `u128`s for 32-byte presets.
-    pub rows: Vec<u128>,
+    pub(crate) rows: Vec<u128>,
 }
 
 /// Sample a planted key for `Preset::Ephemeral`, `Preset::Static`, or `Preset::Static256`.
@@ -156,13 +174,13 @@ pub(crate) fn keygen_seeded_inner(
     min_host_girth: usize,
     seed: &[u8; 32],
 ) -> (PublicKey, SecretKey) {
-    let preset = Preset::from_dims(n, m, l, D1).expect("n, m, l must name a preset");
+    let preset = Preset::from_nml(n, m, l).expect("n, m, l must name a preset");
     let params = preset.params();
     assert_eq!(k, params.k, "block size does not match the preset");
-    let mut graph_rng = XofRng::new(GRAPH_DOMAIN, seed);
-    let planted = sample_planted_graph(n, m, k, l, min_host_girth, &mut graph_rng);
-    let mut seed_rng = XofRng::new(R1_SEED_DOMAIN, seed);
-    let mut affine_rng = XofRng::new(AFFINE_DOMAIN, seed);
+    let mut graph_rng = XofRng::new_indexed(GRAPH_DOMAIN, seed, params.id.into());
+    let mut planted = sample_planted_graph(n, m, k, l, min_host_girth, &mut graph_rng);
+    let mut seed_rng = XofRng::new_indexed(R1_SEED_DOMAIN, seed, params.id.into());
+    let mut affine_rng = XofRng::new_indexed(AFFINE_DOMAIN, seed, params.id.into());
     let t = 2 * l;
     let target_128 = if params.payload_bytes == PAYLOAD_BYTES {
         Some(generator_matrix_for(params.rs_n_out))
@@ -177,10 +195,11 @@ pub(crate) fn keygen_seeded_inner(
     for _ in 0..16 {
         let mut r_seed = [0u8; 32];
         seed_rng.fill_bytes(&mut r_seed);
-        let r1 = crate::xof::expand_r1_sparse(&r_seed, m, t, D1);
-        let flat = compute_vr1(&planted.v_rows, &r1, t);
+        let r1 = crate::xof::expand_r1_sparse(&r_seed, m, t, params.d1);
+        let flat = Zeroizing::new(compute_vr1(&planted.v_rows, &r1, t));
         let stride = t.div_ceil(64);
         let system: Vec<Vec<u64>> = flat.chunks(stride).map(<[u64]>::to_vec).collect();
+        let system = Zeroizing::new(system);
         let solved = if let Some(target) = target_128.as_deref() {
             solve_underdetermined_gf2(&system, t, target, &mut affine_rng)
         } else {
@@ -195,17 +214,18 @@ pub(crate) fn keygen_seeded_inner(
             })
         };
         if let Some(p_tilde) = solved {
-            let pk = PublicKey {
+            let pk = PublicKey::generated(DecodedPublicKey {
                 n,
                 m,
                 l,
-                d1: D1,
+                d1: params.d1,
                 payload_bytes: params.payload_bytes,
-                h_cols: planted.h_cols,
+                h_cols: std::mem::take(&mut planted.h_cols),
                 r_seed,
                 p_tilde,
-            };
-            let sk = SecretKey::from_rows(n, m, k, l, planted.v_rows);
+            });
+            let sk = SecretKey::from_rows(n, m, k, l, std::mem::take(&mut planted.v_rows))
+                .expect("validated graph");
             return (pk, sk);
         }
     }
@@ -238,8 +258,8 @@ pub fn keygen_preset_seeded(preset: Preset, seed: &[u8; 32]) -> (PublicKey, Secr
 }
 
 pub fn keygen_preset(preset: Preset) -> Result<(PublicKey, SecretKey), getrandom::Error> {
-    let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed)?;
+    let mut seed = Zeroizing::new([0u8; 32]);
+    getrandom::fill(&mut *seed)?;
     let pair = keygen_preset_seeded_inner(preset, &seed);
     seed.zeroize();
     Ok(pair)
@@ -273,7 +293,7 @@ pub fn keygen_static256() -> Result<(PublicKey, SecretKey), getrandom::Error> {
 }
 
 pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
-    assert_eq!(pk.d1, D1);
+    assert!(wire::supported_weight(pk.n, pk.m, pk.l, pk.d1));
     let t = 2 * pk.l;
     match pk.payload_bytes {
         PAYLOAD_BYTES => {
@@ -287,6 +307,7 @@ pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
                 rows.push(acc);
             }
             SenderCache {
+                digest: pk.digest,
                 m: pk.m,
                 payload_bytes: PAYLOAD_BYTES,
                 rows,
@@ -307,6 +328,7 @@ pub fn compile_sender_cache(pk: &PublicKey) -> SenderCache {
                 rows.push(acc1);
             }
             SenderCache {
+                digest: pk.digest,
                 m: pk.m,
                 payload_bytes: MAX_PAYLOAD_BYTES,
                 rows,
@@ -323,6 +345,7 @@ pub(crate) fn encrypt_seeded_inner(
     seed: &[u8; 32],
     cache: Option<&SenderCache>,
 ) -> Vec<u8> {
+    let cache = cache.filter(|c| c.digest == pk.digest);
     assert_eq!(pk.h_cols.len(), pk.m);
     assert_eq!(payload.len(), pk.payload_bytes);
     assert!(noise_weight <= pk.m, "noise_weight exceeds m");
@@ -330,10 +353,10 @@ pub(crate) fn encrypt_seeded_inner(
     let words_per_row = pk.payload_bytes / 16;
     assert_eq!(pk.p_tilde.len(), t * words_per_row);
     let mut rng = XofRng::new(ENCRYPT_DOMAIN, seed);
-    let mut x = uniform_bits(&mut rng, pk.n);
-    let mut err_words = fixed_weight_words_ct(&mut rng, pk.m, noise_weight);
-    let mut syndrome = Vec::with_capacity(pk.m);
-    let mut y = Vec::new();
+    let x = Zeroizing::new(uniform_bits(&mut rng, pk.n));
+    let err_words = Zeroizing::new(fixed_weight_words_ct(&mut rng, pk.m, noise_weight));
+    let mut syndrome = Zeroizing::new(Vec::with_capacity(pk.m));
+    let mut y = Zeroizing::new(Vec::new());
     match pk.payload_bytes {
         PAYLOAD_BYTES => {
             let mu = u128::from_be_bytes(payload.try_into().unwrap());
@@ -347,7 +370,7 @@ pub(crate) fn encrypt_seeded_inner(
                     syndrome.push(hx ^ um ^ err);
                 }
             } else {
-                y = pk
+                *y = pk
                     .p_tilde
                     .iter()
                     .map(|column| ((column & mu).count_ones() & 1) as u8)
@@ -384,7 +407,7 @@ pub(crate) fn encrypt_seeded_inner(
                     syndrome.push(hx ^ um ^ err);
                 }
             } else {
-                y = pk
+                *y = pk
                     .p_tilde
                     .as_chunks::<2>()
                     .0
@@ -411,12 +434,7 @@ pub(crate) fn encrypt_seeded_inner(
         }
         other => panic!("unsupported payload width: {other}"),
     }
-    let packed = pack_bits(&syndrome);
-    x.zeroize();
-    err_words.zeroize();
-    y.zeroize();
-    syndrome.zeroize();
-    packed
+    pack_bits(&syndrome)
 }
 
 #[cfg(any(test, feature = "hazmat"))]
@@ -436,16 +454,17 @@ pub fn encrypt(
     noise_weight: usize,
     cache: Option<&SenderCache>,
 ) -> Result<Vec<u8>, getrandom::Error> {
-    let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed)?;
+    let mut seed = Zeroizing::new([0u8; 32]);
+    getrandom::fill(&mut *seed)?;
     let ct = encrypt_seeded_inner(payload, pk, noise_weight, &seed, cache);
     seed.zeroize();
     Ok(ct)
 }
 
 pub fn decrypt(ct_bytes: &[u8], sk: &SecretKey) -> Option<(Vec<u8>, usize)> {
-    let preset = Preset::from_dims(sk.n, sk.m, sk.l, D1)?;
+    let preset = Preset::from_nml(sk.n, sk.m, sk.l)?;
     let (payload, corrections, valid_mask) = decrypt_ct(ct_bytes, sk);
+    let payload = Zeroizing::new(payload);
     if valid_mask == 0xFF {
         Some((
             payload[..preset.params().payload_bytes].to_vec(),
@@ -461,7 +480,7 @@ pub fn decrypt(ct_bytes: &[u8], sk: &SecretKey) -> Option<(Vec<u8>, usize)> {
 /// For 16-byte presets (`Ephemeral` and `Static`), bytes `0..16` hold the payload and `16..32` are zero.
 /// For 32-byte presets (`Static256`), all 32 bytes hold the decoded payload.
 pub fn decrypt_ct(ct_bytes: &[u8], sk: &SecretKey) -> ([u8; MAX_PAYLOAD_BYTES], usize, u8) {
-    let Some(preset) = Preset::from_dims(sk.n, sk.m, sk.l, D1) else {
+    let Some(preset) = Preset::from_nml(sk.n, sk.m, sk.l) else {
         return ([0; MAX_PAYLOAD_BYTES], 0, 0);
     };
     let params = preset.params();
@@ -472,24 +491,24 @@ pub fn decrypt_ct(ct_bytes: &[u8], sk: &SecretKey) -> ([u8; MAX_PAYLOAD_BYTES], 
     {
         return ([0; MAX_PAYLOAD_BYTES], 0, 0);
     }
-    let mut raw = project_planted(ct_bytes, sk);
+    let raw = Zeroizing::new(project_planted(ct_bytes, sk));
     let result = match params.payload_bytes {
         PAYLOAD_BYTES => {
-            let (p16, corr, valid) = codec::decode_for_ct(params.rs_n_out, &raw);
+            let (mut p16, corr, valid) = codec::decode_for_ct(params.rs_n_out, &raw);
             let mut out = [0u8; MAX_PAYLOAD_BYTES];
             out[..PAYLOAD_BYTES].copy_from_slice(&p16);
+            p16.zeroize();
             (out, corr, valid)
         }
         MAX_PAYLOAD_BYTES => codec::decode_dual_for_ct(params.rs_n_out, &raw),
         _ => ([0; MAX_PAYLOAD_BYTES], 0, 0),
     };
-    raw.zeroize();
     result
 }
 
 fn project_planted(ct_bytes: &[u8], sk: &SecretKey) -> Vec<u8> {
     let num_words = sk.l / 64;
-    let mut raw_words = vec![0u64; num_words];
+    let mut raw_words = Zeroizing::new(vec![0u64; num_words]);
     for row in 0..sk.m {
         let ct_bit = (ct_bytes[row / 8] >> (row % 8)) & 1;
         let ct_mask = 0u64.wrapping_sub(u64::from(ct_bit));
@@ -619,7 +638,7 @@ fn ciphertext_padding_clear(bytes: &[u8], nbits: usize) -> bool {
 }
 
 fn uniform_bits(rng: &mut XofRng, nbits: usize) -> Vec<u8> {
-    let mut packed = vec![0u8; nbits.div_ceil(8)];
+    let mut packed = Zeroizing::new(vec![0u8; nbits.div_ceil(8)]);
     rng.fill_bytes(&mut packed);
     (0..nbits)
         .map(|index| (packed[index / 8] >> (index % 8)) & 1)
@@ -630,7 +649,7 @@ fn uniform_bits(rng: &mut XofRng, nbits: usize) -> Vec<u8> {
 mod tests {
     use super::*;
     use crate::wire::unpack_bits;
-    use crate::{HARDENED_NOISE_WEIGHT, L, M, N};
+    use crate::{D1, HARDENED_NOISE_WEIGHT, L, M, N};
     use std::time::Instant;
 
     fn median(samples: &mut [std::time::Duration]) -> std::time::Duration {
@@ -656,7 +675,7 @@ mod tests {
         let started = Instant::now();
         let bytes = original.to_bytes();
         eprintln!("PublicKey::to_bytes: {:?}", started.elapsed());
-        assert_eq!(bytes.len(), 611_808);
+        assert_eq!(bytes.len(), 702_236);
 
         let started = Instant::now();
         let pk = PublicKey::from_bytes(&bytes).expect("public key");
@@ -688,7 +707,7 @@ mod tests {
             let cached = encrypt_seeded(&payload, &pk, noise, &seed, Some(&cache));
             let cached_elapsed = started.elapsed();
             assert_eq!(cold, cached);
-            assert_eq!(cold.len(), 20_364);
+            assert_eq!(cold.len(), 23_191);
 
             let started = Instant::now();
             let decoded = decrypt(&cold, &sk).expect("decrypt");
@@ -724,7 +743,7 @@ mod tests {
         let mut counts = vec![0u32; m];
         let trials = 2_000u32;
         for seed_idx in 0..trials {
-            let mut seed = [0u8; 32];
+            let mut seed = Zeroizing::new([0u8; 32]);
             seed[..4].copy_from_slice(&seed_idx.to_le_bytes());
             let mut rng = XofRng::new(b"Isograph FixedWeight Test\x00", &seed);
             let words = fixed_weight_words_ct(&mut rng, m, w);
@@ -746,7 +765,7 @@ mod tests {
             "marginal counts out of range: min={min_c}, max={max_c}"
         );
 
-        // Exact weight on full Ephemeral (m=162_912, w=282) across 50 seeds
+        // Exact weight on full Ephemeral (m=185_528, w=302) across 50 seeds
         for s in 0u8..50 {
             let mut rng = XofRng::new(ENCRYPT_DOMAIN, &[s; 32]);
             let words = fixed_weight_words_ct(&mut rng, M, HARDENED_NOISE_WEIGHT);
@@ -766,19 +785,25 @@ mod tests {
             PublicKey::from_bytes(b"ISOG\x01\x10\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00").is_err()
         );
         assert!(SecretKey::from_bytes(&[]).is_err());
+        assert!(SecretKey::from_rows(3, 5, 2, 1, vec![vec![1, 5]]).is_err());
+        assert!(SecretKey::from_rows(3, 5, 2, 1, vec![vec![1, 1]]).is_err());
+        assert!(SecretKey::from_rows(3, 300, 256, 1, vec![vec![]]).is_err());
         assert!(crate::kem::KemSecretKey::from_bytes(&[]).is_err());
         let bad_pk = PublicKey {
-            n: N,
-            m: M,
-            l: L,
-            d1: D1,
-            payload_bytes: 99,
-            h_cols: Vec::new(),
-            r_seed: [0u8; 32],
-            p_tilde: Vec::new(),
+            digest: [0; 32],
+            fields: wire::DecodedPublicKey {
+                n: N,
+                m: M,
+                l: L,
+                d1: D1,
+                payload_bytes: 99,
+                h_cols: Vec::new(),
+                r_seed: [0u8; 32],
+                p_tilde: Vec::new(),
+            },
         };
         assert!(crate::kem::encaps(&bad_pk, None).is_err());
-        let bad_sk = SecretKey {
+        let bad_sk = SecretKey(SecretFields {
             n: N,
             m: M,
             k: crate::K,
@@ -786,9 +811,9 @@ mod tests {
             v_rows: Vec::new(),
             owner_word: Vec::new(),
             owner_bit: Vec::new(),
-        };
+        });
         assert_eq!(decrypt(&[0u8; 10], &bad_sk), None);
-        assert_eq!(decrypt_ct(&[0u8; 20_364], &bad_sk).2, 0);
+        assert_eq!(decrypt_ct(&[0u8; 23_191], &bad_sk).2, 0);
     }
 
     #[test]
@@ -902,15 +927,15 @@ mod kani_proofs {
         assert!(((prod >> 64) as u32) < u32::from(bound_s));
 
         // 2. Full 3-word mul_shift_192(u0, u1, u2, bound) < bound for arbitrary 192-bit draws
-        //    across all v0.7 preset bounds and u32 extremes (1, 162_912, 180_712, 885_464, u32::MAX).
+        //    across all v0.8 preset bounds and u32 extremes (1, 185_528, 236_128, 885_464, u32::MAX).
         let u0: u64 = kani::any();
         let u1: u64 = kani::any();
         let u2: u64 = kani::any();
         let b_preset: u32 = kani::any();
         kani::assume(
             b_preset == 1
-                || b_preset == 162_912
-                || b_preset == 180_712
+                || b_preset == 185_528
+                || b_preset == 236_128
                 || b_preset == 885_464
                 || b_preset == u32::MAX,
         );
@@ -938,3 +963,10 @@ mod kani_proofs {
         assert_eq!(pop as usize, W_SMALL);
     }
 }
+
+impl std::fmt::Debug for SecretKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SecretKey(REDACTED)")
+    }
+}
+impl zeroize::ZeroizeOnDrop for SecretKey {}

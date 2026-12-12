@@ -1,11 +1,26 @@
 //! Cubic host sampling, girth repair, and the balanced planted public graph.
 
+#[cfg(not(miri))]
 use rayon::prelude::*;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::xof::XofRng;
 
+#[derive(Default, Debug, Clone, PartialEq, Eq, zeroize::ZeroizeOnDrop)]
+pub struct InjectionCounts {
+    pub requested: [usize; 6],
+    pub realized: [usize; 6],
+}
+impl Drop for PlantedGraph {
+    fn drop(&mut self) {
+        self.v_rows.zeroize();
+    }
+}
+
 /// One lexicographically sorted planted biregular graph and its secret row blocks.
 pub struct PlantedGraph {
+    /// Accepted blocks only, indexed by host length minus two.
+    pub injections: Vec<InjectionCounts>,
     pub n: usize,
     pub m: usize,
     pub k: usize,
@@ -51,9 +66,9 @@ pub fn is_connected_nonbipartite(edges: &[(u8, u8)], k: usize) -> bool {
     queue.len() == k && odd_cycle
 }
 
-/// Lowest-triangle simple cubic host on `k` vertices. `k` is even and in `6..=256`.
+/// Lowest-triangle simple cubic host on `k` vertices. `k` is even and in `6..=255`.
 pub fn sample_cubic_host(k: usize, rng: &mut XofRng) -> Vec<(u8, u8)> {
-    assert!((6..=256).contains(&k) && k.is_multiple_of(2));
+    assert!((6..=255).contains(&k) && k.is_multiple_of(2));
     let mut base = Vec::with_capacity(3 * k / 2);
     for u in 0..k {
         let v = (u + 1) % k;
@@ -120,7 +135,7 @@ pub fn repair_host_girth(
     rng: &mut XofRng,
     max_steps: usize,
 ) -> Option<Vec<(u8, u8)>> {
-    assert!((6..=8).contains(&target_girth) && k <= 256);
+    assert!((6..=8).contains(&target_girth) && k <= 255);
     let left_r = (target_girth - 2) / 2;
     let right_r = (target_girth - 1) / 2;
     let mut current: Vec<(u8, u8)> = edges.iter().map(|&(u, v)| ordered(u, v)).collect();
@@ -192,13 +207,16 @@ pub fn repair_host_girth(
     None
 }
 
-/// Turn `target_doubles` simple edges into parallel edges with degree-preserving swaps.
+/// Turn `target_doubles` simple edges into parallel edges with degree-preserving swaps,
+/// avoiding vertices in `protected` and marking the touched endpoints protected.
 pub fn inject_matched_double_edges(
     edges: &[(u8, u8)],
     k: usize,
     target_doubles: usize,
+    protected: &mut BitSet256,
     rng: &mut XofRng,
 ) -> Vec<(u8, u8)> {
+    assert!(k <= 255);
     if target_doubles == 0 {
         return edges.to_vec();
     }
@@ -211,20 +229,29 @@ pub fn inject_matched_double_edges(
             counts.push((edge, 1));
         }
     }
+    let mut blocked = *protected;
+    for &((u, v), count) in &counts {
+        if count > 1 {
+            blocked.insert(u);
+            blocked.insert(v);
+        }
+    }
     for _ in 0..target_doubles {
-        let singles: Vec<(u8, u8)> = counts
+        let mut singles: Vec<(u8, u8)> = counts
             .iter()
-            .filter(|(_, count)| *count == 1)
+            .filter(|&&((u, v), count)| count == 1 && !blocked.contains(u) && !blocked.contains(v))
             .map(|(edge, _)| *edge)
             .collect();
         if singles.is_empty() {
             break;
         }
+        singles.sort_unstable();
         let mut single_adj = vec![Vec::new(); k];
         for &(u, v) in &singles {
             single_adj[u as usize].push(v);
             single_adj[v as usize].push(u);
         }
+        let mut injected = false;
         for _attempt in 0..250 {
             let (u, x) = singles[rng.gen_range_u32(singles.len() as u32)];
             let u_nbrs: Vec<u8> = single_adj[u as usize]
@@ -249,6 +276,13 @@ pub fn inject_matched_double_edges(
             if count_of(&counts, e_vy) != 0 {
                 continue;
             }
+            let mut adj = [BitSet256::ZERO; 256];
+            for &((i, j), _) in &counts {
+                link(&mut adj, i, j);
+            }
+            if !dist_at_least_7_without(&mut adj, u, v, x, y) {
+                continue;
+            }
             let e_uv = ordered(u, v);
             let e_xy = ordered(x, y);
             let e_ux = ordered(u, x);
@@ -256,6 +290,14 @@ pub fn inject_matched_double_edges(
             remove_edge(&mut counts, e_xy);
             set_count(&mut counts, e_ux, 2);
             set_count(&mut counts, e_vy, 1);
+            for vert in [u, x, v, y] {
+                protected.insert(vert);
+                blocked.insert(vert);
+            }
+            injected = true;
+            break;
+        }
+        if !injected {
             break;
         }
     }
@@ -266,9 +308,232 @@ pub fn inject_matched_double_edges(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
+fn dfs_simple_paths_le6(
+    adj: &[BitSet256],
+    cur: u8,
+    depth: usize,
+    target_dist: usize,
+    visited: BitSet256,
+    path_count: &mut [u16; 256],
+    min_dist: &mut [u8; 256],
+    path_nodes: &mut [BitSet256; 256],
+) {
+    let mut nbrs = adj[cur as usize];
+    nbrs.and_not_assign(visited);
+    let next_depth = depth + 1;
+    while let Some(nxt_usize) = nbrs.pop_lsb() {
+        let nxt = nxt_usize as u8;
+        let mut next_visited = visited;
+        next_visited.insert(nxt);
+        path_count[nxt_usize] = path_count[nxt_usize].saturating_add(1);
+        if (next_depth as u8) < min_dist[nxt_usize] {
+            min_dist[nxt_usize] = next_depth as u8;
+        }
+        if next_depth == target_dist && path_count[nxt_usize] == 1 {
+            path_nodes[nxt_usize] = next_visited;
+        }
+        if next_depth < 6 {
+            dfs_simple_paths_le6(
+                adj,
+                nxt,
+                next_depth,
+                target_dist,
+                next_visited,
+                path_count,
+                min_dist,
+                path_nodes,
+            );
+        }
+    }
+}
+
+fn dist_at_least_7_without(adj: &mut [BitSet256], a: u8, u: u8, b: u8, v: u8) -> bool {
+    unlink(adj, a, u);
+    unlink(adj, b, v);
+    let left = ball_mask(adj, u, u, 3);
+    let right = ball_mask(adj, v, v, 3);
+    link(adj, a, u);
+    link(adj, b, v);
+    !left.intersects(right)
+}
+
+/// Inject `count` host `r`-cycles (`r` in `3..=7`) via exact degree-preserving 2-edge swaps
+/// `(a, u), (b, v) -> (a, b), (u, v)` that each add +1 host `r`-cycle and 0 unintended cycles
+/// of length <= 7 while avoiding `protected` vertices.
+pub fn inject_matched_cycles(
+    edges: &[(u8, u8)],
+    k: usize,
+    r: usize,
+    count: usize,
+    protected: &mut BitSet256,
+    rng: &mut XofRng,
+) -> Vec<(u8, u8)> {
+    assert!((3..=7).contains(&r), "cycle length r must be in 3..=7");
+    assert!(k <= 255);
+    if count == 0 || r > k {
+        return edges.to_vec();
+    }
+    let target_dist = r - 1;
+    let mut counts: Vec<((u8, u8), u8)> = Vec::new();
+    for &edge in edges {
+        let edge = ordered(edge.0, edge.1);
+        if let Some((_, c)) = counts.iter_mut().find(|(key, _)| *key == edge) {
+            *c += 1;
+        } else {
+            counts.push((edge, 1));
+        }
+    }
+    let mut blocked = *protected;
+    let mut adj = [BitSet256::ZERO; 256];
+    for &((u, v), c) in &counts {
+        if c > 1 {
+            blocked.insert(u);
+            blocked.insert(v);
+        }
+        if c >= 1 {
+            link(&mut adj, u, v);
+        }
+    }
+
+    let mut path_count = [0u16; 256];
+    let mut min_dist = [u8::MAX; 256];
+    let mut path_nodes = [BitSet256::ZERO; 256];
+
+    for _ in 0..count {
+        let mut eligible = Vec::with_capacity(k);
+        for v in 0..k {
+            let v_u8 = v as u8;
+            if !blocked.contains(v_u8) && adj[v].count_ones() >= 2 {
+                eligible.push(v_u8);
+            }
+        }
+        if eligible.is_empty() {
+            break;
+        }
+        let mut injected = false;
+        for _attempt in 0..500 {
+            let a = eligible[rng.gen_range_u32(eligible.len() as u32)];
+            path_count[..k].fill(0);
+            min_dist[..k].fill(u8::MAX);
+            dfs_simple_paths_le6(
+                &adj,
+                a,
+                0,
+                target_dist,
+                BitSet256::bit(a),
+                &mut path_count,
+                &mut min_dist,
+                &mut path_nodes,
+            );
+            let mut candidates_b = Vec::new();
+            for b_idx in 0..k {
+                let b = b_idx as u8;
+                if !blocked.contains(b)
+                    && min_dist[b_idx] as usize == target_dist
+                    && path_count[b_idx] == 1
+                    && !path_nodes[b_idx].intersects(blocked)
+                {
+                    candidates_b.push(b);
+                }
+            }
+            if candidates_b.is_empty() {
+                continue;
+            }
+            let b = candidates_b[rng.gen_range_u32(candidates_b.len() as u32)];
+            let path_mask = path_nodes[b as usize];
+
+            let mut u_nbrs = Vec::with_capacity(4);
+            let mut u_bits = adj[a as usize];
+            while let Some(x) = u_bits.pop_lsb() {
+                let x_u8 = x as u8;
+                if !blocked.contains(x_u8) && !path_mask.contains(x_u8) {
+                    u_nbrs.push(x_u8);
+                }
+            }
+            let mut v_nbrs = Vec::with_capacity(4);
+            let mut v_bits = adj[b as usize];
+            while let Some(x) = v_bits.pop_lsb() {
+                let x_u8 = x as u8;
+                if !blocked.contains(x_u8) && !path_mask.contains(x_u8) {
+                    v_nbrs.push(x_u8);
+                }
+            }
+            if u_nbrs.is_empty() || v_nbrs.is_empty() {
+                continue;
+            }
+            let u = u_nbrs[rng.gen_range_u32(u_nbrs.len() as u32)];
+            let v = v_nbrs[rng.gen_range_u32(v_nbrs.len() as u32)];
+            if u == v || adj[u as usize].contains(v) {
+                continue;
+            }
+            let e_au = ordered(a, u);
+            let e_bv = ordered(b, v);
+            let e_ab = ordered(a, b);
+            let e_uv = ordered(u, v);
+            if count_of(&counts, e_au) != 1
+                || count_of(&counts, e_bv) != 1
+                || count_of(&counts, e_ab) != 0
+                || count_of(&counts, e_uv) != 0
+            {
+                continue;
+            }
+            if !dist_at_least_7_without(&mut adj, a, u, b, v) {
+                continue;
+            }
+            remove_edge(&mut counts, e_au);
+            remove_edge(&mut counts, e_bv);
+            set_count(&mut counts, e_ab, 1);
+            set_count(&mut counts, e_uv, 1);
+            unlink(&mut adj, a, u);
+            unlink(&mut adj, b, v);
+            link(&mut adj, a, b);
+            link(&mut adj, u, v);
+            protected.bitor_assign(path_mask);
+            protected.insert(u);
+            protected.insert(v);
+            blocked.bitor_assign(path_mask);
+            blocked.insert(u);
+            blocked.insert(v);
+            injected = true;
+            break;
+        }
+        if !injected {
+            break;
+        }
+    }
+    let mut out = Vec::with_capacity(edges.len());
+    for (edge, c) in counts {
+        out.extend(std::iter::repeat_n(edge, c as usize));
+    }
+    out
+}
+
+/// Inject `Poisson(lam_triangles)` triangles into a 3-regular host via `inject_matched_cycles`.
+pub fn inject_matched_triangles(
+    edges: &[(u8, u8)],
+    k: usize,
+    lam_triangles: f64,
+    rng: &mut XofRng,
+) -> Vec<(u8, u8)> {
+    let n_tri = rng.sample_poisson(lam_triangles);
+    inject_matched_triangles_count(edges, k, n_tri, rng)
+}
+
+/// Inject `target_triangles` triangles via `inject_matched_cycles(r = 3)`.
+pub fn inject_matched_triangles_count(
+    edges: &[(u8, u8)],
+    k: usize,
+    target_triangles: usize,
+    rng: &mut XofRng,
+) -> Vec<(u8, u8)> {
+    let mut protected = BitSet256::ZERO;
+    inject_matched_cycles(edges, k, 3, target_triangles, &mut protected, rng)
+}
+
 /// `2` when a parallel edge is present, otherwise the shortest simple cycle (`3..=k`, or `k + 1`).
 pub fn host_min_cycle_len(edges: &[(u8, u8)], k: usize) -> usize {
-    assert!(k <= 256);
+    assert!(k <= 255);
     let mut adj = vec![BitSet256::ZERO; k];
     for &(u, v) in edges {
         if u == v {
@@ -313,12 +578,13 @@ fn sample_block_host(
     k: usize,
     p: usize,
     min_host_girth: usize,
-    lam_doubles: f64,
+    lambdas: &[f64; 6],
     block: usize,
     host_master_seed: &[u8; 32],
-) -> Vec<(u8, u8)> {
+) -> (Vec<(u8, u8)>, InjectionCounts) {
+    assert!((6..=8).contains(&min_host_girth));
     let mut block_rng = XofRng::new_indexed(
-        b"Isograph Host Block v1\x00",
+        b"Isograph Host Block v3\x00",
         host_master_seed,
         block as u32,
     );
@@ -332,19 +598,32 @@ fn sample_block_host(
                 None => continue,
             }
         }
-        let doubles = block_rng.sample_poisson(lam_doubles);
+        let mut protected = BitSet256::ZERO;
+        let mut stats = InjectionCounts::default();
+        let doubles = block_rng.sample_poisson(lambdas[0]);
+        stats.requested[0] = doubles;
         if doubles > 0 {
-            edges = inject_matched_double_edges(&edges, k, doubles, &mut block_rng);
+            edges = inject_matched_double_edges(&edges, k, doubles, &mut protected, &mut block_rng);
+        }
+        stats.realized[0] = protected.count_ones() as usize / 4;
+        for r in 3..=7 {
+            let count = block_rng.sample_poisson(lambdas[r - 2]);
+            stats.requested[r - 2] = count;
+            let before = protected.count_ones();
+            if count > 0 {
+                edges = inject_matched_cycles(&edges, k, r, count, &mut protected, &mut block_rng);
+                stats.realized[r - 2] = (protected.count_ones() - before) as usize / (r + 2);
+            }
         }
         if is_connected_nonbipartite(&edges, k) {
-            host = Some(edges);
+            host = Some((edges, stats));
             break;
         }
     }
-    let edges =
+    let (edges, stats) =
         host.unwrap_or_else(|| panic!("block {block}: no connected non-bipartite host at k={k}"));
     assert_eq!(edges.len(), p);
-    edges
+    (edges, stats)
 }
 
 /// Balanced `(3, c)`-biregular graph with `l` planted cubic blocks.
@@ -356,8 +635,16 @@ pub fn sample_planted_graph(
     min_host_girth: usize,
     rng: &mut XofRng,
 ) -> PlantedGraph {
-    assert!(n > 0 && n <= crate::wire::MAX_COLUMNS && l * k < m);
-    assert!((6..=256).contains(&k) && k.is_multiple_of(2));
+    assert!((6..=8).contains(&min_host_girth));
+    assert!(
+        (3..=crate::wire::MAX_COLUMNS).contains(&n)
+            && m <= 4 * crate::wire::MAX_COLUMNS
+            && (1..=16320).contains(&l)
+            && k <= 255
+            && l * k < m
+            && 3 * k / 2 <= n
+    );
+    assert!((6..=255).contains(&k) && k.is_multiple_of(2));
     let total_edges = 3 * m;
     let base_c = total_edges / n;
     let extra = total_edges % n;
@@ -376,15 +663,19 @@ pub fn sample_planted_graph(
         }
     }
 
-    let mut h_cols = vec![[0u32; 3]; m];
+    let mut h_cols = Zeroizing::new(vec![[0u32; 3]; m]);
     let mut v_rows: Vec<Vec<u32>> = Vec::with_capacity(l);
     let p = 3 * k / 2;
     let c_avg = (3.0 * m as f64) / (n as f64);
-    let lam_doubles = (k as f64) * 4.0 * (2.0 * c_avg - 3.0) / (4.0 * m as f64);
+    let mut lambdas = [0.0f64; 6];
+    for r in 2..=7 {
+        lambdas[r - 2] =
+            (k as f64) * 2.0f64.powi(r as i32) * (c_avg - 2.0).max(0.0) / (2.0 * m as f64);
+    }
 
     // Place planted blocks at random rows so a stable sort of identical triples
     // does not keep every planted row before every background row.
-    let mut row_perm: Vec<usize> = (0..m).collect();
+    let mut row_perm = Zeroizing::new((0..m).collect::<Vec<usize>>());
     for i in (1..m).rev() {
         let j = rng.gen_range_u32((i + 1) as u32);
         row_perm.swap(i, j);
@@ -392,7 +683,7 @@ pub fn sample_planted_graph(
 
     // Column supports are drawn sequentially. Each host is then sampled from its own
     // indexed stream so a later parallel scheduler cannot change the bytes.
-    let mut chosen_cols: Vec<Vec<u32>> = Vec::with_capacity(l);
+    let mut chosen_cols = Zeroizing::new(Vec::<Vec<u32>>::with_capacity(l));
     for block in 0..l {
         let mut chosen = Vec::with_capacity(p);
         for _ in 0..p {
@@ -413,14 +704,20 @@ pub fn sample_planted_graph(
         }
         chosen_cols.push(chosen);
     }
-    let mut host_master_seed = [0u8; 32];
-    rng.fill_bytes(&mut host_master_seed);
+    let mut host_master_seed = Zeroizing::new([0u8; 32]);
+    rng.fill_bytes(&mut *host_master_seed);
 
-    let hosts: Vec<Vec<(u8, u8)>> = (0..l)
-        .into_par_iter()
-        .map(|block| sample_block_host(k, p, min_host_girth, lam_doubles, block, &host_master_seed))
+    #[cfg(not(miri))]
+    let blocks = (0..l).into_par_iter();
+    #[cfg(miri)]
+    let blocks = 0..l;
+    let hosts: Vec<_> = blocks
+        .map(|block| sample_block_host(k, p, min_host_girth, &lambdas, block, &host_master_seed))
         .collect();
-    for (block, (chosen, edges)) in chosen_cols.iter().zip(hosts).enumerate() {
+    let mut injections = Vec::with_capacity(l);
+    for (block, (chosen, (edges, stats))) in chosen_cols.iter().zip(hosts).enumerate() {
+        let edges = Zeroizing::new(edges);
+        injections.push(stats);
         let row0 = block * k;
         assert_eq!(edges.len(), p);
         let mut fill = vec![0u8; k];
@@ -443,7 +740,7 @@ pub fn sample_planted_graph(
     }
 
     let bg = m - l * k;
-    let mut stubs = Vec::with_capacity(bg * 3);
+    let mut stubs = Zeroizing::new(Vec::with_capacity(bg * 3));
     for (col, &deg) in rem_deg.iter().enumerate() {
         stubs.extend(std::iter::repeat_n(col as u32, deg as usize));
     }
@@ -454,22 +751,22 @@ pub fn sample_planted_graph(
     }
     let (rows, remainder) = stubs.as_chunks::<3>();
     assert!(remainder.is_empty());
-    let mut bg_rows = rows.to_vec();
+    let mut bg_rows = Zeroizing::new(rows.to_vec());
     repair_background_duplicates(&mut bg_rows, rng);
-    for (row, triple) in bg_rows.into_iter().enumerate() {
+    for (row, triple) in bg_rows.iter().copied().enumerate() {
         h_cols[row_perm[l * k + row]] = triple;
     }
 
-    for row in &mut h_cols {
+    for row in h_cols.iter_mut() {
         row.sort_unstable();
     }
-    let mut order: Vec<usize> = (0..m).collect();
+    let mut order = Zeroizing::new((0..m).collect::<Vec<usize>>());
     order.sort_by(|&left, &right| h_cols[left].cmp(&h_cols[right]));
-    let mut inverse = vec![0u32; m];
+    let mut inverse = Zeroizing::new(vec![0u32; m]);
     for (new_index, &old) in order.iter().enumerate() {
         inverse[old] = new_index as u32;
     }
-    let h_cols: Vec<[u32; 3]> = order.into_iter().map(|index| h_cols[index]).collect();
+    let h_cols: Vec<[u32; 3]> = order.iter().map(|&index| h_cols[index]).collect();
     for block in &mut v_rows {
         for row in block.iter_mut() {
             *row = inverse[*row as usize];
@@ -477,6 +774,7 @@ pub fn sample_planted_graph(
         block.sort_unstable();
     }
     PlantedGraph {
+        injections,
         n,
         m,
         k,
@@ -538,10 +836,10 @@ impl Fenwick {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct BitSet256([u64; 4]);
+pub struct BitSet256([u64; 4]);
 
 impl BitSet256 {
-    const ZERO: Self = Self([0; 4]);
+    pub const ZERO: Self = Self([0; 4]);
 
     #[inline(always)]
     fn bit(v: u8) -> Self {
@@ -588,6 +886,14 @@ impl BitSet256 {
             | (self.0[2] & other.0[2])
             | (self.0[3] & other.0[3]))
             != 0
+    }
+
+    #[inline(always)]
+    fn count_ones(self) -> u32 {
+        self.0[0].count_ones()
+            + self.0[1].count_ones()
+            + self.0[2].count_ones()
+            + self.0[3].count_ones()
     }
 
     #[inline(always)]
@@ -866,13 +1172,27 @@ mod tests {
     }
 
     #[test]
-    fn matched_doubles_preserve_degree_and_edge_count() {
+    fn exhausted_double_switch_leaves_host_unchanged() {
         let mut stream = rng(12);
         let host = sample_cubic_host(24, &mut stream);
-        let doubled = inject_matched_double_edges(&host, 24, 1, &mut stream);
+        let mut protected = BitSet256::ZERO;
+        let mut after = inject_matched_double_edges(&host, 24, 1, &mut protected, &mut stream);
+        let mut before = host;
+        before.sort_unstable();
+        after.sort_unstable();
+        assert_eq!(before, after);
+        assert_eq!(protected.count_ones(), 0);
+    }
+
+    #[test]
+    fn matched_doubles_preserve_degree_and_edge_count() {
+        let mut stream = rng(12);
+        let host = sample_cubic_host(112, &mut stream);
+        let mut protected = BitSet256::ZERO;
+        let doubled = inject_matched_double_edges(&host, 112, 1, &mut protected, &mut stream);
         assert_eq!(doubled.len(), host.len());
-        assert_cubic(&doubled, 24);
-        assert_eq!(host_min_cycle_len(&doubled, 24), 2);
+        assert_cubic(&doubled, 112);
+        assert_eq!(host_min_cycle_len(&doubled, 112), 2);
     }
 
     fn assert_planted(graph: &PlantedGraph) {
@@ -946,6 +1266,28 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(miri))]
+    fn thread_count_preserves_graph() {
+        let run = |threads| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap()
+                .install(|| sample_planted_graph(600, 2400, 24, 40, 6, &mut rng(20)))
+        };
+        let a = run(1);
+        let b = run(4);
+        assert_eq!(a.h_cols, b.h_cols);
+        assert_eq!(a.v_rows, b.v_rows);
+        assert_eq!(a.injections, b.injections);
+        for stats in &a.injections {
+            for i in 0..6 {
+                assert!(stats.realized[i] <= stats.requested[i]);
+            }
+        }
+    }
+
+    #[test]
     fn small_planted_graph_has_balanced_degrees_and_even_blocks() {
         let graph = sample_planted_graph(600, 2_400, 24, 40, 6, &mut rng(20));
         assert_planted(&graph);
@@ -987,12 +1329,113 @@ mod tests {
         for block in &graph.v_rows {
             assert!(block.windows(2).all(|pair| pair[0] < pair[1]));
             let edges = block_edges(&graph, block);
-            assert_eq!(edges.len(), 150);
+            assert_eq!(edges.len(), 3 * params.k / 2);
             assert!(is_connected_nonbipartite(&edges, params.k));
             even_blocks += 1;
         }
         assert_eq!(even_blocks, params.l);
         eprintln!("sample_planted_graph static g8: {elapsed:?}");
+    }
+
+    #[test]
+    fn inject_matched_triangles_adds_exact_triangles_without_parallel_edges() {
+        let mut r = rng(77);
+        let k = 112usize;
+        let raw = sample_cubic_host(k, &mut r);
+        let g8 = repair_host_girth(&raw, k, 8, &mut r, 2_400).expect("girth-8 host");
+        let mut protected = BitSet256::ZERO;
+        let with_dbl = inject_matched_double_edges(&g8, k, 1, &mut protected, &mut r);
+        let with_tri = inject_matched_cycles(&with_dbl, k, 3, 2, &mut protected, &mut r);
+        assert_eq!(with_tri.len(), 3 * k / 2);
+        let mut deg = vec![0usize; k];
+        let mut adj = [BitSet256::ZERO; 256];
+        let mut parallel = 0usize;
+        for &(u, v) in &with_tri {
+            assert_ne!(u, v);
+            deg[u as usize] += 1;
+            deg[v as usize] += 1;
+            if adj[u as usize].contains(v) {
+                parallel += 1;
+            } else {
+                link(&mut adj, u, v);
+            }
+        }
+        assert!(deg.iter().all(|&d| d == 3));
+        assert_eq!(parallel, 1);
+        let mut simple_edges = Vec::new();
+        for &(u, v) in &with_tri {
+            if !simple_edges.contains(&ordered(u, v)) {
+                simple_edges.push(ordered(u, v));
+            }
+        }
+        assert_eq!(triangle_count(&simple_edges, &adj), 2);
+    }
+
+    #[test]
+    fn post_injection_histogram() {
+        // Count undirected simple cycles by minimum vertex, retaining edge
+        // identities so a parallel pair counts once as a length-two cycle.
+        fn visit(
+            adj: &[Vec<(usize, usize)>],
+            root: usize,
+            u: usize,
+            last: usize,
+            path: &mut Vec<usize>,
+            counts: &mut [usize; 6],
+        ) {
+            for &(v, id) in &adj[u] {
+                if id == last {
+                    continue;
+                }
+                if v == root {
+                    counts[path.len() - 2] += 1;
+                } else if v > root && path.len() < 7 && !path.contains(&v) {
+                    path.push(v);
+                    visit(adj, root, v, id, path, counts);
+                    path.pop();
+                }
+            }
+        }
+        let k = 196;
+        let mut random = rng(88);
+        let raw = sample_cubic_host(k, &mut random);
+        let mut edges = repair_host_girth(&raw, k, 8, &mut random, 4800).unwrap();
+        let mut protected = BitSet256::ZERO;
+        for r in 2..=7 {
+            edges = if r == 2 {
+                inject_matched_double_edges(&edges, k, 1, &mut protected, &mut random)
+            } else {
+                inject_matched_cycles(&edges, k, r, 1, &mut protected, &mut random)
+            };
+            let mut adj = vec![vec![]; k];
+            for (id, &(u, v)) in edges.iter().enumerate() {
+                adj[u as usize].push((v as usize, id));
+                adj[v as usize].push((u as usize, id));
+            }
+            let mut counts = [0; 6];
+            for i in 0..k {
+                visit(&adj, i, i, usize::MAX, &mut vec![i], &mut counts);
+            }
+            assert_eq!(
+                counts,
+                std::array::from_fn(|i| if i + 2 <= r { 2 } else { 0 })
+            );
+        }
+    }
+
+    #[test]
+    fn inject_matched_cycles_r3_to_r7_preserve_degrees_and_inject_exact_cycles() {
+        let mut r = rng(88);
+        let k = 112usize;
+        let raw = sample_cubic_host(k, &mut r);
+        let g8 = repair_host_girth(&raw, k, 8, &mut r, 2_400).expect("girth-8 host");
+        assert!(host_min_cycle_len(&g8, k) >= 8);
+        for cycle_len in 3..=7usize {
+            let mut protected = BitSet256::ZERO;
+            let injected = inject_matched_cycles(&g8, k, cycle_len, 1, &mut protected, &mut r);
+            assert_cubic(&injected, k);
+            assert_eq!(host_min_cycle_len(&injected, k), cycle_len);
+        }
     }
 
     fn block_edges(graph: &PlantedGraph, block: &[u32]) -> Vec<(u8, u8)> {

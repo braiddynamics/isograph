@@ -106,7 +106,7 @@ def test_matching_cannot_bypass_host_guard(monkeypatch):
         samples += 1
         return prism.copy()
 
-    def match(edges, k, target_doubles, rng):
+    def match(edges, k, target_doubles, rng, protected=None):
         nonlocal matches
         matches += 1
         return [(u, v) for u in range(3) for v in range(3, 6)] if matches == 1 else edges

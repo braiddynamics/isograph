@@ -38,8 +38,8 @@ PAYLOAD_32 = b"0123456789abcdef0123456789ABCDEF"
 PYTHON_PAYLOAD_32 = b"fedcba9876543210FEDCBA9876543210"
 
 RUN_PRESETS = (
-    ("ephemeral", 611_808, 20_364, 40, 1, HARDENED_NOISE_WEIGHT, PAYLOAD_16, PYTHON_PAYLOAD_16),
-    ("static", 687_728, 22_589, 48, 1, STATIC_NOISE_WEIGHT, PAYLOAD_16, PYTHON_PAYLOAD_16),
+    ("ephemeral", 702_236, 23_191, 44, 1, HARDENED_NOISE_WEIGHT, PAYLOAD_16, PYTHON_PAYLOAD_16),
+    ("static", 915_770, 29_516, 56, 1, STATIC_NOISE_WEIGHT, PAYLOAD_16, PYTHON_PAYLOAD_16),
     ("static256", 3_887_449, 110_683, 60, 2, STATIC256_NOISE_WEIGHT, PAYLOAD_32, PYTHON_PAYLOAD_32),
 )
 
@@ -97,6 +97,8 @@ def _run_preset(
     # Verify ISGK v1 KEM SK bit-exact round-trip + FO-KEM encaps/decaps bit-exact parity
     kem_sk_bytes = (out / "kem_sk.bin").read_bytes()
     kem_sk = deserialize_kem_secret_key(kem_sk_bytes)
+    from isograph.kem import derive_keygen_seeds
+    assert kem_sk["z"] == derive_keygen_seeds(bytes([101])*32, kem_sk["preset_id"])[1]
     re_kem_sk = serialize_kem_secret_key(
         kem_sk["preset_id"],
         kem_sk["z"],

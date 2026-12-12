@@ -7,15 +7,21 @@ import numpy as np
 
 MAX_COLUMNS = 2_000_000
 
+_ALLOWED_D1 = (30, 38, 46)
+_PRESET_BY_NML = {
+    (46_382, 185_528, 1_408): (1, 30, 16, 112),
+    (59_032, 236_128, 1_792): (2, 38, 16, 112),
+    (221_366, 885_464, 3_840): (3, 46, 32, 196),
+}
 _PRESET_BY_DIMS = {
-    (40_728, 162_912, 1_280, 16): (1, 16, 100),
-    (45_178, 180_712, 1_536, 16): (2, 16, 100),
-    (221_366, 885_464, 3_840, 16): (3, 32, 196),
+    (46_382, 185_528, 1_408, 30): (1, 16, 112),
+    (59_032, 236_128, 1_792, 38): (2, 16, 112),
+    (221_366, 885_464, 3_840, 46): (3, 32, 196),
 }
 _PRESET_BY_ID = {
-    1: (40_728, 162_912, 1_280, 16, 16, 100),
-    2: (45_178, 180_712, 1_536, 16, 16, 100),
-    3: (221_366, 885_464, 3_840, 16, 32, 196),
+    1: (46_382, 185_528, 1_408, 30, 16, 112),
+    2: (59_032, 236_128, 1_792, 38, 16, 112),
+    3: (221_366, 885_464, 3_840, 46, 32, 196),
 }
 
 
@@ -95,6 +101,8 @@ def decode_ef_graph(n: int, m: int, data: bytes) -> np.ndarray:
         raise ValueError("RankOutOfRange")
     lows = _unpack_low(low, m, low_bits)
     ranks = (hi << np.uint64(low_bits)) | lows
+    if np.any(ranks[1:] < ranks[:-1]):
+        raise ValueError("BadHeader")
     if np.any(ranks >= np.uint64(universe)):
         raise ValueError("RankOutOfRange")
     return lex_unrank_many(n, ranks)
@@ -119,7 +127,10 @@ def serialize_public_key(pk: dict) -> bytes:
         version = 2
     else:
         raise ValueError("BadHeader")
-    if d1 != 16 or not 0 < length <= 0xFFFF:
+    if d1 not in _ALLOWED_D1 or not d1 <= 2 * length <= 65536:
+        raise ValueError("BadHeader")
+    preset_nml = _PRESET_BY_NML.get((n, m, length))
+    if preset_nml is not None and d1 != preset_nml[1]:
         raise ValueError("BadHeader")
     header = b"ISOG" + struct.pack("<BBHII", version, d1, length, n, m)
     if version == 1:
@@ -143,13 +154,16 @@ def deserialize_public_key(data: bytes) -> dict:
     else:
         raise ValueError("BadVersion")
     d1, length, n, m = struct.unpack_from("<BHII", data, 5)
-    if d1 != 16 or length == 0:
+    if d1 not in _ALLOWED_D1 or not d1 <= 2 * length <= 65536:
         raise ValueError("BadHeader")
     if version == 1 and n > 65_535:
         raise ValueError("BadHeader")
-    preset = _PRESET_BY_DIMS.get((n, m, length, d1))
-    if preset is not None and preset[1] != payload_bytes:
-        raise ValueError("BadVersion")
+    preset_nml = _PRESET_BY_NML.get((n, m, length))
+    if preset_nml is not None:
+        if d1 != preset_nml[1]:
+            raise ValueError("BadHeader")
+        if preset_nml[2] != payload_bytes:
+            raise ValueError("BadVersion")
     try:
         graph_len = _ef_graph_len(n, m)
     except ValueError as exc:
@@ -183,6 +197,8 @@ def deserialize_public_key(data: bytes) -> dict:
 
 def serialize_secret_key(n: int, m: int, k: int, length: int, v_rows) -> bytes:
     """Encode an `ISGS` v1 secret key."""
+    if not (3 <= n <= MAX_COLUMNS and 0 < length <= 16320 and 0 < k <= 255 and length*k < m <= 4*MAX_COLUMNS):
+        raise ValueError("BadHeader")
     rows = np.asarray(v_rows, dtype="<u4")
     if rows.shape != (length, k) or not (0 < k <= 255 and 0 < length <= 0xFFFF):
         raise ValueError("BadHeader")
@@ -199,7 +215,9 @@ def deserialize_secret_key(data: bytes) -> dict:
     if data[4] != 1:
         raise ValueError("BadVersion")
     k, length, n, m = struct.unpack_from("<BHII", data, 5)
-    if k == 0 or length == 0 or length * k >= m:
+    if not (3 <= n <= MAX_COLUMNS and 0 < length <= 16320 and 0 < k and length*k < m <= 4*MAX_COLUMNS):
+        raise ValueError("BadHeader")
+    if any((n,m,length) == p[:3] and k != p[-1] for p in _PRESET_BY_ID.values()):
         raise ValueError("BadHeader")
     if len(data) != 16 + 4 * length * k:
         raise ValueError("BadLength")
@@ -329,7 +347,7 @@ def _largest_at_most(lo: np.uint64, hi: np.uint64, target: np.ndarray, comb) -> 
 
 
 def _ef_layout(n: int, m: int):
-    if not 3 <= n <= MAX_COLUMNS or m <= 0:
+    if not 3 <= n <= MAX_COLUMNS or not 0 < m <= 4 * MAX_COLUMNS:
         raise ValueError("BadHeader")
     universe = binom3(n)
     low_bits = 0 if universe <= m else (universe // m).bit_length() - 1

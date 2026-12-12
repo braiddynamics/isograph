@@ -10,12 +10,11 @@ use std::time::{Duration, Instant};
 use isograph::pke::decrypt_ct;
 use isograph::wire;
 use isograph::xof::shake256_32;
-use isograph::{
-    compile_sender_cache, decaps, encaps, keygen_kem, KemSecretKey, Preset, PublicKey, D1,
-};
+use isograph::{compile_sender_cache, decaps, encaps, keygen_kem, KemSecretKey, Preset, PublicKey};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+use zeroize::Zeroizing;
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -96,11 +95,11 @@ fn cmd_keygen(args: &[String]) -> Result<(), String> {
 
     let (pk, kem_sk) = keygen_kem(preset).map_err(|e| format!("OS RNG error: {e}"))?;
     let pk_bytes = pk.to_bytes();
-    let kem_sk_bytes = kem_sk.to_bytes();
+    let kem_sk_bytes = Zeroizing::new(kem_sk.to_bytes());
     write_file(&pk_path, &pk_bytes)?;
     write_file(&sk_path, &kem_sk_bytes)?;
     let pke_sk_len = if let Some(path) = &pke_sk_path {
-        let sk_bytes = kem_sk.sk.to_bytes();
+        let sk_bytes = Zeroizing::new(kem_sk.sk.to_bytes());
         write_file(path, &sk_bytes)?;
         Some(sk_bytes.len())
     } else {
@@ -140,10 +139,14 @@ fn cmd_encaps(args: &[String]) -> Result<(), String> {
     let pk_path = pk_path.ok_or("encaps requires --pk <path>")?;
     let ct_path = ct_path.ok_or("encaps requires --ct <path>")?;
 
-    let pk_bytes = read_file(&pk_path)?;
+    let pk_bytes = read_file(&pk_path, 3_887_449)?;
     let pk = PublicKey::from_bytes(&pk_bytes).map_err(|e| format!("invalid public key: {e}"))?;
+    if Preset::from_dims(pk.n, pk.m, pk.l, pk.d1).is_none() {
+        return Err("Unsupported preset".into());
+    }
     let cache = use_cache.then(|| compile_sender_cache(&pk));
     let (ct, ss) = encaps(&pk, cache.as_ref()).map_err(|e| format!("encaps failed: {e}"))?;
+    let ss = Zeroizing::new(ss);
     write_file(&ct_path, &ct)?;
     emit_shared_secret(&ss, ss_out.as_deref())
 }
@@ -169,11 +172,11 @@ fn cmd_decaps(args: &[String]) -> Result<(), String> {
     let sk_path = sk_path.ok_or("decaps requires --sk <path>")?;
     let ct_path = ct_path.ok_or("decaps requires --ct <path>")?;
 
-    let sk_bytes = read_file(&sk_path)?;
+    let sk_bytes = read_file(&sk_path, 6_898_101)?;
     let kem_sk =
         KemSecretKey::from_bytes(&sk_bytes).map_err(|e| format!("invalid KEM secret key: {e}"))?;
-    let ct = read_file(&ct_path)?;
-    let ss = decaps(&ct, &kem_sk, None);
+    let ct = read_file(&ct_path, 110_683)?;
+    let ss = Zeroizing::new(decaps(&ct, &kem_sk, None));
     emit_shared_secret(&ss, ss_out.as_deref())
 }
 
@@ -185,7 +188,7 @@ fn cmd_inspect(args: &[String]) -> Result<(), String> {
         }
         return Err("inspect requires exactly one <path> argument".to_owned());
     }
-    let bytes = read_file(&args[0])?;
+    let bytes = read_file(&args[0], 6_898_101)?;
     if bytes.len() < 5 {
         return Err("file too short to contain an Isograph magic header".to_owned());
     }
@@ -210,7 +213,7 @@ fn cmd_inspect(args: &[String]) -> Result<(), String> {
         b"ISGS" => {
             let sk = wire::deserialize_secret_key(&bytes)
                 .map_err(|e| format!("invalid ISGS secret key: {e}"))?;
-            let preset = Preset::from_dims(sk.n, sk.m, sk.l, D1)
+            let preset = Preset::from_nml(sk.n, sk.m, sk.l)
                 .filter(|p| p.params().k == sk.k)
                 .map_or_else(|| "custom".to_owned(), |p| p.to_string());
             println!("format:        ISGS v{}", bytes[4]);
@@ -303,7 +306,7 @@ fn cmd_bench(args: &[String]) -> Result<(), String> {
             let (ct, ss) =
                 encaps(black_box(&pk), Some(black_box(&cache))).map_err(|e| e.to_string())?;
             enc_samples.push(t0.elapsed());
-            black_box(ss);
+            drop(black_box(Zeroizing::new(ss)));
             sample_ct = ct;
         }
         let mut dec_samples = Vec::with_capacity(trials);
@@ -315,14 +318,14 @@ fn cmd_bench(args: &[String]) -> Result<(), String> {
                 Some(black_box(&cache)),
             );
             dec_samples.push(t0.elapsed());
-            black_box(ss);
+            drop(black_box(Zeroizing::new(ss)));
         }
         let mut pke_samples = Vec::with_capacity(trials);
         for _ in 0..trials {
             let t0 = Instant::now();
             let res = decrypt_ct(black_box(&sample_ct), black_box(&kem_sk.sk));
             pke_samples.push(t0.elapsed());
-            black_box(res);
+            drop(black_box(Zeroizing::new(res.0)));
         }
 
         println!(
@@ -346,8 +349,17 @@ fn next_val(args: &[String], idx: &mut usize, flag: &str) -> Result<String, Stri
         .ok_or_else(|| format!("missing value for {flag}"))
 }
 
-fn read_file(path: &str) -> Result<Vec<u8>, String> {
-    fs::read(Path::new(path)).map_err(|e| format!("failed to read {path:?}: {e}"))
+fn read_file(path: &str, limit: usize) -> Result<Zeroizing<Vec<u8>>, String> {
+    use std::io::Read;
+    let mut input = fs::File::open(path)
+        .map_err(|e| e.to_string())?
+        .take(limit as u64 + 1);
+    let mut data = Zeroizing::new(Vec::with_capacity(limit + 1));
+    input.read_to_end(&mut data).map_err(|e| e.to_string())?;
+    if data.len() > limit {
+        return Err("Input exceeds supported size".into());
+    }
+    Ok(data)
 }
 
 fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
@@ -355,21 +367,24 @@ fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn emit_shared_secret(ss: &[u8; 32], ss_out: Option<&str>) -> Result<(), String> {
-    let hex = hex_lower(ss);
+    let mut hex = Zeroizing::new(hex_lower(ss));
     if let Some(path) = ss_out {
-        write_file(path, format!("{hex}\n").as_bytes())
+        hex.push('\n');
+        write_file(path, hex.as_bytes())
     } else {
-        println!("{hex}");
+        println!("{}", hex.as_str());
         Ok(())
     }
 }
 
 fn hex_lower(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
+    fn digit(n: u8) -> char {
+        char::from(b'0' + n + ((9u8.wrapping_sub(n) >> 7) * 39))
+    }
+    let mut out = String::with_capacity(bytes.len() * 2 + 1);
     for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0x0f) as usize] as char);
+        out.push(digit(b >> 4));
+        out.push(digit(b & 15));
     }
     out
 }

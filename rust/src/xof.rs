@@ -4,9 +4,19 @@ use sha3::digest::{ExtendableOutput, Update, XofReader};
 use sha3::Shake256;
 use zeroize::Zeroize;
 
-use crate::D1;
+use crate::MAX_D1;
 
 const R1_DOMAIN: &[u8] = b"Isograph GF2 R1 v2\x00";
+
+pub(crate) fn transcript(domain: &[u8], key: &[u8], ciphertext: &[u8]) -> [u8; 32] {
+    let mut state = Shake256::default();
+    for part in [domain, key, ciphertext] {
+        state.update(part);
+    }
+    let mut out = [0; 32];
+    state.finalize_xof().read(&mut out);
+    out
+}
 
 const XOF_RATE: usize = 136;
 
@@ -138,17 +148,19 @@ impl Drop for XofRng {
 pub struct R1Cursor {
     rng: XofRng,
     t: usize,
+    d1: usize,
     limit: usize,
     remaining: usize,
 }
 
 impl R1Cursor {
     pub fn new(seed: &[u8; 32], rows: usize, t: usize, d1: usize) -> Self {
-        assert!(d1 == D1, "hardened preset fixes d1");
-        assert!(rows < usize::MAX && (1..=t).contains(&d1) && t <= 65_536);
+        assert!((2..=MAX_D1).contains(&d1), "d1 out of supported range");
+        assert!(rows < usize::MAX && d1 <= t && t <= 65_536);
         Self {
             rng: XofRng::new(R1_DOMAIN, seed),
             t,
+            d1,
             limit: (65_536 / t) * t,
             remaining: rows,
         }
@@ -156,15 +168,16 @@ impl R1Cursor {
 }
 
 impl Iterator for R1Cursor {
-    type Item = ([u16; D1], u8);
+    type Item = ([u16; MAX_D1], u8);
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.remaining == 0 {
             return None;
         }
         self.remaining -= 1;
-        let mut row = [0u16; D1];
-        for slot in 0..(D1 - 1) {
+        let mut row = [0u16; MAX_D1];
+        let base = self.d1 - 1;
+        for slot in 0..base {
             loop {
                 let value = self.rng.next_u16_le();
                 let col = (value as usize) % self.t;
@@ -179,20 +192,25 @@ impl Iterator for R1Cursor {
             loop {
                 let value = self.rng.next_u16_le();
                 let col = (value as usize) % self.t;
-                if (value as usize) < self.limit && !row[..D1 - 1].contains(&(col as u16)) {
-                    row[D1 - 1] = col as u16;
+                if (value as usize) < self.limit && !row[..base].contains(&(col as u16)) {
+                    row[base] = col as u16;
                     break;
                 }
             }
-            Some((row, D1 as u8))
+            Some((row, self.d1 as u8))
         } else {
-            Some((row, (D1 - 1) as u8))
+            Some((row, base as u8))
         }
     }
 }
 
-/// Variable-parity row supports of `R1`, matching `expand_R1_sparse` in `python/src/pke.py`.
-pub fn expand_r1_sparse(seed: &[u8; 32], m: usize, t: usize, d1: usize) -> Vec<([u16; D1], u8)> {
+/// Variable-parity row supports of `R1`, matching `expand_R1_sparse` in `python/isograph/pke.py`.
+pub fn expand_r1_sparse(
+    seed: &[u8; 32],
+    m: usize,
+    t: usize,
+    d1: usize,
+) -> Vec<([u16; MAX_D1], u8)> {
     R1Cursor::new(seed, m, t, d1).collect()
 }
 
@@ -226,11 +244,11 @@ mod tests {
         out
     }
 
-    fn r1_bytes(rows: &[([u16; D1], u8)]) -> Vec<u8> {
-        let mut raw = Vec::with_capacity(rows.len() * (D1 * 2 + 1));
+    fn r1_bytes(rows: &[([u16; MAX_D1], u8)], d1: usize) -> Vec<u8> {
+        let mut raw = Vec::with_capacity(rows.len() * (d1 * 2 + 1));
         for &(row, len) in rows {
             raw.push(len);
-            for col in row {
+            for &col in &row[..d1] {
                 raw.extend(col.to_le_bytes());
             }
         }
@@ -279,23 +297,29 @@ mod tests {
 
     #[test]
     fn expand_r1_variable_parity_is_deterministic_and_balanced() {
-        let short = expand_r1_sparse(&seed(), 1024, 2560, D1);
-        let again = expand_r1_sparse(&seed(), 1024, 2560, D1);
-        assert_eq!(short, again);
-        assert_eq!(shake32(&r1_bytes(&short)), shake32(&r1_bytes(&again)));
+        for d1 in [crate::EPHEMERAL_D1, crate::STATIC_D1, crate::STATIC256_D1] {
+            let short = expand_r1_sparse(&seed(), 1024, 2560, d1);
+            let again = expand_r1_sparse(&seed(), 1024, 2560, d1);
+            assert_eq!(short, again);
+            assert_eq!(
+                shake32(&r1_bytes(&short, d1)),
+                shake32(&r1_bytes(&again, d1))
+            );
+        }
 
-        let full = expand_r1_sparse(&seed(), 16_384, 2_560, D1);
+        let d1 = crate::D1;
+        let full = expand_r1_sparse(&seed(), 16_384, 2_560, d1);
         let odd_rows = full
             .iter()
-            .filter(|&&(_, len)| len == (D1 - 1) as u8)
+            .filter(|&&(_, len)| len == (d1 - 1) as u8)
             .count();
-        let even_rows = full.iter().filter(|&&(_, len)| len == D1 as u8).count();
+        let even_rows = full.iter().filter(|&&(_, len)| len == d1 as u8).count();
         assert_eq!(odd_rows + even_rows, full.len());
         assert!((7_800..=8_600).contains(&odd_rows), "odd_rows={odd_rows}");
         assert!(full.iter().all(|&(row, len)| {
             let len = len as usize;
-            (len == D1 - 1 || len == D1)
-                && (len == D1 || row[D1 - 1] == 0)
+            (len == d1 - 1 || len == d1)
+                && row[len..].iter().all(|&c| c == 0)
                 && row[..len].iter().all(|&col| (col as usize) < 2560)
                 && (0..len).all(|i| !row[..i].contains(&row[i]))
         }));

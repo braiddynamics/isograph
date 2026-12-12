@@ -12,21 +12,22 @@ from .codecs.golay import decode_payload, encode_payload
 from .graphs import (
     fill_background_stubs,
     init_column_budget,
+    inject_matched_cycles,
     inject_matched_double_edges,
-    inject_matched_triangles,
     is_connected_nonbipartite,
     minimum_background_rows,
     repair_host_girth,
     repair_host_girth6,
     sample_d_regular_host,
+    sample_poisson_knuth,
 )
 
 FRONTIER_DIMENSIONS = (28_230, 112_920, 3, 64, 1280)
-HARDENED_DIMENSIONS = (40_728, 162_912, 3, 100, 1280)
-STATIC_DIMENSIONS = (45_178, 180_712, 3, 100, 1536)
-STATIC256_DIMENSIONS = (221_366, 885_464, 3, 196, 3840)
-HARDENED_NOISE_WEIGHT = 282
-STATIC_NOISE_WEIGHT = 327
+HARDENED_DIMENSIONS = (46_382, 185_528, 3, 112, 1_408)
+STATIC_DIMENSIONS = (59_032, 236_128, 3, 112, 1_792)
+STATIC256_DIMENSIONS = (221_366, 885_464, 3, 196, 3_840)
+HARDENED_NOISE_WEIGHT = 302
+STATIC_NOISE_WEIGHT = 338
 STATIC256_NOISE_WEIGHT = 682
 HARDENED_HOST_GIRTH = 8
 
@@ -169,7 +170,7 @@ def public_injection_gf2(pk: dict) -> np.ndarray:
     return (expand_R(pk["r_seed"], pk["m"], pk["L"]) @ pk["W_inv"]) & 1
 
 
-def expand_R1_sparse(seed_bytes: bytes, m: int, t: int, d1: int = 16) -> tuple[np.ndarray, np.ndarray]:
+def expand_R1_sparse(seed_bytes: bytes, m: int, t: int, d1: int = 30) -> tuple[np.ndarray, np.ndarray]:
     """Expand variable-parity row supports (weight in `{d1-1, d1}`) matching Rust `R1Cursor`."""
     supports, lengths, _, _ = _expand_R1_with_sizes(seed_bytes, m, t, d1)
     return supports, lengths
@@ -231,6 +232,22 @@ def _expand_R1_with_sizes(
     return supports, lengths, consumed, generated
 
 
+class SenderCache(np.ndarray):
+    """Read-only matrix carrying the originating public-key digest."""
+    digest: bytes
+
+
+def _cache_digest(pk):
+    from .wire import serialize_public_key
+    if pk["d1"] in (30, 38, 46) and np.all(np.lexsort(pk["H_cols"].T[::-1]) == np.arange(pk["m"])):
+        return shake_256(serialize_public_key(pk)).digest(32)
+    # Experimental non-wire parameter sets.
+    h = shake_256(repr((pk["n"], pk["m"], pk["L"], pk["d1"])).encode())
+    for part in (pk["r_seed"], pk["P_tilde"].tobytes(), pk["H_cols"].tobytes()):
+        h.update(part)
+    return h.digest(32)
+
+
 def compile_sender_cache(pk: dict) -> np.ndarray:
     """Build the payload injection matrix for a trusted cache of this public key."""
     if pk.get("injection_mode") != "sparse_factored":
@@ -244,7 +261,9 @@ def compile_sender_cache(pk: dict) -> np.ndarray:
     extra = lengths == d1
     if np.any(extra):
         result[extra] ^= factor[cols[extra, -1]]
-    return result
+    cache = np.frombuffer(result.tobytes(), dtype=np.uint8).reshape(result.shape).view(SenderCache)
+    cache.digest = _cache_digest(pk)
+    return cache
 
 
 def keygen_gf2(
@@ -258,10 +277,13 @@ def keygen_gf2(
     seed: int = 42,
     compress_u: bool = True,
     *, batch_host_sampling: bool = False, injection_mode: str | None = None,
-    G_ecc: np.ndarray | None = None, canonical_sort_h: bool = False, d1: int = 16,
-    match_triangles: bool = False,
+    G_ecc: np.ndarray | None = None, canonical_sort_h: bool = False, d1: int = 30,
+    match_triangles: bool = True,
+    injection_counts: list | None = None,
 ) -> tuple[dict, dict]:
     """Generate binary GF(2) public/secret keypair with L planted vantage points."""
+    if not 0 < k <= 255 or min_host_girth not in (3, 5, 6, 7, 8):
+        raise ValueError("Unsupported host size or girth")
     assert L * k < m, "Need room for background rows."
     injection = ("compressed" if compress_u else "dense") if injection_mode is None else injection_mode
     if injection not in ("dense", "compressed", "sparse_factored"):
@@ -269,12 +291,14 @@ def keygen_gf2(
     if injection == "sparse_factored" and (
         mode == "null_control" or G_ecc is None or G_ecc.ndim != 2
         or G_ecc.shape[0] != L or G_ecc.shape[1] not in (128, 256)
-        or np.any((G_ecc != 0) & (G_ecc != 1)) or not 1 <= d1 <= 2 * L <= 65536
+        or np.any((G_ecc != 0) & (G_ecc != 1)) or not 2 <= d1 <= 2 * L <= 65536
     ):
         raise ValueError("Sparse-factored injection requires planted checks, a binary L-by-128/256 generator, and valid d1")
     if mode in ("bethe_gf2", "matched_bethe_gf2") and m - L * k < minimum_background_rows(n, m, d):
         raise ValueError("Not enough background rows to absorb odd column degrees and repair stubs")
-    rng = np.random.default_rng(seed)
+    preset_id = {(46382, 185528, 1408): 1, (59032, 236128, 1792): 2,
+                 (221366, 885464, 3840): 3}.get((n, m, L))
+    rng = np.random.default_rng([seed, preset_id] if preset_id else seed)
     rem_deg = init_column_budget(n, m, d, rng)
     perm_rows = rng.permutation(m)
     V_rows = np.array([perm_rows[i * k : (i + 1) * k] for i in range(L)], dtype=np.int32)
@@ -288,8 +312,10 @@ def keygen_gf2(
     elif mode in ("bethe_gf2", "matched_bethe_gf2"):
         bg_rows = perm_rows[L * k :]
         c_avg = (m * d) / n
-        lam_doubles = k * (d - 1)**2 * (2.0 * c_avg - 3.0) / (4 * m)
-        lam_triangles = k * (d - 1)**3 * max(0.0, c_avg - 2.0) / (2 * m) if match_triangles else 0.0
+        lambdas = [
+            k * ((d - 1) ** r) * max(0.0, c_avg - 2.0) / (2.0 * m)
+            for r in range(2, 8)
+        ]
         p = (k * d) // 2
         # At k=6, preferring the fewest triangles strongly favors bipartite K(3,3).
         host_tries = 1 if k == 6 and d == 3 else 8
@@ -317,12 +343,28 @@ def keygen_gf2(
                 elif min_host_girth >= 5:
                     reg_edges = _minimize_host_cycles(reg_edges, k, rng)
                 if mode == "matched_bethe_gf2":
-                    t_dbl = int(rng.poisson(max(0.0, lam_doubles)))
+                    requested, realized = [0]*6, [0]*6
+                    protected: set[int] = set()
+                    t_dbl = sample_poisson_knuth(lambdas[0], rng)
+                    requested[0] = t_dbl
                     if t_dbl > 0:
-                        reg_edges = inject_matched_double_edges(reg_edges, k, t_dbl, rng)
-                    if lam_triangles > 0.0:
-                        reg_edges = inject_matched_triangles(reg_edges, k, rng, lam_triangles)
+                        reg_edges = inject_matched_double_edges(
+                            reg_edges, k, t_dbl, rng, protected=protected
+                        )
+                    realized[0] = len(protected) // 4
+                    if match_triangles:
+                        for r in range(3, 8):
+                            n_cyc = sample_poisson_knuth(lambdas[r - 2], rng)
+                            requested[r-2] = n_cyc
+                            before = len(protected)
+                            if n_cyc > 0:
+                                reg_edges = inject_matched_cycles(
+                                    reg_edges, k, r, n_cyc, protected, rng
+                                )
+                            realized[r-2] = (len(protected) - before) // (r+2)
                 if is_connected_nonbipartite(reg_edges, k):
+                    if mode == "matched_bethe_gf2" and injection_counts is not None:
+                        injection_counts.append((tuple(requested), tuple(realized)))
                     break
             else:
                 raise RuntimeError(f"Block {i}: no connected non-bipartite host at k={k} after 16 attempts")
@@ -411,7 +453,7 @@ def keygen_hardened_gf2(seed: int = 101) -> tuple[dict, dict]:
 
     return keygen_gf2(*HARDENED_DIMENSIONS, mode="matched_bethe_gf2", min_host_girth=HARDENED_HOST_GIRTH,
                       seed=seed, batch_host_sampling=True, injection_mode="sparse_factored",
-                      G_ecc=RMRSCodec(40, 7).generator_matrix(), canonical_sort_h=True)
+                      G_ecc=RMRSCodec(44, 7).generator_matrix(), canonical_sort_h=True)
 
 
 def encrypt_gf2(
@@ -431,6 +473,8 @@ def encrypt_gf2(
         if len(msg_bytes) != expected_bytes:
             raise ValueError(f"Expected a {expected_bytes}-byte payload for sparse-factored injection")
         M = np.unpackbits(np.frombuffer(msg_bytes, dtype=np.uint8))
+        if sender_cache is not None and getattr(sender_cache, "digest", None) != _cache_digest(pk):
+            raise ValueError("Invalid sparse-factored sender cache binding")
         if sender_cache is not None and (sender_cache.shape != (m, payload_bits) or sender_cache.dtype != np.uint8):
             raise ValueError("Invalid sparse-factored sender cache layout")
     else:
@@ -499,6 +543,8 @@ def encrypt_seeded_gf2(
         errors[pos] = 1
     hx = (x[pk["H_cols"]].sum(axis=1) & 1).astype(np.uint8)
     if sender_cache is not None:
+        if getattr(sender_cache, "digest", None) != _cache_digest(pk):
+            raise ValueError("Invalid sender cache binding")
         um = (sender_cache @ M) & 1
     else:
         y = (factor @ M) & 1

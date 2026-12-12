@@ -154,6 +154,7 @@ fn rm_decode(bits: &[u8]) -> (u8, usize) {
         best_symbol = select_u8(update as u8, symbol, best_symbol);
     }
     let distance = ((RM_BITS as i32 - best_mag) / 2) as usize;
+    zeroize::Zeroize::zeroize(&mut scores);
     (best_symbol, distance)
 }
 
@@ -174,34 +175,34 @@ fn payload_from_symbols(symbols: &[u8]) -> ([u8; PAYLOAD_BYTES], u8) {
 }
 
 /// Constant-time RM–RS decode. `valid_mask` is `0xFF` on success and `0x00` otherwise.
-pub fn decode_for_ct(
-    rs_n_out: usize,
-    bits: &[u8],
-) -> ([u8; PAYLOAD_BYTES], usize, u8) {
+pub fn decode_for_ct(rs_n_out: usize, bits: &[u8]) -> ([u8; PAYLOAD_BYTES], usize, u8) {
+    if !(RS_DATA..=MAX_N).contains(&rs_n_out) || bits.len() != rs_n_out * RM_BITS {
+        return ([0; PAYLOAD_BYTES], 0, 0);
+    }
     let nsym = rs_n_out - RS_DATA;
-    let mut symbols = [0u8; MAX_N];
-    let mut is_erased = [0u8; MAX_N];
+    let mut symbols = zeroize::Zeroizing::new([0u8; MAX_N]);
+    let mut is_erased = zeroize::Zeroizing::new([0u8; MAX_N]);
     for block in 0..rs_n_out {
         let (symbol, distance) = rm_decode(&bits[block * RM_BITS..(block + 1) * RM_BITS]);
         symbols[block] = symbol;
         let erased = (((RM_ERASURE_RADIUS as i32 - distance as i32) >> 31) as u8) & 1;
         is_erased[block] = erased;
     }
-    let mut msg = [0u8; MAX_N];
+    let mut msg = zeroize::Zeroizing::new([0u8; MAX_N]);
     msg[..rs_n_out].copy_from_slice(&symbols[..rs_n_out]);
     for pos in 0..rs_n_out {
         msg[pos] &= !ct_mask_u8(is_erased[pos]);
     }
 
-    let mut synd = [0u8; MAX_POLY];
+    let mut synd = zeroize::Zeroizing::new([0u8; MAX_POLY]);
     for j in 0..nsym {
-        synd[j] = eval_high(&msg, rs_n_out, ALPHA_POW[j]);
+        synd[j] = eval_high(&*msg, rs_n_out, ALPHA_POW[j]);
     }
-    let mut modified = synd;
+    let mut modified = synd.clone();
     for pos in 0..rs_n_out {
         let x = ALPHA_POW[(rs_n_out - 1 - pos) % FIELD];
         let mask = ct_mask_u8(is_erased[pos]);
-        let mut next = [0u8; MAX_POLY];
+        let mut next = zeroize::Zeroizing::new([0u8; MAX_POLY]);
         for j in 0..nsym.saturating_sub(1) {
             let updated = gf_mul_ct(modified[j], x) ^ modified[j + 1];
             next[j] = select_u8(mask, updated, modified[j]);
@@ -213,8 +214,9 @@ pub fn decode_for_ct(
     }
 
     let (locator, _len_c) = berlekamp_ct(&modified, nsym, &is_erased, rs_n_out);
+    let locator = zeroize::Zeroizing::new(locator);
     let degree = locator_degree(&locator);
-    let mut is_err = [0u8; MAX_N];
+    let mut is_err = zeroize::Zeroizing::new([0u8; MAX_N]);
     let mut found_errs = 0usize;
     for pos in 0..rs_n_out {
         let exponent = (rs_n_out - 1 - pos) % FIELD;
@@ -226,18 +228,18 @@ pub fn decode_for_ct(
     }
 
     let mut erase_count = 0usize;
-    let mut is_errata = [0u8; MAX_N];
+    let mut is_errata = zeroize::Zeroizing::new([0u8; MAX_N]);
     for pos in 0..rs_n_out {
         erase_count += usize::from(is_erased[pos]);
         is_errata[pos] = is_erased[pos] | is_err[pos];
     }
 
-    let mut lambda = [0u8; MAX_POLY];
+    let mut lambda = zeroize::Zeroizing::new([0u8; MAX_POLY]);
     lambda[0] = 1;
     for pos in 0..rs_n_out {
         let z = ALPHA_POW[(rs_n_out - 1 - pos) % FIELD];
         let mask = ct_mask_u8(is_errata[pos]);
-        let mut next = [0u8; MAX_POLY];
+        let mut next = zeroize::Zeroizing::new([0u8; MAX_POLY]);
         next[0] = lambda[0];
         for j in 1..MAX_POLY {
             next[j] = lambda[j] ^ gf_mul_ct(lambda[j - 1], z);
@@ -247,7 +249,7 @@ pub fn decode_for_ct(
         }
     }
 
-    let mut omega = [0u8; MAX_POLY];
+    let mut omega = zeroize::Zeroizing::new([0u8; MAX_POLY]);
     for k in 0..nsym {
         let mut acc = 0u8;
         for j in 0..=k {
@@ -277,7 +279,7 @@ pub fn decode_for_ct(
 
     let mut bad_synd = 0u8;
     for &alpha in ALPHA_POW.iter().take(nsym) {
-        bad_synd |= eval_high(&msg, rs_n_out, alpha);
+        bad_synd |= eval_high(&*msg, rs_n_out, alpha);
     }
     let (payload, pad_mask) = payload_from_symbols(&msg[..RS_DATA]);
     let ok = ct_lt_bit(erase_count, nsym + 1)
@@ -300,8 +302,8 @@ fn berlekamp_ct(
     for &erased in is_erased.iter().take(n_out) {
         erase_count += usize::from(erased);
     }
-    let mut c = [0u8; MAX_POLY];
-    let mut b = [0u8; MAX_POLY];
+    let mut c = zeroize::Zeroizing::new([0u8; MAX_POLY]);
+    let mut b = zeroize::Zeroizing::new([0u8; MAX_POLY]);
     c[0] = 1;
     b[0] = 1;
     let mut len_c = 1usize;
@@ -316,13 +318,13 @@ fn berlekamp_ct(
             delta ^= gf_mul_ct(c[j], past) & ct_mask_u8(in_range);
         }
         delta &= active_mask;
-        let shifted = shift_low(&b);
-        let mut c_plus = c;
+        let shifted = zeroize::Zeroizing::new(shift_low(&b));
+        let mut c_plus = c.clone();
         for index in 0..MAX_POLY {
             c_plus[index] ^= gf_mul_ct(shifted[index], delta);
         }
         let inv_delta = gf_inv_ct(delta);
-        let mut b_from_c = [0u8; MAX_POLY];
+        let mut b_from_c = zeroize::Zeroizing::new([0u8; MAX_POLY]);
         for index in 0..MAX_POLY {
             b_from_c[index] = gf_mul_ct(c[index], inv_delta);
         }
@@ -339,5 +341,5 @@ fn berlekamp_ct(
         len_c = select_usize(active, new_len_c, len_c);
         len_b = select_usize(active, new_len_b, len_b);
     }
-    (c, len_c)
+    (*c, len_c)
 }

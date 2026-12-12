@@ -59,14 +59,14 @@ def test_affine_solver_with_free_columns_across_word_boundary():
     assert solve_underdetermined_gf2(M, target, rng) is None
 
 
-@pytest.mark.parametrize("t", (16, 40001))
+@pytest.mark.parametrize("t", (30, 40001))
 def test_sparse_expansion_is_reproducible_and_distinct(t):
     seed = bytes(range(32))
     cols, lengths = expand_R1_sparse(seed, 40, t)
     cols2, lengths2 = expand_R1_sparse(seed, 40, t)
     assert np.array_equal(cols, cols2) and np.array_equal(lengths, lengths2)
     assert cols.max() < t
-    assert set(lengths.tolist()).issubset({15, 16})
+    assert set(lengths.tolist()).issubset({29, 30})
     for row, length in zip(cols, lengths):
         active = row[: int(length)]
         assert np.unique(active).size == int(length)
@@ -84,6 +84,9 @@ def test_sparse_factored_canonical_round_trip_and_cache():
     payload = b"0123456789abcdef"
     cold = encrypt_gf2(payload, pk, codec.nsym, 0.002, np.random.default_rng(42), codec=codec)
     warm = encrypt_gf2(payload, pk, codec.nsym, 0.002, np.random.default_rng(42), codec=codec, sender_cache=cache)
+    with pytest.raises(ValueError, match="cache binding"):
+        encrypt_gf2(payload, dict(pk, r_seed=bytes(32)), codec.nsym, 0.002,
+                    np.random.default_rng(42), codec=codec, sender_cache=cache)
     assert np.array_equal(cold, warm)
     assert decrypt_gf2(warm, sk, codec.nsym, codec=codec)[0] == payload
 
@@ -106,7 +109,7 @@ def test_sparse_factored_preset_clears_proposed_sizing_filters():
 def test_sparse_factored_preset_noise_meets_dfr_and_ciphertext_work_targets():
     import math
     n, m, _, k, _ = HARDENED_DIMENSIONS
-    codec = RMRSCodec(40, 7)
+    codec = RMRSCodec(44, 7)
     eta = 0.72 * HARDENED_NOISE_WEIGHT / m
     log2_dfr_tilted = (
         math.log2(codec.failure_probability(projected_ber(k, eta)))
@@ -114,6 +117,6 @@ def test_sparse_factored_preset_noise_meets_dfr_and_ciphertext_work_targets():
            + HARDENED_NOISE_WEIGHT * math.log2(eta)
            + (m - HARDENED_NOISE_WEIGHT) * math.log2(1.0 - eta))
     )
-    assert log2_dfr_tilted < -40.0
+    assert log2_dfr_tilted < -48.0
     work = dumer_isd_bitops(m, n + 128, HARDENED_NOISE_WEIGHT, gauss_model="amortized")
     assert work["log2_bitops"] >= 128

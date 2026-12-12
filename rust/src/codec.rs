@@ -1,7 +1,7 @@
 //! `RM(1,5)–RS(n_out, 22)` codec over `GF(64)` with `prim = 0x43`.
 //!
 //! Reed–Solomon follows reedsolo: `fcr = 0`, generator `2`, polynomials stored highest-degree first.
-//! `n_out = 40` (`nsym = 18`) is `Ephemeral`, `n_out = 48` (`nsym = 26`) is `Static`,
+//! `n_out = 44` (`nsym = 22`) is `Ephemeral`, `n_out = 56` (`nsym = 34`) is `Static`,
 //! and dual-block `n_out = 60` (`nsym = 38` per half) is `Static256`.
 
 use crate::{L, PAYLOAD_BYTES, RM_ERASURE_RADIUS, RS_N_OUT};
@@ -87,15 +87,21 @@ const fn generator_into<const CAP: usize>(nsym: usize) -> [u8; CAP] {
 
 /// Generator of `RS(40, 22)`, `nsym = 18`, highest degree first.
 const GENERATOR_40: [u8; 19] = generator_into::<19>(18);
+/// Generator of `RS(44, 22)`, `nsym = 22`, highest degree first.
+const GENERATOR_44: [u8; 23] = generator_into::<23>(22);
 /// Generator of `RS(48, 22)`, `nsym = 26`, highest degree first.
 const GENERATOR_48: [u8; 27] = generator_into::<27>(26);
+/// Generator of `RS(56, 22)`, `nsym = 34`, highest degree first.
+const GENERATOR_56: [u8; 35] = generator_into::<35>(34);
 /// Generator of `RS(60, 22)`, `nsym = 38`, highest degree first.
 const GENERATOR_60: [u8; 39] = generator_into::<39>(38);
 
 fn generator_poly(rs_n_out: usize) -> Option<&'static [u8]> {
     match rs_n_out {
         40 => Some(&GENERATOR_40),
+        44 => Some(&GENERATOR_44),
         48 => Some(&GENERATOR_48),
+        56 => Some(&GENERATOR_56),
         60 => Some(&GENERATOR_60),
         _ => None,
     }
@@ -252,12 +258,17 @@ pub fn encode_dual_for(rs_n_out: usize, payload: &[u8; 32]) -> Vec<u8> {
 
 /// Constant-time dual-block RM–RS decode without short-circuiting.
 pub fn decode_dual_for_ct(rs_n_out: usize, bits: &[u8]) -> ([u8; 32], usize, u8) {
+    if !(RS_DATA..=MAX_N).contains(&rs_n_out) || bits.len() != 2 * rs_n_out * RM_BITS {
+        return ([0; 32], 0, 0);
+    }
     let half = rs_n_out * RM_BITS;
-    let (left, corr0, valid0) = decode_for_ct(rs_n_out, &bits[..half]);
-    let (right, corr1, valid1) = decode_for_ct(rs_n_out, &bits[half..2 * half]);
+    let (mut left, corr0, valid0) = decode_for_ct(rs_n_out, &bits[..half]);
+    let (mut right, corr1, valid1) = decode_for_ct(rs_n_out, &bits[half..2 * half]);
     let mut payload = [0u8; 32];
     payload[..PAYLOAD_BYTES].copy_from_slice(&left);
     payload[PAYLOAD_BYTES..].copy_from_slice(&right);
+    zeroize::Zeroize::zeroize(&mut left);
+    zeroize::Zeroize::zeroize(&mut right);
     (payload, corr0 + corr1, valid0 & valid1)
 }
 
@@ -367,15 +378,18 @@ mod tests {
             ),
         ];
         for (payload, digest) in vectors {
-            let code = encode(&payload);
+            let code = encode_for(40, &payload);
             assert_eq!(shake32(&code), hex32(digest));
-            assert_eq!(decode(&code), Some((payload, 0)));
+            assert_eq!(decode_for(40, &code), Some((payload, 0)));
         }
-        assert_eq!(encode(b"0123456789abcdef")[..8], [0, 0, 0, 0, 1, 1, 1, 1]);
+        assert_eq!(
+            encode_for(40, b"0123456789abcdef")[..8],
+            [0, 0, 0, 0, 1, 1, 1, 1]
+        );
 
-        let matrix = generator_matrix();
-        let mut bytes = Vec::with_capacity(L * 128);
-        for row in matrix {
+        let matrix40 = generator_matrix_for(40);
+        let mut bytes = Vec::with_capacity(40 * 32 * 128);
+        for row in &matrix40 {
             for bit in 0..128 {
                 bytes.push(((row >> (127 - bit)) & 1) as u8);
             }
@@ -385,6 +399,7 @@ mod tests {
             hex32("651f5befac54b5839d2ed6c7e9be847a9f69ab043ff7e2e56e0147f24de3a74c")
         );
         let payload = *b"0123456789abcdef";
+        let matrix = generator_matrix();
         let code = encode(&payload);
         let message = u128::from_be_bytes(payload);
         for (row, &bit) in code.iter().enumerate() {
@@ -409,50 +424,66 @@ mod tests {
     #[test]
     fn decode_hits_the_error_and_erasure_boundary() {
         let payload = *b"0123456789abcdef";
-        let mut nine = encode(&payload);
-        for block in 0..9 {
-            xor_mask(&mut nine, block, RM_MASKS[1]);
+        // Ephemeral RS(44, 22): nsym = 22 -> up to 11 errors or 22 erasures
+        let mut eleven = encode(&payload);
+        for block in 0..11 {
+            xor_mask(&mut eleven, block, RM_MASKS[1]);
         }
-        assert_eq!(decode(&nine), Some((payload, 9)));
-        xor_mask(&mut nine, 9, RM_MASKS[1]);
-        assert_eq!(decode(&nine), None);
+        assert_eq!(decode(&eleven), Some((payload, 11)));
+        xor_mask(&mut eleven, 11, RM_MASKS[1]);
+        assert_eq!(decode(&eleven), None);
 
         let mut mixed = encode(&payload);
-        for block in 0..16 {
+        for block in 0..20 {
             flip_prefix(&mut mixed, block, 8);
         }
-        xor_mask(&mut mixed, 16, RM_MASKS[1]);
-        assert_eq!(decode(&mixed), Some((payload, 17)));
+        xor_mask(&mut mixed, 20, RM_MASKS[1]);
+        assert_eq!(decode(&mixed), Some((payload, 21)));
         let mut over = encode(&payload);
-        for block in 0..17 {
+        for block in 0..21 {
             flip_prefix(&mut over, block, 8);
         }
-        xor_mask(&mut over, 17, RM_MASKS[1]);
+        xor_mask(&mut over, 21, RM_MASKS[1]);
         assert_eq!(decode(&over), None);
 
         let mut erasures = encode(&payload);
-        for block in 0..18 {
+        for block in 0..22 {
             flip_prefix(&mut erasures, block, 8);
         }
-        assert_eq!(decode(&erasures), Some((payload, 18)));
-        flip_prefix(&mut erasures, 18, 8);
+        assert_eq!(decode(&erasures), Some((payload, 22)));
+        flip_prefix(&mut erasures, 22, 8);
         assert_eq!(decode(&erasures), None);
 
-        // Adjacent symbol errors can sit inside another codeword (reedsolo miscorrects
-        // 16 erasures + errors in blocks 16 and 17). Errors in blocks 16 and 20 are
-        // 2e + s = 20 and both this decoder and reedsolo reject them.
+        // 20 erasures + 2 errors (2e + s = 24 > 22) must reject
         let mut beyond = encode(&payload);
-        for block in 0..16 {
+        for block in 0..20 {
             flip_prefix(&mut beyond, block, 8);
         }
-        xor_mask(&mut beyond, 16, RM_MASKS[1]);
         xor_mask(&mut beyond, 20, RM_MASKS[1]);
+        xor_mask(&mut beyond, 24, RM_MASKS[1]);
         assert_eq!(decode(&beyond), None);
 
         let mut symbols = [0u8; RS_DATA];
         symbols[21] = 0x01;
         let padded = expand_symbols(&rs_encode_symbols(&symbols, RS_N_OUT));
         assert_eq!(decode_for(RS_N_OUT, &padded), None);
+
+        // Static RS(56, 22): nsym = 34 -> up to 17 errors or 34 erasures
+        let mut err56 = encode_for(56, &payload);
+        for block in 0..17 {
+            xor_mask_at(&mut err56, block, RM_MASKS[1]);
+        }
+        assert_eq!(decode_for(56, &err56), Some((payload, 17)));
+        xor_mask_at(&mut err56, 17, RM_MASKS[1]);
+        assert_eq!(decode_for(56, &err56), None);
+
+        let mut er56 = encode_for(56, &payload);
+        for block in 0..34 {
+            flip_prefix_at(&mut er56, block, 8);
+        }
+        assert_eq!(decode_for(56, &er56), Some((payload, 34)));
+        flip_prefix_at(&mut er56, 34, 8);
+        assert_eq!(decode_for(56, &er56), None);
     }
 
     #[test]
@@ -541,7 +572,9 @@ mod tests {
 
         assert_eq!(decode_for(48, &[0u8; 10]), None);
         assert_eq!(GENERATOR_40.len(), 19);
+        assert_eq!(GENERATOR_44.len(), 23);
         assert_eq!(GENERATOR_48.len(), 27);
+        assert_eq!(GENERATOR_56.len(), 35);
         assert_eq!(GENERATOR_60.len(), 39);
     }
 
@@ -617,7 +650,7 @@ mod tests {
     #[test]
     fn constant_time_decoder_covers_the_radius_at_random() {
         let mut rng = XofRng::new(b"ct-decode", &[9u8; 32]);
-        for &n_out in &[40usize, 48] {
+        for &n_out in &[44usize, 56, 60] {
             let nsym = n_out - RS_DATA;
             for trial in 0..500u32 {
                 let mut payload = [0u8; PAYLOAD_BYTES];
@@ -652,6 +685,14 @@ mod tests {
                         bits[cursor * RM_BITS + point] ^= ((RM_MASKS[1] >> point) & 1) as u8;
                     }
                     cursor = (cursor + 3) % n_out;
+                }
+                if n_out == 60 && expect_ok {
+                    let mut dual = bits.clone();
+                    dual.extend_from_slice(&bits);
+                    let (decoded, corrected, valid) = decode_dual_for_ct(60, &dual);
+                    assert_eq!(valid, 255);
+                    assert_eq!(corrected, 2 * (errors + erasures));
+                    assert_eq!(decoded.as_slice(), [payload, payload].concat());
                 }
                 let decoded = decode_for(n_out, &bits);
                 if expect_ok {

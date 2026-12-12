@@ -3,9 +3,8 @@
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use isograph::kem::{self, KemPublicKey, KemSecretKey};
-use isograph::pke::{compile_sender_cache, decrypt_ct, keygen_preset_seeded, PublicKey};
-use isograph::xof::shake256_32;
+use isograph::kem::{self, KemPublicKey};
+use isograph::pke::{compile_sender_cache, decrypt_ct, PublicKey};
 use isograph::Preset;
 
 fn main() {
@@ -27,20 +26,13 @@ fn bench_preset(preset: Preset) {
     let mut sk = None;
     for _ in 0..10 {
         let started = Instant::now();
-        let (public, secret) = keygen_preset_seeded(preset, black_box(&seed));
+        let (public, secret) = kem::keygen_kem_seeded(preset, black_box(&seed));
         keygen.push(started.elapsed());
         pk = Some(public);
         sk = Some(secret);
     }
     let pk = pk.unwrap();
-    let sk = sk.unwrap();
-    let kem_sk = KemSecretKey {
-        preset,
-        pk_hash: shake256_32(&pk.to_bytes()),
-        pk: pk.clone(),
-        sk,
-        z: [9u8; 32],
-    };
+    let kem_sk = sk.unwrap();
     let message: Vec<u8> = if params.payload_bytes == 16 {
         b"0123456789abcdef".to_vec()
     } else {

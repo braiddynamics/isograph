@@ -1,13 +1,13 @@
 //! Bit-packed Gauss–Jordan solver over `GF(2)`.
 
 use crate::xof::XofRng;
-use crate::D1;
+use crate::MAX_D1;
 
 /// `L` by `t` matrix whose block `i` is the XOR of `R1` rows indexed by `v_rows[i]`.
 /// Bits are packed little-endian in `u64` words, `ceil(t / 64)` words per row.
 pub fn compute_vr1(
     v_rows: &[impl AsRef<[u32]>],
-    r1_cols: &[([u16; D1], u8)],
+    r1_cols: &[([u16; MAX_D1], u8)],
     t: usize,
 ) -> Vec<u64> {
     let stride = t.div_ceil(64);
@@ -43,7 +43,7 @@ pub fn solve_underdetermined_gf2_words<const W: usize>(
     );
     let stride_m = cols.div_ceil(64);
     let stride = stride_m + 2 * W;
-    let mut buf = vec![0u64; rows * stride];
+    let mut buf = zeroize::Zeroizing::new(vec![0u64; rows * stride]);
     let last_mask = if cols.is_multiple_of(64) {
         u64::MAX
     } else {
@@ -60,7 +60,7 @@ pub fn solve_underdetermined_gf2_words<const W: usize>(
         }
     }
 
-    let mut pivots = Vec::with_capacity(rows);
+    let mut pivots = zeroize::Zeroizing::new(Vec::with_capacity(rows));
     for col in 0..cols {
         let word = col / 64;
         let mask = 1u64 << (col % 64);
@@ -90,8 +90,8 @@ pub fn solve_underdetermined_gf2_words<const W: usize>(
         return None;
     }
 
-    let mut is_pivot = vec![false; cols];
-    for &col in &pivots {
+    let mut is_pivot = zeroize::Zeroizing::new(vec![false; cols]);
+    for &col in pivots.iter() {
         is_pivot[col] = true;
     }
     let mut solution = vec![[0u128; W]; cols];
@@ -120,6 +120,7 @@ pub fn solve_underdetermined_gf2_words<const W: usize>(
             }
         }
         solution[pivot_col] = acc;
+        zeroize::Zeroize::zeroize(&mut acc);
     }
     assert!(
         solution_matches_words(m_rows, cols, target, &solution),
@@ -227,11 +228,11 @@ mod tests {
         let mut rows = [0u32; K];
         rows[..K - 1].fill(0);
         rows[K - 1] = 1;
-        let mut r1 = vec![([0u16; D1], 0u8); 2];
-        let mut r0 = [0u16; D1];
+        let mut r1 = vec![([0u16; MAX_D1], 0u8); 2];
+        let mut r0 = [0u16; MAX_D1];
         r0[..6].copy_from_slice(&[1, 2, 3, 4, 5, 6]);
         r1[0] = (r0, 6);
-        let mut r1_row = [0u16; D1];
+        let mut r1_row = [0u16; MAX_D1];
         r1_row[..6].copy_from_slice(&[1, 1, 1, 1, 1, 2]);
         r1[1] = (r1_row, 6);
         let packed = compute_vr1(&[rows], &r1, 64);
@@ -279,7 +280,7 @@ mod tests {
     fn full_size_sparse_system_matches_generator() {
         let seed = [11u8; 32];
         let started = Instant::now();
-        let r1 = expand_r1_sparse(&seed, M, 2 * L, D1);
+        let r1 = expand_r1_sparse(&seed, M, 2 * L, crate::D1);
         let expand = started.elapsed();
 
         let v_rows: Vec<[u32; K]> = (0..L)

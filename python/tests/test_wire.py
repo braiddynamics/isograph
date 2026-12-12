@@ -19,7 +19,7 @@ from isograph.wire import (
 )
 
 LOCKED_ISOG_V1 = bytes.fromhex(
-    "49534f47011001000c00000007000000"
+    "49534f47011e01000c00000007000000"
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     "ffeeddccbbaa9988776655443322110000112233445566778899aabbccddeeff"
     "40d4620b192209"
@@ -73,6 +73,10 @@ def test_wire_rejects_corrupt_headers_padding_and_popcount():
     version[4] = 3
     with pytest.raises(ValueError, match="BadVersion"):
         deserialize_public_key(bytes(version))
+    legacy_d1 = bytearray(blob)
+    legacy_d1[5] = 16
+    with pytest.raises(ValueError, match="BadHeader"):
+        deserialize_public_key(bytes(legacy_d1))
     v2_on_v1_len = bytearray(blob)
     v2_on_v1_len[4] = 2
     with pytest.raises(ValueError, match="BadLength"):
@@ -96,47 +100,51 @@ def test_wire_rejects_corrupt_headers_padding_and_popcount():
         deserialize_public_key(bytes(flipped))
 
 
-def test_hardened_public_key_wire_is_611808_bytes():
-    rows = _monotone_rows(40_728, 162_912)
-    factor = np.zeros((2_560, 128), dtype=np.uint8)
+def test_hardened_public_key_wire_is_702236_bytes():
+    rows = _monotone_rows(46_382, 185_528)
+    factor = np.zeros((2_816, 128), dtype=np.uint8)
     factor[:, 0] = 1
     pk = {
-        "n": 40_728,
-        "m": 162_912,
-        "L": 1_280,
-        "d1": 16,
+        "n": 46_382,
+        "m": 185_528,
+        "L": 1_408,
+        "d1": 30,
         "r_seed": bytes(32),
         "P_tilde": factor,
         "H_cols": rows,
     }
     blob = serialize_public_key(pk)
-    assert len(blob) == 611_808
+    assert len(blob) == 702_236
+    bad_d1 = bytearray(blob)
+    bad_d1[5] = 38
+    with pytest.raises(ValueError, match="BadHeader"):
+        deserialize_public_key(bytes(bad_d1))
     decoded = deserialize_public_key(blob)
-    assert decoded["n"] == 40_728 and decoded["m"] == 162_912 and decoded["L"] == 1_280
+    assert decoded["n"] == 46_382 and decoded["m"] == 185_528 and decoded["L"] == 1_408
     assert np.array_equal(decoded["H_cols"], rows)
     assert np.array_equal(decoded["P_tilde"], factor)
     assert serialize_public_key(decoded) == blob
 
 
-def test_static_public_key_wire_is_687728_bytes():
-    rows = _monotone_rows(45_178, 180_712)
-    factor = np.zeros((3_072, 128), dtype=np.uint8)
+def test_static_public_key_wire_is_915770_bytes():
+    rows = _monotone_rows(59_032, 236_128)
+    factor = np.zeros((3_584, 128), dtype=np.uint8)
     factor[:, 0] = 1
     pk = {
-        "n": 45_178,
-        "m": 180_712,
-        "L": 1_536,
-        "d1": 16,
+        "n": 59_032,
+        "m": 236_128,
+        "L": 1_792,
+        "d1": 38,
         "r_seed": bytes(32),
         "P_tilde": factor,
         "H_cols": rows,
     }
     blob = serialize_public_key(pk)
-    assert len(blob) == 687_728
+    assert len(blob) == 915_770
     decoded = deserialize_public_key(blob)
-    assert decoded["n"] == 45_178 and decoded["m"] == 180_712 and decoded["L"] == 1_536
+    assert decoded["n"] == 59_032 and decoded["m"] == 236_128 and decoded["L"] == 1_792
     assert np.array_equal(decoded["H_cols"], rows)
-    assert (180_712 + 7) // 8 == 22_589
+    assert (236_128 + 7) // 8 == 29_516
     assert serialize_public_key(decoded) == blob
 
 
@@ -145,14 +153,14 @@ def test_static256_isog_v2_wire_is_3887449_bytes():
     triple = (10_000, 100_000, 221_365)
     assert tuple(int(v) for v in lex_unrank(221_366, lex_rank(221_366, triple))) == triple
     rows = _monotone_rows(70_000, 12)
-    factor = np.zeros((2, 256), dtype=np.uint8)
+    factor = np.zeros((46, 256), dtype=np.uint8)
     factor[0, 0] = 1
     factor[1, 255] = 1
     pk = {
         "n": 70_000,
         "m": 12,
-        "L": 1,
-        "d1": 16,
+        "L": 23,
+        "d1": 46,
         "r_seed": bytes(range(32)),
         "P_tilde": factor,
         "H_cols": rows,
@@ -180,10 +188,13 @@ def test_static256_isog_v2_wire_is_3887449_bytes():
 
 
 def test_locked_isog_v1_vector_matches_rust():
-    decoded = deserialize_public_key(LOCKED_ISOG_V1)
-    assert serialize_public_key(decoded) == LOCKED_ISOG_V1
+    with pytest.raises(ValueError, match="BadHeader"):
+        deserialize_public_key(LOCKED_ISOG_V1)
+    valid = LOCKED_ISOG_V1[:6] + bytes([15]) + LOCKED_ISOG_V1[7:80] + bytes(448) + LOCKED_ISOG_V1[80:]
+    decoded = deserialize_public_key(valid)
+    assert serialize_public_key(decoded) == valid
     rebuilt = _small_pk(_monotone_rows(12, 7))
-    assert serialize_public_key(rebuilt) == LOCKED_ISOG_V1
+    assert serialize_public_key(rebuilt) == valid
     packed = pack_ciphertext(np.array([1, 0, 1, 1, 0], dtype=np.uint8))
     assert unpack_ciphertext(packed, 5).tolist() == [1, 0, 1, 1, 0]
     with pytest.raises(ValueError, match="BadPadding"):
@@ -191,7 +202,7 @@ def test_locked_isog_v1_vector_matches_rust():
 
 
 def _small_pk(rows):
-    factor = np.zeros((2, 128), dtype=np.uint8)
+    factor = np.zeros((30, 128), dtype=np.uint8)
     for index, word in enumerate((
         0x00112233445566778899AABBCCDDEEFF,
         0xFFEEDDCCBBAA99887766554433221100,
@@ -201,9 +212,23 @@ def _small_pk(rows):
     return {
         "n": 12,
         "m": 7,
-        "L": 1,
-        "d1": 16,
+        "L": 15,
+        "d1": 30,
         "r_seed": bytes(range(32)),
         "P_tilde": factor,
         "H_cols": rows,
     }
+
+
+def test_full_rank_order_within_one_bucket():
+    from hashlib import shake_256
+    blob = bytearray(serialize_public_key(_small_pk(np.tile([0, 1, 2], (7, 1)))))
+    for pair in range(256):
+        blob[-7:-3] = bytes([pair, 255, 255, 15])
+        if (pair & 15) > pair >> 4:
+            with pytest.raises(ValueError, match="BadHeader"):
+                deserialize_public_key(bytes(blob))
+        else:
+            rebuilt = serialize_public_key(deserialize_public_key(bytes(blob)))
+            assert rebuilt == blob
+            assert shake_256(rebuilt).digest(32) == shake_256(blob).digest(32)

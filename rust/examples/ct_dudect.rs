@@ -6,6 +6,7 @@
 //! Run in release mode:
 //!   cargo run --release --example ct_dudect
 
+mod support;
 use std::env;
 use std::hint::black_box;
 use std::time::Instant;
@@ -107,14 +108,21 @@ fn analyze_samples(class0_ns: &[f64], class1_ns: &[f64]) -> WelchStats {
     }
 }
 
-fn run_interleaved<F0, F1>(n_per_class: usize, seed: u64, mut op0: F0, mut op1: F1) -> WelchStats
+fn run_interleaved<P, F>(
+    n_per_class: usize,
+    seed: u64,
+    mut prepare: P,
+    mut measure: F,
+) -> WelchStats
 where
-    F0: FnMut(usize),
-    F1: FnMut(usize),
+    P: FnMut(u8, usize),
+    F: FnMut(),
 {
     for i in 0..WARMUP_ITERS {
-        op0(i);
-        op1(i);
+        prepare(0, i);
+        measure();
+        prepare(1, i);
+        measure();
     }
 
     let mut schedule = Vec::with_capacity(2 * n_per_class);
@@ -129,13 +137,14 @@ where
     let mut times1 = Vec::with_capacity(n_per_class);
 
     for (cls, idx) in schedule {
+        prepare(cls, idx);
         let t0 = Instant::now();
+        measure();
+        let elapsed = t0.elapsed().as_nanos() as f64;
         if cls == 0 {
-            op0(idx);
-            times0.push(t0.elapsed().as_nanos() as f64);
+            times0.push(elapsed);
         } else {
-            op1(idx);
-            times1.push(t0.elapsed().as_nanos() as f64);
+            times1.push(elapsed);
         }
     }
 
@@ -198,15 +207,21 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
     assert_eq!(pke::decrypt_ct(&ct_noiseless, &kem_sk.sk).2, 0xFF);
     assert_eq!(pke::decrypt_ct(&ct_garbage, &kem_sk.sk).2, 0x00);
 
+    // Shared scratch ciphertext buffer so Class 0 and Class 1 always share the
+    // exact same virtual address and cache-line alignment (eliminating heap-aliasing bias).
+    let scratch_ct = vec![0u8; params.ct_bytes];
+    let scratch_ct_ptr = std::cell::RefCell::new(scratch_ct);
+
     let s1 = run_interleaved(
         n_per_class,
         0xD100_0001u64 ^ u64::from(params.id),
-        |_| {
-            let res = pke::decrypt_ct(black_box(&ct_noiseless), black_box(&kem_sk.sk));
-            black_box(res);
+        |cls, _| {
+            let src = if cls == 0 { &ct_noiseless } else { &ct_garbage };
+            scratch_ct_ptr.borrow_mut().copy_from_slice(src);
         },
-        |_| {
-            let res = pke::decrypt_ct(black_box(&ct_garbage), black_box(&kem_sk.sk));
+        || {
+            let ct_ref = scratch_ct_ptr.borrow();
+            let res = pke::decrypt_ct(black_box(ct_ref.as_slice()), black_box(&kem_sk.sk));
             black_box(res);
         },
     );
@@ -226,17 +241,18 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
     let s2a = run_interleaved(
         n_per_class,
         0xD200_0002u64 ^ u64::from(params.id),
-        |_| {
-            let ss = kem::decaps(
-                black_box(&ct_kem_valid),
-                black_box(&kem_sk),
-                Some(black_box(&cache)),
-            );
-            black_box(ss);
+        |cls, _| {
+            let src = if cls == 0 {
+                &ct_kem_valid
+            } else {
+                &ct_kem_flipped
+            };
+            scratch_ct_ptr.borrow_mut().copy_from_slice(src);
         },
-        |_| {
+        || {
+            let ct_ref = scratch_ct_ptr.borrow();
             let ss = kem::decaps(
-                black_box(&ct_kem_flipped),
+                black_box(ct_ref.as_slice()),
                 black_box(&kem_sk),
                 Some(black_box(&cache)),
             );
@@ -248,17 +264,14 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
     let s2b = run_interleaved(
         n_per_class,
         0xD200_0003u64 ^ u64::from(params.id),
-        |_| {
-            let ss = kem::decaps(
-                black_box(&ct_kem_valid),
-                black_box(&kem_sk),
-                Some(black_box(&cache)),
-            );
-            black_box(ss);
+        |cls, _| {
+            let src = if cls == 0 { &ct_kem_valid } else { &ct_garbage };
+            scratch_ct_ptr.borrow_mut().copy_from_slice(src);
         },
-        |_| {
+        || {
+            let ct_ref = scratch_ct_ptr.borrow();
             let ss = kem::decaps(
-                black_box(&ct_garbage),
+                black_box(ct_ref.as_slice()),
                 black_box(&kem_sk),
                 Some(black_box(&cache)),
             );
@@ -268,7 +281,7 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
     print_row(preset, "kem::decaps (valid vs garbage)", &s2b);
 
     // Prepare inputs for Test 3: pke::encrypt_seeded (cached) — all-zero vs random.
-    // Both classes use identically sized Vecs so input-fetch cache behavior matches.
+    // Copy each iteration's payload and seed into shared scratch buffers before timing.
     let zero_payloads = vec![vec![0u8; params.payload_bytes]; n_per_class];
     let zero_seeds = vec![[0u8; 32]; n_per_class];
     let mut xof = XofRng::new(b"Isograph DudeCT EncRand v1\x00", &[params.id; 32]);
@@ -278,34 +291,97 @@ fn audit_preset(preset: Preset, n_per_class: usize) {
         xof.fill_bytes(&mut rand_payloads[i]);
         xof.fill_bytes(&mut rand_seeds[i]);
     }
+    let scratch_enc = std::cell::RefCell::new((vec![0u8; params.payload_bytes], [0u8; 32]));
 
     let s3 = run_interleaved(
         n_per_class,
         0xD300_0004u64 ^ u64::from(params.id),
-        |idx| {
+        |cls, idx| {
             let i = idx % n_per_class;
-            let ct = pke::encrypt_seeded(
-                black_box(&zero_payloads[i]),
-                black_box(&pk),
-                params.noise_weight,
-                black_box(&zero_seeds[i]),
-                Some(black_box(&cache)),
-            );
-            black_box(ct);
+            let mut buf = scratch_enc.borrow_mut();
+            if cls == 0 {
+                buf.0.copy_from_slice(&zero_payloads[i]);
+                buf.1 = zero_seeds[i];
+            } else {
+                buf.0.copy_from_slice(&rand_payloads[i]);
+                buf.1 = rand_seeds[i];
+            }
         },
-        |idx| {
-            let i = idx % n_per_class;
+        || {
+            let buf = scratch_enc.borrow();
             let ct = pke::encrypt_seeded(
-                black_box(&rand_payloads[i]),
+                black_box(buf.0.as_slice()),
                 black_box(&pk),
                 params.noise_weight,
-                black_box(&rand_seeds[i]),
+                black_box(&buf.1),
                 Some(black_box(&cache)),
             );
             black_box(ct);
         },
     );
     print_row(preset, "pke::encrypt_seeded (zero vs rand)", &s3);
+
+    let boundary = support::mixed_boundary(preset, &kem_sk.sk, &ct_noiseless);
+    let mixed = run_interleaved(
+        n_per_class,
+        0xd4000001,
+        |cls, _| {
+            scratch_ct_ptr.borrow_mut().copy_from_slice(if cls == 0 {
+                &ct_noiseless
+            } else {
+                &boundary
+            });
+        },
+        || {
+            black_box(pke::decrypt_ct(&scratch_ct_ptr.borrow(), &kem_sk.sk));
+        },
+    );
+    print_row(preset, "pke::decrypt_ct (clean vs mixed)", &mixed);
+
+    let cold_enc = run_interleaved(
+        n_per_class,
+        0xd4000002,
+        |cls, i| {
+            scratch_enc.borrow_mut().0.copy_from_slice(if cls == 0 {
+                &zero_payloads[0]
+            } else {
+                &rand_payloads[i % n_per_class]
+            });
+        },
+        || {
+            black_box(kem::encaps_seeded(&pk, &scratch_enc.borrow().0, None).unwrap());
+        },
+    );
+    print_row(preset, "kem::encaps (cold zero vs rand)", &cold_enc);
+    let cold_dec = run_interleaved(
+        n_per_class,
+        0xd4000003,
+        |cls, _| {
+            scratch_ct_ptr.borrow_mut().copy_from_slice(if cls == 0 {
+                &ct_kem_valid
+            } else {
+                &ct_kem_flipped
+            });
+        },
+        || {
+            black_box(kem::decaps(&scratch_ct_ptr.borrow(), &kem_sk, None));
+        },
+    );
+    print_row(preset, "kem::decaps (cold valid vs flip)", &cold_dec);
+
+    let (_, other) = kem::keygen_kem_seeded(preset, &[params.id; 32]);
+    let selected = std::cell::Cell::new(&kem_sk.sk);
+    let cross = run_interleaved(
+        n_per_class,
+        0xd4000004,
+        |cls, _| {
+            selected.set(if cls == 0 { &kem_sk.sk } else { &other.sk });
+        },
+        || {
+            black_box(pke::decrypt_ct(&ct_garbage, black_box(selected.get())));
+        },
+    );
+    print_row(preset, "pke::decrypt_ct (cross-key garbage)", &cross);
 }
 
 fn main() {

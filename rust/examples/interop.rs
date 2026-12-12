@@ -208,7 +208,8 @@ fn decrypt_file(preset: Preset, sk_path: &Path, ct_path: &Path) {
         }
         v_rows.push(rows);
     }
-    let sk = SecretKey::from_rows(params.n, params.m, params.k, params.l, v_rows);
+    let sk = SecretKey::from_rows(params.n, params.m, params.k, params.l, v_rows)
+        .expect("invalid secret rows");
     match decrypt(&ct, &sk) {
         Some((payload, corrections)) => {
             println!("{} {corrections}", hex_bytes(&payload));

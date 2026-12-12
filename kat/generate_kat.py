@@ -86,6 +86,8 @@ def main() -> None:
             sk = deserialize_secret_key(pke_sk_bytes)
             assert serialize_secret_key(sk["n"], sk["m"], sk["k"], sk["L"], sk["V_rows"]) == pke_sk_bytes
             kem_sk = deserialize_kem_secret_key(kem_sk_bytes)
+            from isograph.kem import derive_keygen_seeds
+            assert kem_sk["z"] == derive_keygen_seeds(kem_seed, p.id)[1]
             assert kem_sk["pk_hash"] == pk_hash
 
             cache = compile_sender_cache(pk)

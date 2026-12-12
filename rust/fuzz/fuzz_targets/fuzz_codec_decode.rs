@@ -23,36 +23,36 @@ fuzz_target!(|data: &[u8]| {
 
     match selector % 3 {
         0 => {
-            // Ephemeral: RS(40, 22), L = 1280 bits
-            let bits = unpack_zero_padded(rest, 40 * 32);
+            // Ephemeral: RS(44, 22), L = 1408 bits
+            let bits = unpack_zero_padded(rest, 44 * 32);
             let mut wrapped = [0u8; MAX_PAYLOAD_BYTES];
-            let (payload, _corr, valid_mask) = codec::decode_for_ct(40, &bits);
+            let (payload, _corr, valid_mask) = codec::decode_for_ct(44, &bits);
             assert!(valid_mask == 0x00 || valid_mask == 0xFF);
             if valid_mask == 0xFF {
                 wrapped[..PAYLOAD_BYTES].copy_from_slice(&payload);
                 assert_eq!(&wrapped[PAYLOAD_BYTES..], &[0u8; PAYLOAD_BYTES]);
-                let reencoded = codec::encode_for(40, &payload);
-                assert_eq!(reencoded.len(), 40 * 32);
+                let reencoded = codec::encode_for(44, &payload);
+                assert_eq!(reencoded.len(), 44 * 32);
                 assert!(reencoded.iter().all(|&b| b <= 1));
-                let (rt_payload, rt_corr, rt_valid) = codec::decode_for_ct(40, &reencoded);
+                let (rt_payload, rt_corr, rt_valid) = codec::decode_for_ct(44, &reencoded);
                 assert_eq!(rt_valid, 0xFF);
                 assert_eq!(rt_corr, 0);
                 assert_eq!(rt_payload, payload);
             }
         }
         1 => {
-            // Static: RS(48, 22), L = 1536 bits
-            let bits = unpack_zero_padded(rest, 48 * 32);
+            // Static: RS(56, 22), L = 1792 bits
+            let bits = unpack_zero_padded(rest, 56 * 32);
             let mut wrapped = [0u8; MAX_PAYLOAD_BYTES];
-            let (payload, _corr, valid_mask) = codec::decode_for_ct(48, &bits);
+            let (payload, _corr, valid_mask) = codec::decode_for_ct(56, &bits);
             assert!(valid_mask == 0x00 || valid_mask == 0xFF);
             if valid_mask == 0xFF {
                 wrapped[..PAYLOAD_BYTES].copy_from_slice(&payload);
                 assert_eq!(&wrapped[PAYLOAD_BYTES..], &[0u8; PAYLOAD_BYTES]);
-                let reencoded = codec::encode_for(48, &payload);
-                assert_eq!(reencoded.len(), 48 * 32);
+                let reencoded = codec::encode_for(56, &payload);
+                assert_eq!(reencoded.len(), 56 * 32);
                 assert!(reencoded.iter().all(|&b| b <= 1));
-                let (rt_payload, rt_corr, rt_valid) = codec::decode_for_ct(48, &reencoded);
+                let (rt_payload, rt_corr, rt_valid) = codec::decode_for_ct(56, &reencoded);
                 assert_eq!(rt_valid, 0xFF);
                 assert_eq!(rt_corr, 0);
                 assert_eq!(rt_payload, payload);

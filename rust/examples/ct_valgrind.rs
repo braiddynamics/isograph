@@ -14,6 +14,8 @@ fn main() {
 }
 
 #[cfg(target_os = "linux")]
+mod support;
+#[cfg(target_os = "linux")]
 mod linux_audit {
     use std::hint::black_box;
 
@@ -232,13 +234,23 @@ mod linux_audit {
         }
 
         // -----------------------------------------------------------------
-        // Check 2: pke::decrypt_ct (4 ciphertext classes)
+        // Check 2: pke::decrypt_ct (five classes and a second key)
         // -----------------------------------------------------------------
         {
+            let mixed = super::support::mixed_boundary(preset, &kem_sk.sk, &ct_noiseless);
+            let mixed_ref = pke::decrypt_ct(&mixed, &kem_sk.sk);
+            let (_, other) = kem::keygen_kem_seeded(preset, &[params.id; 32]);
+            let expected = pke::decrypt_ct(&ct_garbage, &other.sk);
+            poison_secret_key(&other.sk);
+            let got = pke::decrypt_ct(&ct_garbage, &other.sk);
+            unpoison_secret_key(&other.sk);
+            assert_eq!(unpoison_val(got), expected);
+            println!("  [PASS] {preset:?} pke::decrypt_ct (second key)");
             let sk_poisoned = kem_sk.sk.clone();
             poison_secret_key(&sk_poisoned);
 
-            let dec_cases: [(&str, &[u8], DecryptOut); 4] = [
+            let dec_cases: [(&str, &[u8], DecryptOut); 5] = [
+                ("mixed-boundary", &mixed, mixed_ref),
                 ("noiseless", &ct_noiseless, ref_dec_noiseless),
                 ("normal-noisy", &expected_ct_cached, ref_dec_normal),
                 ("high-noise-boundary", &ct_high_noise, ref_dec_high_noise),
@@ -314,7 +326,7 @@ mod linux_audit {
         audit_preset(Preset::Ephemeral);
         audit_preset(Preset::Static);
         audit_preset(Preset::Static256);
-        println!("All 48 Valgrind Timecop checks completed.");
+        println!("All 54 Valgrind Timecop checks completed.");
     }
 }
 

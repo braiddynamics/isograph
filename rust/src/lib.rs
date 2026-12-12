@@ -2,8 +2,8 @@
 //! Isograph: experimental zero-algebra post-quantum KEM/PKE built on sparse planted Bethe covers.
 //!
 //! Supports three frozen presets:
-//! * [`Preset::Ephemeral`] (`RS(40,22)`, 128-bit payload, DFR &lt; 2<sup>-40</sup>)
-//! * [`Preset::Static`] (`RS(48,22)`, 128-bit payload, DFR &lt; 2<sup>-64</sup>)
+//! * [`Preset::Ephemeral`] (`RS(44,22)`, 128-bit payload, DFR &lt; 2<sup>-48</sup>)
+//! * [`Preset::Static`] (`RS(56,22)`, 128-bit payload, DFR &lt; 2<sup>-128</sup>)
 //! * [`Preset::Static256`] (dual `RS(60,22)`, 256-bit payload, DFR &lt; 2<sup>-128</sup>)
 //!
 //! # Quick Start
@@ -34,32 +34,38 @@ pub use crate::pke::{compile_sender_cache, PublicKey, SecretKey, SenderCache};
 pub use crate::wire::WireError;
 
 /// Public columns.
-pub const N: usize = 40_728;
+pub const N: usize = 46_382;
 /// Public rows.
-pub const M: usize = 162_912;
+pub const M: usize = 185_528;
 /// Nonzeros per public row.
 pub const D: usize = 3;
 /// Balanced column degree (`M / N * D`).
 pub const C: usize = 12;
 /// Rows in each planted cubic host.
-pub const K: usize = 100;
+pub const K: usize = 112;
 /// Number of disjoint secret checks.
-pub const L: usize = 1_280;
-/// Maximum nonzeros per row of the variable-parity sparse injection matrix `R1` (row weight in `{15, 16}`).
-pub const D1: usize = 16;
+pub const L: usize = 1_408;
+/// Maximum nonzeros per row of the variable-parity sparse injection matrix `R1` for `Preset::Ephemeral` (row weight in `{29, 30}`).
+pub const D1: usize = 30;
+/// Preset-scaled `d1` values (`Ephemeral`: 30, `Static`: 38, `Static256`: 46).
+pub const EPHEMERAL_D1: usize = 30;
+pub const STATIC_D1: usize = 38;
+pub const STATIC256_D1: usize = 46;
+/// Maximum `d1` across all presets (`Static256` uses `d1 = 46`).
+pub const MAX_D1: usize = STATIC256_D1;
 /// Plaintext length in bytes for 128-bit presets (`Ephemeral` and `Static`).
 pub const PAYLOAD_BYTES: usize = 16;
 /// Maximum plaintext length in bytes across all presets (`Static256` uses 32 bytes).
 pub const MAX_PAYLOAD_BYTES: usize = 32;
 /// Outer Reed–Solomon length over `GF(64)`.
-pub const RS_N_OUT: usize = 40;
+pub const RS_N_OUT: usize = 44;
 /// Inner `RM(1,5)` words farther than this many bits from a codeword are erased.
 pub const RM_ERASURE_RADIUS: usize = 7;
-/// Exact fixed-weight ciphertext noise for the ephemeral preset (`DFR_fixed < 2^-40`).
-pub const HARDENED_NOISE_WEIGHT: usize = 282;
+/// Exact fixed-weight ciphertext noise for the ephemeral preset (`DFR_fixed < 2^-48`).
+pub const HARDENED_NOISE_WEIGHT: usize = 302;
 
-/// Exact fixed-weight ciphertext noise for the static preset (`DFR_fixed < 2^-64`).
-pub const STATIC_NOISE_WEIGHT: usize = 327;
+/// Exact fixed-weight ciphertext noise for the static preset (`DFR_fixed < 2^-128`).
+pub const STATIC_NOISE_WEIGHT: usize = 338;
 
 /// Exact fixed-weight ciphertext noise for the static256 preset (`DFR_fixed < 2^-128`).
 pub const STATIC256_NOISE_WEIGHT: usize = 682;
@@ -83,18 +89,34 @@ pub struct PresetParams {
     pub ct_bytes: usize,
 }
 
-/// Ephemeral (`< 2^-40` DFR), static (`< 2^-64` DFR), and static256 (`< 2^-128` DFR) parameter sets.
+/// Ephemeral (`< 2^-48` DFR), static (`< 2^-128` DFR), and static256 (`< 2^-128` DFR) parameter sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Preset {
     Ephemeral = 1,
     Static = 2,
     Static256 = 3,
+    #[cfg(test)]
+    Fixture = 254,
 }
 
 impl Preset {
     pub const fn params(self) -> PresetParams {
         match self {
+            #[cfg(test)]
+            Self::Fixture => PresetParams {
+                id: 254,
+                name: "fixture",
+                n: 3,
+                m: 2944,
+                c: 2944,
+                d1: 2,
+                k: 2,
+                noise_weight: 1,
+                ct_bytes: 368,
+                pk_bytes: 48 + 32 * L + 368 + 1,
+                ..Self::Ephemeral.params()
+            },
             Self::Ephemeral => PresetParams {
                 id: 1,
                 name: "ephemeral",
@@ -104,28 +126,28 @@ impl Preset {
                 c: C,
                 k: K,
                 l: L,
-                d1: D1,
+                d1: EPHEMERAL_D1,
                 rs_n_out: RS_N_OUT,
                 payload_bytes: PAYLOAD_BYTES,
                 noise_weight: HARDENED_NOISE_WEIGHT,
-                pk_bytes: 611_808,
-                ct_bytes: 20_364,
+                pk_bytes: 702_236,
+                ct_bytes: 23_191,
             },
             Self::Static => PresetParams {
                 id: 2,
                 name: "static",
-                n: 45_178,
-                m: 180_712,
+                n: 59_032,
+                m: 236_128,
                 d: D,
                 c: C,
-                k: 100,
-                l: 1_536,
-                d1: D1,
-                rs_n_out: 48,
+                k: 112,
+                l: 1_792,
+                d1: STATIC_D1,
+                rs_n_out: 56,
                 payload_bytes: PAYLOAD_BYTES,
                 noise_weight: STATIC_NOISE_WEIGHT,
-                pk_bytes: 687_728,
-                ct_bytes: 22_589,
+                pk_bytes: 915_770,
+                ct_bytes: 29_516,
             },
             Self::Static256 => PresetParams {
                 id: 3,
@@ -136,7 +158,7 @@ impl Preset {
                 c: C,
                 k: 196,
                 l: 3_840,
-                d1: D1,
+                d1: STATIC256_D1,
                 rs_n_out: 60,
                 payload_bytes: MAX_PAYLOAD_BYTES,
                 noise_weight: STATIC256_NOISE_WEIGHT,
@@ -150,12 +172,37 @@ impl Preset {
         match id {
             1 => Some(Self::Ephemeral),
             2 => Some(Self::Static),
+            #[cfg(test)]
+            254 => Some(Self::Fixture),
             3 => Some(Self::Static256),
             _ => None,
         }
     }
 
+    pub const fn from_nml(n: usize, m: usize, l: usize) -> Option<Self> {
+        #[cfg(test)]
+        if n == 3 && m == 2944 && l == L {
+            return Some(Self::Fixture);
+        }
+        let ephemeral = Self::Ephemeral.params();
+        let static_key = Self::Static.params();
+        let static256 = Self::Static256.params();
+        if n == ephemeral.n && m == ephemeral.m && l == ephemeral.l {
+            Some(Self::Ephemeral)
+        } else if n == static_key.n && m == static_key.m && l == static_key.l {
+            Some(Self::Static)
+        } else if n == static256.n && m == static256.m && l == static256.l {
+            Some(Self::Static256)
+        } else {
+            None
+        }
+    }
+
     pub const fn from_dims(n: usize, m: usize, l: usize, d1: usize) -> Option<Self> {
+        #[cfg(test)]
+        if d1 == 2 && n == 3 && m == 2944 && l == L {
+            return Some(Self::Fixture);
+        }
         let ephemeral = Self::Ephemeral.params();
         let static_key = Self::Static.params();
         let static256 = Self::Static256.params();
@@ -217,7 +264,7 @@ const _: () = {
     assert!(ephemeral.l * ephemeral.k < ephemeral.m);
     assert!(static_key.l * static_key.k < static_key.m);
     assert!(static256.l * static256.k < static256.m);
-    assert!(ephemeral.k <= 128 && static_key.k <= 128 && static256.k <= 256);
+    assert!(ephemeral.k <= 128 && static_key.k <= 128 && static256.k <= 255);
     assert!(
         ephemeral.k.is_multiple_of(2)
             && static_key.k.is_multiple_of(2)
@@ -244,9 +291,13 @@ mod tests {
             assert!(K.is_multiple_of(2));
             assert!(PAYLOAD_BYTES == 16);
             assert!(MAX_PAYLOAD_BYTES == 32);
-            assert!(RS_N_OUT == 40);
+            assert!(RS_N_OUT == 44);
             assert!(RM_ERASURE_RADIUS == 7);
-            assert!(D1 == 16);
+            assert!(D1 == 30);
+            assert!(EPHEMERAL_D1 == 30);
+            assert!(STATIC_D1 == 38);
+            assert!(STATIC256_D1 == 46);
+            assert!(MAX_D1 == 46);
         }
         let ephemeral = Preset::Ephemeral.params();
         assert_eq!((ephemeral.n, ephemeral.m, ephemeral.l), (N, M, L));
@@ -255,15 +306,20 @@ mod tests {
         assert_eq!(Preset::from_id(2), Some(Preset::Static));
         assert_eq!(Preset::from_id(3), Some(Preset::Static256));
         assert_eq!(Preset::from_id(0), None);
-        assert_eq!(Preset::from_dims(N, M, L, D1), Some(Preset::Ephemeral));
         assert_eq!(
-            Preset::from_dims(45_178, 180_712, 1_536, D1),
+            Preset::from_dims(N, M, L, EPHEMERAL_D1),
+            Some(Preset::Ephemeral)
+        );
+        assert_eq!(
+            Preset::from_dims(59_032, 236_128, 1_792, STATIC_D1),
             Some(Preset::Static)
         );
         assert_eq!(
-            Preset::from_dims(221_366, 885_464, 3_840, D1),
+            Preset::from_dims(221_366, 885_464, 3_840, STATIC256_D1),
             Some(Preset::Static256)
         );
+        assert_eq!(Preset::from_dims(N, M, L, 16), None);
+        assert_eq!(Preset::from_dims(N, M, L, STATIC_D1), None);
         assert_eq!(Preset::from_dims(N, M, L, 6), None);
     }
 }

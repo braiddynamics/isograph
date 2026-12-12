@@ -1,7 +1,7 @@
 //! Implicit-rejection Fujisaki–Okamoto KEM over all three presets:
-//! `Ephemeral` (`RS(40,22)`), `Static` (`RS(48,22)`), and `Static256` (dual `RS(60,22)`).
+//! `Ephemeral` (`RS(44,22)`), `Static` (`RS(56,22)`), and `Static256` (dual `RS(60,22)`).
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::pke::{self, PublicKey, SecretKey, SenderCache};
 use crate::wire::{self, WireError};
@@ -55,7 +55,7 @@ pub struct KemPublicKey {
 
 impl KemPublicKey {
     pub fn new(pk: PublicKey) -> Self {
-        let pk_hash = xof::shake256_32(&pk.to_bytes());
+        let pk_hash = pk.digest;
         Self {
             pk,
             pk_hash,
@@ -83,7 +83,7 @@ impl KemPublicKey {
         if self.pk.payload_bytes != payload_bytes {
             return Err(KemError::Wire(WireError::BadHeader));
         }
-        let mut message = [0u8; MAX_PAYLOAD_BYTES];
+        let mut message = Zeroizing::new([0u8; MAX_PAYLOAD_BYTES]);
         getrandom::fill(&mut message[..payload_bytes]).map_err(KemError::Random)?;
         let result = encaps_seeded_with_hash_inner(
             &self.pk,
@@ -98,8 +98,12 @@ impl KemPublicKey {
 }
 
 /// Expanded KEM secret key.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KemSecretKey {
+#[derive(Clone, PartialEq, Eq)]
+pub struct KemSecretKey(KemFields);
+
+#[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct KemFields {
     pub preset: Preset,
     pub pk: PublicKey,
     pub sk: SecretKey,
@@ -107,6 +111,12 @@ pub struct KemSecretKey {
     pub z: [u8; 32],
 }
 
+impl std::ops::Deref for KemSecretKey {
+    type Target = KemFields;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 impl KemSecretKey {
     pub fn to_bytes(&self) -> Vec<u8> {
         wire::serialize_kem_secret_key(
@@ -114,41 +124,31 @@ impl KemSecretKey {
             &self.z,
             &self.pk_hash,
             &self.pk.to_bytes(),
-            &self.sk.to_bytes(),
+            &Zeroizing::new(self.sk.to_bytes()),
         )
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WireError> {
-        let decoded = wire::deserialize_kem_secret_key(bytes)?;
-        Ok(Self {
+        let mut decoded = wire::deserialize_kem_secret_key(bytes)?;
+        Ok(Self(KemFields {
             preset: decoded.preset,
-            pk: PublicKey {
-                n: decoded.pk.n,
-                m: decoded.pk.m,
-                l: decoded.pk.l,
-                d1: decoded.pk.d1,
-                payload_bytes: decoded.pk.payload_bytes,
-                h_cols: decoded.pk.h_cols,
-                r_seed: decoded.pk.r_seed,
-                p_tilde: decoded.pk.p_tilde,
-            },
+            pk: PublicKey::generated(decoded.pk.clone()),
             sk: SecretKey::from_rows(
                 decoded.sk.n,
                 decoded.sk.m,
                 decoded.sk.k,
                 decoded.sk.l,
-                decoded.sk.v_rows,
-            ),
+                std::mem::take(&mut decoded.sk.v_rows),
+            )?,
             pk_hash: decoded.pk_hash,
             z: decoded.z,
-        })
+        }))
     }
 }
 
-impl Drop for KemSecretKey {
+impl Drop for KemFields {
     fn drop(&mut self) {
         self.z.zeroize();
-        self.sk.zeroize();
     }
 }
 
@@ -156,20 +156,21 @@ pub(crate) fn keygen_kem_seeded_inner(
     preset: Preset,
     seed: &[u8; 32],
 ) -> (PublicKey, KemSecretKey) {
-    let mut pke_seed = [0u8; 32];
-    XofRng::new(KEM_KEYGEN_PKE_DOMAIN, seed).fill_bytes(&mut pke_seed);
-    let mut z = [0u8; 32];
-    XofRng::new(KEM_KEYGEN_Z_DOMAIN, seed).fill_bytes(&mut z);
+    let mut pke_seed = Zeroizing::new([0u8; 32]);
+    XofRng::new_indexed(KEM_KEYGEN_PKE_DOMAIN, seed, preset.params().id.into())
+        .fill_bytes(&mut *pke_seed);
+    let mut z = Zeroizing::new([0u8; 32]);
+    XofRng::new_indexed(KEM_KEYGEN_Z_DOMAIN, seed, preset.params().id.into()).fill_bytes(&mut *z);
     let (pk, sk) = pke::keygen_preset_seeded_inner(preset, &pke_seed);
     pke_seed.zeroize();
-    let pk_hash = xof::shake256_32(&pk.to_bytes());
-    let kem_sk = KemSecretKey {
+    let pk_hash = pk.digest;
+    let kem_sk = KemSecretKey(KemFields {
         preset,
         pk: pk.clone(),
         sk,
         pk_hash,
-        z,
-    };
+        z: *z,
+    });
     (pk, kem_sk)
 }
 
@@ -179,8 +180,8 @@ pub fn keygen_kem_seeded(preset: Preset, seed: &[u8; 32]) -> (PublicKey, KemSecr
 }
 
 pub fn keygen_kem(preset: Preset) -> Result<(PublicKey, KemSecretKey), getrandom::Error> {
-    let mut seed = [0u8; 32];
-    getrandom::fill(&mut seed)?;
+    let mut seed = Zeroizing::new([0u8; 32]);
+    getrandom::fill(&mut *seed)?;
     let pair = keygen_kem_seeded_inner(preset, &seed);
     seed.zeroize();
     Ok(pair)
@@ -192,7 +193,7 @@ pub fn encaps_seeded(
     message: &[u8],
     cache: Option<&SenderCache>,
 ) -> Result<(Vec<u8>, [u8; SHARED_SECRET_BYTES]), WireError> {
-    let pk_hash = xof::shake256_32(&pk.to_bytes());
+    let pk_hash = pk.digest;
     encaps_seeded_with_hash_inner(pk, &pk_hash, message, cache)
 }
 
@@ -215,7 +216,8 @@ pub(crate) fn encaps_seeded_with_hash_inner(
     let preset = Preset::from_dims(pk.n, pk.m, pk.l, pk.d1).ok_or(WireError::BadHeader)?;
     let params = preset.params();
     let words_per_row = params.payload_bytes / 16;
-    if pk.payload_bytes != params.payload_bytes
+    if *pk_hash != pk.digest
+        || pk.payload_bytes != params.payload_bytes
         || message.len() != params.payload_bytes
         || pk.h_cols.len() != pk.m
         || pk.p_tilde.len() != 2 * pk.l * words_per_row
@@ -223,34 +225,18 @@ pub(crate) fn encaps_seeded_with_hash_inner(
         return Err(WireError::BadHeader);
     }
     if let Some(c) = cache {
-        if c.m != pk.m
+        if c.digest != pk.digest
+            || c.m != pk.m
             || c.payload_bytes != params.payload_bytes
             || c.rows.len() != pk.m * words_per_row
         {
             return Err(WireError::BadHeader);
         }
     }
-    let mut g_input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + message.len());
-    g_input.extend_from_slice(FO_G_DOMAIN);
-    g_input.extend_from_slice(pk_hash);
-    g_input.extend_from_slice(message);
-    let mut squeezed = [0u8; 64];
-    xof::shake256_read(&g_input, &mut squeezed);
-    let mut enc_seed = [0u8; 32];
-    enc_seed.copy_from_slice(&squeezed[..32]);
-    let mut k_bar = [0u8; 32];
-    k_bar.copy_from_slice(&squeezed[32..]);
+    let (enc_seed, k_bar) = expand_g(pk_hash, message);
     let ciphertext = pke::encrypt_seeded_inner(message, pk, params.noise_weight, &enc_seed, cache);
-    let mut h_input = Vec::with_capacity(FO_H_DOMAIN.len() + 32 + ciphertext.len());
-    h_input.extend_from_slice(FO_H_DOMAIN);
-    h_input.extend_from_slice(&k_bar);
-    h_input.extend_from_slice(&ciphertext);
-    let shared = xof::shake256_32(&h_input);
-    g_input.zeroize();
-    squeezed.zeroize();
-    enc_seed.zeroize();
-    k_bar.zeroize();
-    h_input.zeroize();
+    let shared = xof::transcript(FO_H_DOMAIN, &*k_bar, &ciphertext);
+
     Ok((ciphertext, shared))
 }
 
@@ -268,8 +254,8 @@ pub fn encaps(
         return Err(KemError::Wire(WireError::BadHeader));
     }
     let payload_bytes = params.payload_bytes;
-    let pk_hash = xof::shake256_32(&pk.to_bytes());
-    let mut message = [0u8; MAX_PAYLOAD_BYTES];
+    let pk_hash = pk.digest;
+    let mut message = Zeroizing::new([0u8; MAX_PAYLOAD_BYTES]);
     getrandom::fill(&mut message[..payload_bytes]).map_err(KemError::Random)?;
     let result = encaps_seeded_with_hash_inner(pk, &pk_hash, &message[..payload_bytes], cache)
         .map_err(KemError::Wire);
@@ -283,63 +269,52 @@ pub fn decaps(
     cache: Option<&SenderCache>,
 ) -> [u8; SHARED_SECRET_BYTES] {
     let params = kem_sk.preset.params();
-    let mut rejection_input = Vec::with_capacity(FO_J_DOMAIN.len() + 32 + ciphertext.len());
-    rejection_input.extend_from_slice(FO_J_DOMAIN);
-    rejection_input.extend_from_slice(&kem_sk.z);
-    rejection_input.extend_from_slice(ciphertext);
-    let mut ss_rej = xof::shake256_32(&rejection_input);
+    let ss_rej = Zeroizing::new(xof::transcript(FO_J_DOMAIN, &kem_sk.z, ciphertext));
 
     let words_per_row = params.payload_bytes / 16;
     let valid_cache = cache.filter(|c| {
-        c.m == kem_sk.pk.m
+        c.digest == kem_sk.pk.digest
+            && c.m == kem_sk.pk.m
             && c.payload_bytes == params.payload_bytes
             && c.rows.len() == kem_sk.pk.m * words_per_row
     });
 
     let (payload, _corrections, valid_mask) = pke::decrypt_ct(ciphertext, &kem_sk.sk);
-    let mut message = payload;
-    for byte in &mut message {
+    let mut message = Zeroizing::new(payload);
+
+    for byte in message.iter_mut() {
         *byte &= valid_mask;
     }
     let msg_slice = &message[..params.payload_bytes];
-    let (mut enc_seed, mut k_bar) = expand_g(&kem_sk.pk_hash, msg_slice);
-    let candidate = pke::encrypt_seeded_inner(
+    let (enc_seed, k_bar) = expand_g(&kem_sk.pk_hash, msg_slice);
+    let candidate = Zeroizing::new(pke::encrypt_seeded_inner(
         msg_slice,
         &kem_sk.pk,
         params.noise_weight,
         &enc_seed,
         valid_cache,
-    );
-    let mut accept_input = Vec::with_capacity(FO_H_DOMAIN.len() + 32 + ciphertext.len());
-    accept_input.extend_from_slice(FO_H_DOMAIN);
-    accept_input.extend_from_slice(&k_bar);
-    accept_input.extend_from_slice(ciphertext);
-    let mut ss_ok = xof::shake256_32(&accept_input);
+    ));
+    let ss_ok = Zeroizing::new(xof::transcript(FO_H_DOMAIN, &*k_bar, ciphertext));
     let mask = ct_equal_ct(ciphertext, &candidate) & valid_mask;
     let mut shared = [0u8; SHARED_SECRET_BYTES];
     for index in 0..SHARED_SECRET_BYTES {
         shared[index] = (ss_ok[index] & mask) | (ss_rej[index] & !mask);
     }
     message.zeroize();
-    enc_seed.zeroize();
-    k_bar.zeroize();
-    rejection_input.zeroize();
-    accept_input.zeroize();
-    ss_ok.zeroize();
-    ss_rej.zeroize();
+
     shared
 }
 
-fn expand_g(pk_hash: &[u8; 32], message: &[u8]) -> ([u8; 32], [u8; 32]) {
-    let mut input = Vec::with_capacity(FO_G_DOMAIN.len() + 32 + message.len());
+fn expand_g(pk_hash: &[u8; 32], message: &[u8]) -> (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>) {
+    let mut input = Zeroizing::new(Vec::with_capacity(FO_G_DOMAIN.len() + 32 + message.len()));
     input.extend_from_slice(FO_G_DOMAIN);
     input.extend_from_slice(pk_hash);
     input.extend_from_slice(message);
-    let mut squeezed = [0u8; 64];
-    xof::shake256_read(&input, &mut squeezed);
-    let mut enc_seed = [0u8; 32];
+    let mut squeezed = Zeroizing::new([0u8; 64]);
+    xof::shake256_read(&input, &mut *squeezed);
+    let mut enc_seed = Zeroizing::new([0u8; 32]);
     enc_seed.copy_from_slice(&squeezed[..32]);
-    let mut k_bar = [0u8; 32];
+    let mut k_bar = Zeroizing::new([0u8; 32]);
     k_bar.copy_from_slice(&squeezed[32..]);
     input.zeroize();
     squeezed.zeroize();
@@ -368,6 +343,105 @@ mod tests {
         input.extend_from_slice(z);
         input.extend_from_slice(ciphertext);
         shake256_32(&input)
+    }
+
+    // Keep a full RS44 word but use repeated triples and pair rows whose
+    // cache parities realize one nonzero message. No test preset in release builds.
+    #[test]
+    fn small_fo_integration() {
+        let p = Preset::Fixture.params();
+        let make = |seed| wire::DecodedPublicKey {
+            n: p.n,
+            m: p.m,
+            l: p.l,
+            d1: p.d1,
+            payload_bytes: 16,
+            h_cols: vec![[0, 1, 2]; p.m],
+            r_seed: [seed; 32],
+            p_tilde: (0..2 * p.l).map(|i| i as u128).collect(),
+        };
+        let fields = make(42);
+        let bytes = wire::serialize_public_key(
+            p.n,
+            p.m,
+            p.l,
+            p.d1,
+            p.payload_bytes,
+            &fields.r_seed,
+            &fields.p_tilde,
+            &fields.h_cols,
+        );
+        assert_eq!(bytes.len(), p.pk_bytes);
+        let pk = PublicKey::from_bytes(&bytes).unwrap();
+        assert_eq!(pk.to_bytes(), bytes);
+        let public = KemPublicKey::new(pk.clone()).with_cache();
+        let cache = public.cache.as_ref().unwrap();
+        let mut pools = [Vec::new(), Vec::new()];
+        for (i, &word) in cache.rows.iter().enumerate() {
+            pools[(word & 1) as usize].push(i as u32);
+        }
+        let msg = 1u128.to_be_bytes();
+        let rows = crate::codec::encode_for(44, &msg)
+            .into_iter()
+            .map(|b| {
+                let i = usize::from(pools[1].len() > pools[0].len());
+                vec![
+                    pools[i].pop().unwrap(),
+                    pools[i ^ (b as usize)].pop().unwrap(),
+                ]
+            })
+            .collect();
+        let sk = SecretKey::from_rows(p.n, p.m, p.k, p.l, rows).unwrap();
+        let sk = SecretKey::from_bytes(&sk.to_bytes()).unwrap();
+        let secret = KemSecretKey(KemFields {
+            preset: Preset::Fixture,
+            pk: pk.clone(),
+            sk,
+            pk_hash: pk.digest,
+            z: [7; 32],
+        });
+        let secret = KemSecretKey::from_bytes(&secret.to_bytes()).unwrap();
+        let (mut ct, ss) = public.encaps_seeded(&msg).unwrap();
+        assert_eq!(decaps(&ct, &secret, Some(cache)), ss);
+        let mut stale = cache.clone();
+        stale.digest[0] ^= 1;
+        assert_eq!(decaps(&ct, &secret, Some(&stale)), ss);
+        ct[0] ^= 1;
+        assert_eq!(
+            decaps(&ct, &secret, Some(cache)),
+            rejection_secret(&secret.z, &ct)
+        );
+        assert_eq!(
+            decaps(&[], &secret, Some(cache)),
+            rejection_secret(&secret.z, &[])
+        );
+        assert!(encaps(&pk, Some(cache)).is_ok());
+        assert!(public.encaps().is_ok());
+    }
+
+    #[test]
+    fn stale_cache_is_rejected_or_recomputed() {
+        let p = Preset::Fixture.params();
+        let make = |seed| {
+            PublicKey::generated(wire::DecodedPublicKey {
+                n: p.n,
+                m: p.m,
+                l: p.l,
+                d1: p.d1,
+                payload_bytes: 16,
+                h_cols: vec![[0, 1, 2]; p.m],
+                r_seed: [seed; 32],
+                p_tilde: (0..2 * p.l).map(|i| i as u128).collect(),
+            })
+        };
+        let pk = make(42);
+        let stale = pke::compile_sender_cache(&make(43));
+        let msg = 1u128.to_be_bytes();
+        assert!(encaps_seeded(&pk, &msg, Some(&stale)).is_err());
+        assert_eq!(
+            pke::encrypt_seeded(&msg, &pk, 1, &[1; 32], Some(&stale)),
+            pke::encrypt_seeded(&msg, &pk, 1, &[1; 32], None)
+        );
     }
 
     fn exercise(preset: Preset) {
@@ -426,3 +500,10 @@ mod kani_proofs {
         assert_eq!(ct_equal_ct(&a, &b), if a == b { 0xFF } else { 0x00 });
     }
 }
+
+impl std::fmt::Debug for KemSecretKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KemSecretKey(REDACTED)")
+    }
+}
+impl zeroize::ZeroizeOnDrop for KemSecretKey {}

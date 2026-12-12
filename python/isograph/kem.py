@@ -22,6 +22,15 @@ from .wire import (
     unpack_ciphertext,
 )
 
+def derive_keygen_seeds(seed: bytes, preset_id: int) -> tuple[bytes, bytes]:
+    """Mirror Rust new_indexed(domain, seed, preset_id)."""
+    if len(seed) != 32 or preset_id not in PRESET_BY_ID:
+        raise ValueError("BadHeader")
+    suffix = seed + preset_id.to_bytes(4, "little")
+    return (shake_256(b"Isograph KEM KeyGen PKE v1\x00" + suffix).digest(32),
+            shake_256(b"Isograph KEM KeyGen Z v1\x00" + suffix).digest(32))
+
+
 SHARED_SECRET_BYTES = 32
 FO_G_DOMAIN = b"Isograph FO G v1\x00"
 FO_H_DOMAIN = b"Isograph FO H v1\x00"
@@ -52,17 +61,17 @@ class PresetParams:
 
 PRESETS: dict[str, PresetParams] = {
     "ephemeral": PresetParams(
-        id=1, name="ephemeral", n=40_728, m=162_912, d=3, c=12, k=100, l=1_280, d1=16,
-        rs_n_out=40, blocks=1, payload_bytes=16, noise_weight=HARDENED_NOISE_WEIGHT,
-        pk_bytes=611_808, ct_bytes=20_364,
+        id=1, name="ephemeral", n=46_382, m=185_528, d=3, c=12, k=112, l=1_408, d1=30,
+        rs_n_out=44, blocks=1, payload_bytes=16, noise_weight=HARDENED_NOISE_WEIGHT,
+        pk_bytes=702_236, ct_bytes=23_191,
     ),
     "static": PresetParams(
-        id=2, name="static", n=45_178, m=180_712, d=3, c=12, k=100, l=1_536, d1=16,
-        rs_n_out=48, blocks=1, payload_bytes=16, noise_weight=STATIC_NOISE_WEIGHT,
-        pk_bytes=687_728, ct_bytes=22_589,
+        id=2, name="static", n=59_032, m=236_128, d=3, c=12, k=112, l=1_792, d1=38,
+        rs_n_out=56, blocks=1, payload_bytes=16, noise_weight=STATIC_NOISE_WEIGHT,
+        pk_bytes=915_770, ct_bytes=29_516,
     ),
     "static256": PresetParams(
-        id=3, name="static256", n=221_366, m=885_464, d=3, c=12, k=196, l=3_840, d1=16,
+        id=3, name="static256", n=221_366, m=885_464, d=3, c=12, k=196, l=3_840, d1=46,
         rs_n_out=60, blocks=2, payload_bytes=32, noise_weight=STATIC256_NOISE_WEIGHT,
         pk_bytes=3_887_449, ct_bytes=110_683,
     ),
@@ -90,7 +99,7 @@ def encaps_seeded_with_hash(
     *, sender_cache: np.ndarray | None = None,
 ) -> tuple[bytes, bytes]:
     preset = preset_from_pk(pk)
-    if len(pk_hash) != 32 or len(message) != preset.payload_bytes:
+    if pk_hash != shake_256(serialize_public_key(pk)).digest(32) or len(message) != preset.payload_bytes:
         raise ValueError("BadHeader")
     squeezed = shake_256(FO_G_DOMAIN + pk_hash + message).digest(64)
     enc_seed, k_bar = squeezed[:32], squeezed[32:]
@@ -130,6 +139,8 @@ def decaps(
                 message = decoded
     squeezed = shake_256(FO_G_DOMAIN + kem_sk["pk_hash"] + message).digest(64)
     enc_seed, k_bar = squeezed[:32], squeezed[32:]
+    if getattr(sender_cache, "digest", None) != kem_sk["pk_hash"]:
+        sender_cache = None
     candidate = encrypt_seeded_gf2(message, kem_sk["pk"], preset.noise_weight, enc_seed, sender_cache=sender_cache)
     ss_ok = shake_256(FO_H_DOMAIN + k_bar + ciphertext).digest(SHARED_SECRET_BYTES)
     if valid and hmac.compare_digest(ciphertext, candidate):
