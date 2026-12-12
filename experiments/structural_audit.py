@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+import json
 import math
 import os
+import subprocess
+import tempfile
 from pathlib import Path
 import time
 from typing import Any
@@ -22,6 +25,7 @@ from scipy.sparse import csr_matrix, diags
 from scipy.sparse.linalg import LinearOperator, svds
 
 from experiments.common import (
+    REPO_ROOT,
     RESULTS_DIR,
     ensure_isograph_importable,
     update_manifest,
@@ -32,6 +36,7 @@ ensure_isograph_importable(stub_reedsolo=True)
 
 from isograph.codecs.rm_rs import RMRSCodec  # noqa: E402
 from isograph.diagnostics.global_audit import (  # noqa: E402
+    _bass_hashimoto_w_polys,
     exact_biregular_hashimoto_traces,
     factorization_cryptanalysis,
     two_sample_distinguisher_stats,
@@ -223,6 +228,34 @@ def _row_level_c4_c6_auroc(H_cols: np.ndarray, V_rows: np.ndarray, n: int, c: in
     }
 
 
+def _compiled_traces(A: csr_matrix, d: int, c: int) -> dict[str, Any]:
+    """Extend the shared Bass calculation through Tr(B^14) for both populations."""
+    result = exact_biregular_hashimoto_traces(A, d, c, max_r=4)
+    m, n = A.shape
+    a = A.astype(np.int64)
+    w = (a.T @ a).tocsr()
+    w.setdiag(0)
+    w.eliminate_zeros()
+    w2 = w @ w
+    moments = [n, 0, int(w.data @ w.data), int(w2.multiply(w).sum()),
+               int(w2.data @ w2.data), 0, 0, 0]
+    # Symmetry gives Tr(W^7) = <W^3,W^4>. W^4 is nearly dense, so bound
+    # temporary storage per worker instead of materializing it for the whole key.
+    for start in range(0, n, 64):
+        block = w2[start:start + 64]
+        cube = block @ w
+        moments[5] += int(cube.multiply(block).sum())
+        moments[6] += int(cube.data @ cube.data)
+        moments[7] += int(cube.multiply(cube @ w).sum())
+    polys = _bass_hashimoto_w_polys(d, c, max_r=7)
+    for r in (5, 6, 7):
+        tr_q = sum(coef * moment for coef, moment in zip(polys[r], moments))
+        trace = 2 * (d * m - m - n + (m - n) * (1 - d) ** r + tr_q)
+        result["tr_B"][str(2 * r)] = trace
+        result["cycles"][f"C{2 * r}_trace"] = trace / (4 * r)
+    return result
+
+
 def _eval_one_graph_task(args: tuple[str, int, int, int, int, int, int, int]) -> dict[str, Any]:
     kind, n, m, L, k, d, min_girth, seed = args
     c = (d * m) // n
@@ -236,7 +269,8 @@ def _eval_one_graph_task(args: tuple[str, int, int, int, int, int, int, int]) ->
         c4_part = None
         row_auroc = None
     A = biadjacency(H_cols, n=n)
-    metrics = exact_biregular_hashimoto_traces(A, d, c, max_r=6, chunk_size=1024, compute_spectrum=True)
+    metrics = (_compiled_traces(A, d, c) if kind == "compiled_null"
+               else exact_biregular_hashimoto_traces(A, d, c, max_r=6))
     return {
         "kind": kind,
         "seed": seed,
@@ -253,7 +287,7 @@ def verify_small_exact_bass_hashimoto() -> dict[str, Any]:
     n, m, d, c = 40, 80, 3, 6
     H = null_biregular(n, m, rng)
     A = biadjacency(H, n=n)
-    bh = exact_biregular_hashimoto_traces(A, d, c, max_r=6, compute_spectrum=True)
+    bh = _compiled_traces(A, d, c)
 
     edges = []
     for r in range(m):
@@ -268,7 +302,7 @@ def verify_small_exact_bass_hashimoto() -> dict[str, Any]:
                 B[i, j] = 1
     Bp = np.eye(E2, dtype=np.int64)
     diffs = {}
-    for r in range(1, 7):
+    for r in range(1, 8):
         Bp = Bp @ B @ B
         ex = int(np.trace(Bp))
         if r >= 2:
@@ -755,7 +789,7 @@ def _eval_rust_key_worker(args: tuple[str, int, int, int, int, int, bool, bool, 
 
     if compute_global:
         A = biadjacency(h_cols, n=n)
-        bh = exact_biregular_hashimoto_traces(A, 3, 12, max_r=6, compute_spectrum=True)
+        bh = _compiled_traces(A, 3, 12)
         out["global"] = {
             "cycles": bh["cycles"],
             "tr_B": bh["tr_B"],
@@ -763,6 +797,79 @@ def _eval_rust_key_worker(args: tuple[str, int, int, int, int, int, bool, bool, 
             "c4_partition": _count_c4_partition(h_cols, v_rows, n),
         }
     return out
+
+
+# Key generation drops PlantedGraph.injections. Replay its indexed graph stream
+# against the same compiled library, checking both H and V before emitting totals.
+_AUDIT_DUMP = r"""
+use isograph::{graphs::sample_planted_graph, pke::keygen_preset_seeded, xof::XofRng, Preset};
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let preset = match args.next().unwrap().as_str() {
+        "ephemeral" => Preset::Ephemeral,
+        "static" => Preset::Static,
+        "static256" => Preset::Static256,
+        _ => panic!("unknown preset"),
+    };
+    let p = preset.params();
+    let count: usize = args.next().unwrap().parse().unwrap();
+    for i in 101..101 + count {
+        let seed = [u8::try_from(i).unwrap(); 32];
+        let (pk, sk) = keygen_preset_seeded(preset, &seed);
+        let mut rng = XofRng::new_indexed(b"Isograph KeyGen Graph v1\x00", &seed, p.id.into());
+        let g = sample_planted_graph(p.n, p.m, p.k, p.l, 8, &mut rng);
+        assert!(g.h_cols == pk.h_cols && g.v_rows == sk.v_rows);
+        assert_eq!(g.injections.len(), p.l);
+        let mut totals = [[0usize; 2]; 6];
+        for block in &g.injections {
+            for (j, pair) in totals.iter_mut().enumerate() {
+                assert!(block.realized[j] <= block.requested[j]);
+                pair[0] += block.requested[j];
+                pair[1] += block.realized[j];
+            }
+        }
+        let rows: Vec<u8> = sk.v_rows.iter().flatten().flat_map(|x| x.to_le_bytes()).collect();
+        std::fs::write(format!("pk_{i}.bin"), pk.to_bytes()).unwrap();
+        std::fs::write(format!("sk_{i}.bin"), rows).unwrap();
+        println!("{totals:?}");
+    }
+}
+"""
+
+
+def _build_audit_dump(root: Path) -> Path:
+    """Build a temporary driver against this checkout without changing the Rust crate."""
+    crate = json.dumps((REPO_ROOT / "rust").as_posix())
+    (root / "Cargo.toml").write_text(
+        '[package]\nname = "audit_dump"\nversion = "0.0.0"\nedition = "2021"\n'
+        '[[bin]]\nname = "audit_dump"\npath = "driver.rs"\n'
+        f'[dependencies]\nisograph = {{ path = {crate}, features = ["hazmat"] }}\n',
+        encoding="utf-8",
+    )
+    (root / "driver.rs").write_text(_AUDIT_DUMP, encoding="utf-8")
+    lock = REPO_ROOT / "rust" / "Cargo.lock"
+    if lock.exists():
+        (root / "Cargo.lock").write_bytes(lock.read_bytes())
+    subprocess.run(["cargo", "build", "--release", "--target-dir", str(root / "target")],
+                   check=True, cwd=root)
+    return root / "target" / "release" / ("audit_dump.exe" if os.name == "nt" else "audit_dump")
+
+
+def _dump_audit_keys(exe: Path, folder: Path, preset: str, count: int) -> dict[str, Any]:
+    proc = subprocess.run([str(exe), preset, str(count)], cwd=folder, check=True, stdout=subprocess.PIPE, text=True)
+    keys = [json.loads(line) for line in proc.stdout.splitlines()]
+    if len(keys) != count:
+        raise ValueError(f"Expected {count} injection records, got {len(keys)}")
+    labels = ["double_edges", *(f"r{r}" for r in range(3, 8))]
+    return {
+        label: {
+            "requested": sum(key[j][0] for key in keys),
+            "realized": sum(key[j][1] for key in keys),
+            "per_seed": {str(i): {"requested": key[j][0], "realized": key[j][1]}
+                         for i, key in enumerate(keys, 101)},
+        }
+        for j, label in enumerate(labels)
+    }
 
 
 def run_rust_50key_structural_audit(
@@ -775,10 +882,7 @@ def run_rust_50key_structural_audit(
     vr1_keys: int = 5,
     global_pairs: int = 100,
 ) -> dict[str, Any]:
-    """Run compiled-Rust structural audit: 50-key row C4/C6 AUROC + 5/5/3 M=VR1 + 100v100 global C4-C12."""
-    import subprocess
-    import tempfile
-    from experiments.common import REPO_ROOT
+    """Run compiled-Rust structural audit: 50-key row C4/C6 AUROC + 5/5/3 M=VR1 + 100v100 global C4-C14."""
 
     t0 = time.perf_counter()
     preset_specs = [
@@ -788,24 +892,12 @@ def run_rust_50key_structural_audit(
     ]
     results: dict[str, Any] = {}
     with tempfile.TemporaryDirectory(prefix="isograph-rust-audit-") as tmp_root:
+        exe = _build_audit_dump(Path(tmp_root))
         for preset_name, n, m, L, k, count, do_global, null_seed_base in preset_specs:
             p_dir = Path(tmp_root) / preset_name
             p_dir.mkdir(parents=True, exist_ok=True)
             print(f"\n--- Dumping {count} compiled Rust v0.8 keys for {preset_name} ---", flush=True)
-            proc = subprocess.run(
-                [
-                    "cargo", "run", "--release",
-                    "--manifest-path", str(REPO_ROOT / "rust" / "Cargo.toml"),
-                    "--features", "hazmat", "--example", "interop", "--",
-                    "dump-batch", preset_name, "101", str(count), str(p_dir),
-                ],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if proc.returncode != 0:
-                raise RuntimeError(f"interop dump-batch failed for {preset_name}: {proc.stderr}")
+            injections = _dump_audit_keys(exe, p_dir, preset_name, count)
 
             tasks = [
                 (
@@ -836,6 +928,7 @@ def run_rust_50key_structural_audit(
                 "k": k,
                 "d1": key_reports[0]["d1"] if key_reports else None,
                 "keys_audited": count,
+                "injections": injections,
                 "row_auroc_keys": len(c4_aurocs),
                 "seeds": list(range(101, 101 + count)),
                 "all_biregular": all(r["biregular_ok"] for r in key_reports),
@@ -870,7 +963,7 @@ def run_rust_50key_structural_audit(
             if do_global:
                 planted_g = [r["global"] for r in key_reports if "global" in r]
                 null_tasks = [
-                    ("null", n, m, L, k, 3, 8, null_seed_base + i)
+                    ("compiled_null", n, m, L, k, 3, 8, null_seed_base + i)
                     for i in range(len(planted_g))
                 ]
                 with ProcessPoolExecutor(max_workers=min(workers, len(null_tasks))) as pool:
@@ -887,12 +980,15 @@ def run_rust_50key_structural_audit(
                     "C8_trace_adj": _cmp_g(lambda r: r["cycles"]["C8_trace_adj"]),
                     "C10_trace": _cmp_g(lambda r: r["cycles"]["C10_trace"]),
                     "C12_trace": _cmp_g(lambda r: r["cycles"]["C12_trace"]),
+                    "C14_trace": _cmp_g(lambda r: r["cycles"]["C14_trace"]),
                     "mu_nontriv_top": _cmp_g(lambda r: r["spectrum"]["mu_nontriv_top"]),
                 }
                 g_key = f"global_{len(planted_g)}v{len(null_g)}_rust_vs_null"
                 entry[g_key] = {
                     "n_pairs": len(planted_g),
                     "summary": g_summary,
+                    "planted_cycles": [r["cycles"] for r in planted_g],
+                    "null_cycles": [r["cycles"] for r in null_g],
                     "detectable_metrics": [
                         name for name, st in g_summary.items() if st["statistically_detectable"]
                     ],
@@ -938,7 +1034,7 @@ def main() -> None:
         "--global-pairs",
         type=int,
         default=100,
-        help="Number of planted vs null pairs for the compiled-Rust global C4-C12 audit",
+        help="Number of planted vs null pairs for the compiled-Rust global C4-C14 audit",
     )
     parser.add_argument(
         "--retry-blocks",
@@ -949,12 +1045,10 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.rust_audit_only:
-        import json as _json
-
         out_p = Path(args.out)
         existing_data: dict[str, Any] = {}
         if out_p.is_file():
-            doc = _json.loads(out_p.read_text(encoding="utf-8"))
+            doc = json.loads(out_p.read_text(encoding="utf-8"))
             if isinstance(doc, dict) and isinstance(doc.get("data"), dict):
                 existing_data = dict(doc["data"])
         existing_data["rust_v08_50key_audit"] = run_rust_50key_structural_audit(

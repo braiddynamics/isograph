@@ -190,7 +190,7 @@ def write_result(
 
 
 def update_manifest(results_dir: Path = RESULTS_DIR) -> Path:
-    """Write ``experiments/results/manifest.json`` with SHA-256 digests of all result JSON files."""
+    """Write ``experiments/results/manifest.json`` with digests of result JSON and external campaign files."""
     results_dir.mkdir(parents=True, exist_ok=True)
     git_info = git_provenance()
     entries: dict[str, dict[str, Any]] = {}
@@ -209,13 +209,29 @@ def update_manifest(results_dir: Path = RESULTS_DIR) -> Path:
             "timestamp_utc": meta.get("timestamp_utc"),
         }
 
+    external_files = {}
+    for root in ("gcp_aarch64", "gcp_miri", "archive_pre_wave1"):
+        for path in sorted((results_dir / root).rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                external_files[path.relative_to(results_dir).as_posix()] = {
+                    "sha256": sha256_file(path),
+                    "bytes": path.stat().st_size,
+                }
+
+    # Keep git_dirty scoped to inputs like the result envelopes. Also record
+    # the complete worktree state, including pending results and campaign logs.
+    status = _run_text(["git", "status", "--porcelain"])
+    if git_info["git_sha"] == "unknown" or status is None:
+        raise RuntimeError("Cannot establish Git provenance for the experiment manifest")
     manifest = {
         "schema_version": 1,
         "generated_utc": datetime.now(timezone.utc).isoformat(),
         "git_sha": git_info["git_sha"],
         "git_dirty": git_info["git_dirty"],
+        "dirty": bool(status),
         "toolchain": toolchain_metadata(),
         "results": entries,
+        "external_files": external_files,
     }
     manifest_path = results_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

@@ -24,6 +24,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -282,27 +283,50 @@ def layer_miri() -> dict[str, Any]:
         "isgs_and_isgk_round_trip",
         "decode_hits_the_error_and_erasure_boundary",
     )
-    skip_heavy = " ".join(f"--skip {pat}" for pat in skip_patterns)
-    res = _run(
-        _wsl_cmd(
-            f"cd {WSL_REPO} && cargo +nightly miri test --manifest-path rust/Cargo.toml --lib -- {skip_heavy}"
-        )
+    # Enumerate before running so failures and timeouts cannot shrink the denominator.
+    base = "cargo +nightly miri test --manifest-path rust/Cargo.toml --lib --"
+    listing = _run(_wsl_cmd(f"cd {WSL_REPO} && {base} --list"))
+    names = re.findall(r"(?m)^(\S+): test\s*$", listing["stdout"])
+    focus = "kem::tests::small_fo_integration"
+    selected = [name for name in names if not any(pat in name for pat in skip_patterns)]
+    counts = dict(selected=len(selected), passed=0, failed=0, timed_out=0, skipped=len(names) - len(selected))
+    tests = {}
+    duration = listing["duration_s"]
+    exit_code = listing["exit_code"]
+    if exit_code == 0:
+        for name in selected:
+            res = _run(_wsl_cmd(f"cd {WSL_REPO} && timeout 7200s {base} --exact {shlex.quote(name)}"))
+            parsed = _parse_cargo_test_totals(res["stdout"])
+            rc = res["exit_code"]
+            duration += res["duration_s"]
+            if rc == 124:
+                outcome = "timed_out"
+            elif rc == 0 and parsed["total_passed"] == 1 and not parsed["total_failed"]:
+                outcome = "passed"
+            elif rc == 0 and parsed["total_ignored"] == 1:
+                outcome = "skipped"
+                counts["selected"] -= 1
+            else:
+                outcome = "failed"
+            counts[outcome] += 1
+            tests[name] = {"outcome": outcome, "exit_code": rc, "duration_s": res["duration_s"]}
+            exit_code = exit_code or rc
+    ok = exit_code == 0 and focus in tests and tests[focus]["outcome"] == "passed" and (
+        counts["passed"] == counts["selected"]
     )
-    parsed = _parse_cargo_test_totals(res["stdout"])
-    filtered_m = re.search(r"(\d+)\s+filtered out", res["stdout"])
-    skipped_count = int(filtered_m.group(1)) if filtered_m else len(skip_patterns)
     return {
         "layer": "miri",
         "tool_version": ver,
-        "command": res["command"],
-        "exit_code": res["exit_code"],
-        "duration_s": res["duration_s"],
-        "passed": res["exit_code"] == 0 and parsed["total_failed"] == 0,
-        "passed_tests": parsed["total_passed"],
-        "skipped_tests": skipped_count,
-        "failed_tests": parsed["total_failed"],
-        "ignored_tests": parsed["total_ignored"],
-        "undefined_behavior_count": 0 if res["exit_code"] == 0 else None,
+        "command": listing["command"],
+        "test_command": f"timeout 7200s {base} --exact <test>",
+        "exit_code": exit_code,
+        "duration_s": round(duration, 2),
+        "passed": ok,
+        "counts": counts,
+        "tests": tests,
+        **{f"{key}_tests": value for key, value in counts.items()},
+        "ignored_tests": sum(t["outcome"] == "skipped" for t in tests.values()),
+        "undefined_behavior_count": 0 if ok else None,
     }
 
 
@@ -334,6 +358,20 @@ def layer_kani() -> dict[str, Any]:
         "total_harnesses": total,
         "harnesses": harnesses,
     }
+
+
+def _parse_timecop(output: str) -> tuple[int, int]:
+    checks = re.findall(r"(?m)^[ \t]*\[PASS\][ \t]+(.+)$", output)
+    total = re.search(r"All (\d+) Valgrind Timecop checks completed\.", output)
+    # A truncated run still has 54 expected checks and must fail the completion gate.
+    return len(set(checks)), int(total[1]) if total else 54
+
+
+def _memcheck_summary(output: str) -> tuple[int | None, int | None]:
+    match = re.search(r"ERROR SUMMARY:\s*([\d,]+) errors from\s*([\d,]+) contexts", output)
+    if not match:
+        return None, None
+    return int(match[1].replace(",", "")), int(match[2].replace(",", ""))
 
 
 def layer_valgrind_timecop() -> dict[str, Any]:
@@ -368,21 +406,19 @@ def layer_valgrind_timecop() -> dict[str, Any]:
             f"valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes {binary}"
         )
     )
-    err_m = re.search(r"ERROR SUMMARY:\s*(\d+)\s+errors from\s*(\d+)\s+contexts", full["stderr"])
-    err_count = int(err_m.group(1)) if err_m else None
-    err_ctx = int(err_m.group(2)) if err_m else None
-    checks_passed = len(re.findall(r"(?m)^\s*\[PASS\]", full["stdout"]))
-    checks_total = 54
-    selftest_err_m = re.search(r"ERROR SUMMARY:\s*(\d+)\s+errors", selftest["stderr"])
-    selftest_errors = int(selftest_err_m.group(1)) if selftest_err_m else 0
+    output = full["stdout"] + "\n" + full["stderr"]
+    err_count, err_ctx = _memcheck_summary(output)
+    checks_passed, checks_total = _parse_timecop(output)
+    selftest_errors, _ = _memcheck_summary(selftest["stderr"] + "\n" + selftest["stdout"])
+    live = selftest["exit_code"] == 1 and selftest_errors is not None and selftest_errors > 0
     return {
         "layer": "valgrind_timecop",
         "tool_version": {"valgrind": val_ver, "rustc_wsl": rustc_ver},
         "passed": (
-            selftest["exit_code"] == 1
-            and selftest_errors > 0
+            live
             and full["exit_code"] == 0
-            and checks_passed == checks_total
+            and checks_passed == checks_total == 54
+            and "All 54 Valgrind Timecop checks completed." in output
             and err_count == 0
         ),
         "build": {
@@ -395,12 +431,13 @@ def layer_valgrind_timecop() -> dict[str, Any]:
             "exit_code": selftest["exit_code"],
             "duration_s": selftest["duration_s"],
             "taint_errors_detected": selftest_errors,
-            "confirmed_live_taint": selftest["exit_code"] == 1 and selftest_errors > 0,
+            "confirmed_live_taint": live,
         },
         "full_run": {
             "command": full["command"],
             "exit_code": full["exit_code"],
             "duration_s": full["duration_s"],
+            "checks": {"passed": checks_passed, "total": checks_total},
             "checks_passed": checks_passed,
             "checks_total": checks_total,
             "valgrind_errors": err_count,
@@ -408,6 +445,18 @@ def layer_valgrind_timecop() -> dict[str, Any]:
             "stdout_summary": full["stdout"].strip(),
         },
     }
+
+
+DUDECT_OPERATIONS = {
+    "pke::decrypt_ct (valid vs garbage)",
+    "kem::decaps (valid vs 1-bit-flip)",
+    "kem::decaps (valid vs garbage)",
+    "pke::encrypt_seeded (zero vs rand)",
+    "pke::decrypt_ct (clean vs mixed)",
+    "kem::encaps (cold zero vs rand)",
+    "kem::decaps (cold valid vs flip)",
+    "pke::decrypt_ct (cross-key garbage)",
+}
 
 
 def _parse_dudect_rows(stdout: str) -> list[dict[str, Any]]:
@@ -479,7 +528,13 @@ def layer_dudect(
         )
         rows = _parse_dudect_rows(res["stdout"])
         all_rows.extend(rows)
-        if res["exit_code"] != 0 or len(rows) != 8 or any(r["verdict"] != "PASS" for r in rows):
+        if (
+            res["exit_code"] != 0
+            or len(rows) != len(DUDECT_OPERATIONS)
+            or {r["operation"] for r in rows} != DUDECT_OPERATIONS
+            or any(r["preset"].lower() != preset or r["samples_per_class"] != samples
+                   or r["verdict"] != "PASS" for r in rows)
+        ):
             all_ok = False
         max_t = max((r["peak_abs_t"] for r in rows), default=None)
         print(
@@ -708,9 +763,10 @@ def main() -> None:
         print(f"    -> passed={res.get('passed')}", flush=True)
         # Checkpoint after every layer so partial progress is never lost
         payload = {
+            **existing,
             "layers": layers_data,
             "all_9_layers_present": all(k in layers_data for k in ALL_LAYERS),
-            "all_present_passed": all(bool(layers_data[k].get("passed")) for k in layers_data),
+            "all_present_passed": all(layers_data[k].get("passed") for k in ALL_LAYERS if k in layers_data),
         }
         write_result("assurance", payload, out_path=out_path, require_clean=args.require_clean)
         update_manifest(out_path.parent)
