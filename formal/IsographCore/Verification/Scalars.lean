@@ -34,7 +34,7 @@ theorem ct_is_zero_u8_equiv (x : U8) :
     isograph.codec.ct_is_zero_u8 x = ok (rustByte (Isograph.ctIsZeroU8 (byte x))) := by
   simp only [isograph.codec.ct_is_zero_u8, core.U32.Insts.CoreConvertFromU8.from,
     core.num.U32.wrapping_neg, rust_primitives.arithmetic.wrapping_sub_u32,
-    lift, Aeneas.Std.bind_ok, bind_tc_ok, shiftRightWord]
+    lift, Aeneas.Std.bind_ok, bind_tc_ok, shiftRightWord, black_box_identity]
   rfl
 
 theorem select_u8_equiv (m a b : U8) :

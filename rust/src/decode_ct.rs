@@ -63,11 +63,11 @@ fn ct_mask_u8(bit: u8) -> u8 {
 
 fn ct_is_zero_u8(value: u8) -> u8 {
     let value = u32::from(value);
-    (((value | value.wrapping_neg()) >> 31) as u8) ^ 1
+    core::hint::black_box((((value | value.wrapping_neg()) >> 31) as u8) ^ 1)
 }
 
 fn ct_nonzero_u8(value: u8) -> u8 {
-    ct_is_zero_u8(value) ^ 1
+    core::hint::black_box(ct_is_zero_u8(value) ^ 1)
 }
 
 #[inline(always)]
@@ -82,7 +82,7 @@ fn ct_lt_bit(left: usize, right: usize) -> u8 {
 
 fn ct_eq_bit(left: usize, right: usize) -> u8 {
     let diff = left ^ right;
-    (((diff | diff.wrapping_neg()) >> (usize::BITS - 1)) as u8) ^ 1
+    core::hint::black_box((((diff | diff.wrapping_neg()) >> (usize::BITS - 1)) as u8) ^ 1)
 }
 
 #[inline(always)]

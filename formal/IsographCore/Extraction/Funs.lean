@@ -291,7 +291,8 @@ def codec.ct_is_zero_u8 (value : Std.U8) : RustM Std.U8 := do
   let i1 ← lift (value1 ||| i)
   let i2 ← i1 >>> 31#i32
   let i3 ← lift (UScalar.cast .U8 i2)
-  ok (i3 ^^^ 1#u8)
+  let i4 ← lift (i3 ^^^ 1#u8)
+  core.hint.black_box i4
 
 /-- [isograph::codec::select_u8]:
     Source: 'src/decode_ct.rs', lines 74:0-77:1 -/
