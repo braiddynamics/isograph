@@ -9,6 +9,7 @@ Usage:
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import matplotlib
@@ -17,7 +18,32 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+RESULTS_DIR = REPO_ROOT / "experiments" / "results"
 OUT_DIR = Path(__file__).resolve().parents[1] / "figures"
+
+
+def load_v08_data() -> tuple[dict, dict]:
+    """Load locked v0.8 sizing and baseline JSON artifacts."""
+    sizing = json.loads((RESULTS_DIR / "sizing.json").read_text(encoding="utf-8"))["data"]
+    baselines = json.loads((RESULTS_DIR / "baselines.json").read_text(encoding="utf-8"))["data"]
+    return sizing, baselines
+
+
+def get_locked_presets(sizing: dict) -> dict[str, dict]:
+    eph = next(c for c in sizing["ephemeral_top_candidates"] if c["label"] == "Ephemeral-T48-RS44-k112")
+    sta = next(c for c in sizing["static_top_candidates"] if c["label"] == "Static-T128-RS56-k112")
+    s256 = sizing["static256_audit"]
+    return {"ephemeral": eph, "static": sta, "static256": s256}
+
+
+def get_security_matched_baselines(baselines: dict) -> dict[str, dict]:
+    sec = baselines["dual_lpn"]["security_matched_baselines"]
+    return {
+        "ephemeral": next(b for b in sec if "Ephemeral-T48-RS44-k112" in b["name"]),
+        "static": next(b for b in sec if "Static-T128-RS56-k112" in b["name"]),
+        "static256": next(b for b in sec if "Static256-RS60x2-k196" in b["name"]),
+    }
 
 # Colorblind-safe Okabe-Ito palette
 PALETTE = {
@@ -55,11 +81,11 @@ def configure_rc() -> None:
     )
 
 
-def make_fig1_size_frontier(out_path: Path) -> None:
-    """Figure 1: Log-log scatter of Public Key (KiB) vs. Ciphertext (KiB)."""
-    fig, (ax, ax5) = plt.subplots(2, 1, figsize=(7.0, 8.5), height_ratios=(1.2, 1))
+def make_fig1_size_frontier(out_path: Path, presets: dict[str, dict], sec_baselines: dict[str, dict]) -> None:
+    """Figure 1: Log-log scatter of Public Key vs. Ciphertext (v0.8 vs. security-/codec-matched Dual-LPN)."""
+    fig, (ax, ax5) = plt.subplots(2, 1, figsize=(7.0, 8.6), height_ratios=(1.22, 1))
 
-    # Structured / lattice reference schemes (README.md lines 19-22)
+    # Structured / lattice reference schemes
     structured = [
         ("ML-KEM-512\n(Module-LWE)", 0.78, 0.75, (10, -12), "left"),
         ("HQC-128\n(Quasi-cyclic code)", 2.19, 4.33, (10, -6), "left"),
@@ -67,17 +93,29 @@ def make_fig1_size_frontier(out_path: Path) -> None:
         ("Classic McEliece 348864\n(Binary Goppa code)", 255.00, 0.09, (-10, 8), "right"),
     ]
 
-    # Unstructured binary schemes (locked v0.7 sizes)
-    dual_lpn = ("Dual-LPN (square, 2-overlap)", 3022.0, 1511.0)
-    iso_eph = ("Isograph Ephemeral", 597.47, 19.89)
-    iso_sta = ("Isograph Static KEM", 671.61, 22.06)
+    # Locked v0.8 presets and security-/codec-matched square 2-overlap Dual-LPN baselines
+    eph = presets["ephemeral"]
+    sta = presets["static"]
+    s256 = presets["static256"]
+    b_eph = sec_baselines["ephemeral"]
+    b_sta = sec_baselines["static"]
+    b_256 = sec_baselines["static256"]
+
+    iso_eph = ("Isograph Ephemeral", eph["wires"]["pk_kib"], eph["wires"]["ct_kib"])
+    iso_sta = ("Isograph Static", sta["wires"]["pk_kib"], sta["wires"]["ct_kib"])
+    dl_eph = ("Dual-LPN (Ephemeral-matched)", b_eph["pk_kib"], b_eph["ct_kib"])
+    dl_sta = ("Dual-LPN (Static-matched)", b_sta["pk_kib"], b_sta["ct_kib"])
+
+    r_eph = b_eph["reduction_ratios_vs_isograph"]
+    r_sta = b_sta["reduction_ratios_vs_isograph"]
+    r_256 = b_256["reduction_ratios_vs_isograph"]
 
     # Subtle constant-(PK + CT) reference contours placed away from data labels
     pk_grid = np.logspace(-0.4, 4.1, 500)
     contour_specs = [
         (10, 1.9, 1.14, "bottom"),
         (100, 4.8, 1.12, "bottom"),
-        (1000, 195.0, 0.82, "top"),
+        (1000, 185.0, 0.80, "top"),
     ]
     for total_kib, lbl_x, y_mult, va_mode in contour_specs:
         ct_grid = total_kib - pk_grid
@@ -126,27 +164,39 @@ def make_fig1_size_frontier(out_path: Path) -> None:
             va="center",
         )
 
-    # Plot Dual-LPN baseline
+    # Plot security- and codec-matched Dual-LPN baselines
     ax.scatter(
-        [dual_lpn[1]],
-        [dual_lpn[2]],
+        [dl_eph[1], dl_sta[1]],
+        [dl_eph[2], dl_sta[2]],
         marker="^",
         s=76,
         facecolor=PALETTE["orange"],
         edgecolor=PALETTE["dark"],
         linewidth=0.9,
         zorder=5,
-        label="Unstructured Binary LPN Baseline",
+        label="Matched Dual-LPN (sq., 2-overlap)",
     )
     ax.annotate(
-        "Dual-LPN (square, 2-overlap)\n3,022 KiB PK / 1,511 KiB CT",
-        xy=(dual_lpn[1], dual_lpn[2]),
-        xytext=(-14, 2),
-        textcoords="offset points",
-        fontsize=8.1,
+        f"Dual-LPN (Ephemeral-matched)\n{dl_eph[1]:,.1f} KiB PK / {dl_eph[2]:,.1f} KiB CT",
+        xy=(dl_eph[1], dl_eph[2]),
+        xytext=(3100.0, 360.0),
+        textcoords="data",
+        fontsize=7.6,
         color=PALETTE["dark"],
-        ha="right",
+        ha="left",
         va="center",
+        arrowprops=dict(arrowstyle="-", color="#777777", lw=0.75),
+    )
+    ax.annotate(
+        f"Dual-LPN (Static-matched)\n{dl_sta[1]:,.1f} KiB PK / {dl_sta[2]:,.1f} KiB CT",
+        xy=(dl_sta[1], dl_sta[2]),
+        xytext=(3100.0, 2200.0),
+        textcoords="data",
+        fontsize=7.6,
+        color=PALETTE["dark"],
+        ha="left",
+        va="center",
+        arrowprops=dict(arrowstyle="-", color="#777777", lw=0.75),
     )
 
     # Plot Isograph presets
@@ -163,68 +213,80 @@ def make_fig1_size_frontier(out_path: Path) -> None:
     ax.scatter(
         [], [], marker="o", s=72, facecolor=PALETTE["vermilion"],
         edgecolor=PALETTE["dark"], linewidth=1.0,
-        label="Isograph Ephemeral (DFR < $2^{-40}$)",
+        label=r"Isograph Ephemeral ($\mathrm{DFR} < 2^{-48.34}$)",
     )
     ax.scatter(
         [], [], marker="o", s=72, facecolor=PALETTE["green"],
         edgecolor=PALETTE["dark"], linewidth=1.0,
-        label="Isograph Static KEM (DFR < $2^{-64}$)",
+        label=r"Isograph Static ($\mathrm{DFR} < 2^{-128.33}$)",
     )
 
-    # Place Isograph Ephemeral centered below its marker, well inside right border
     ax.annotate(
-        "Isograph Ephemeral\n(597.5 KiB PK, 19.9 KiB CT)",
+        f"Isograph Ephemeral\n({iso_eph[1]:.1f} KiB PK, {iso_eph[2]:.1f} KiB CT)",
         xy=(iso_eph[1], iso_eph[2]),
-        xytext=(6, -28),
-        textcoords="offset points",
-        fontsize=8.2,
+        xytext=(240.0, 3.6),
+        textcoords="data",
+        fontsize=7.8,
         fontweight="bold",
         color=PALETTE["vermilion"],
         ha="center",
         va="top",
-        arrowprops=dict(arrowstyle="-", color=PALETTE["vermilion"], lw=0.8),
+        arrowprops=dict(arrowstyle="-", color=PALETTE["vermilion"], lw=0.85),
     )
-    # Place Isograph Static KEM cleanly above-left in open space
     ax.annotate(
-        "Isograph Static KEM\n(671.6 KiB PK, 22.1 KiB CT)",
+        f"Isograph Static\n({iso_sta[1]:.1f} KiB PK, {iso_sta[2]:.1f} KiB CT)",
         xy=(iso_sta[1], iso_sta[2]),
-        xytext=(-22, 26),
-        textcoords="offset points",
-        fontsize=8.2,
+        xytext=(3100.0, 38.0),
+        textcoords="data",
+        fontsize=7.8,
         fontweight="bold",
         color=PALETTE["green"],
-        ha="right",
-        va="bottom",
-        arrowprops=dict(arrowstyle="-", color=PALETTE["green"], lw=0.8),
+        ha="left",
+        va="center",
+        arrowprops=dict(arrowstyle="-", color=PALETTE["green"], lw=0.85),
     )
 
-    # Reduction arrow from Dual-LPN to Isograph Ephemeral
+    # Reduction arrows from matched Dual-LPN baselines to Isograph presets
     ax.annotate(
         "",
-        xy=(iso_eph[1] * 1.07, iso_eph[2] * 1.15),
-        xytext=(dual_lpn[1] * 0.94, dual_lpn[2] * 0.84),
+        xy=(iso_eph[1] * 1.06, iso_eph[2] * 1.20),
+        xytext=(dl_eph[1] * 0.94, dl_eph[2] * 0.80),
         arrowprops=dict(
-            arrowstyle="->,head_width=0.28,head_length=0.45",
+            arrowstyle="->,head_width=0.24,head_length=0.38",
             color=PALETTE["vermilion"],
-            lw=1.35,
+            lw=1.15,
             ls="--",
             connectionstyle="arc3,rad=0.12",
         ),
         zorder=3,
     )
+    ax.annotate(
+        "",
+        xy=(iso_sta[1] * 1.08, iso_sta[2] * 1.18),
+        xytext=(dl_sta[1] * 0.98, dl_sta[2] * 0.82),
+        arrowprops=dict(
+            arrowstyle="->,head_width=0.24,head_length=0.38",
+            color=PALETTE["green"],
+            lw=1.15,
+            ls="--",
+            connectionstyle="arc3,rad=-0.10",
+        ),
+        zorder=3,
+    )
     ax.text(
-        2550.0,
-        175.0,
-        "5.1x smaller PK\n76x smaller CT",
-        fontsize=8.2,
+        8500.0,
+        0.24,
+        f"Ephemeral: {r_eph['square_pk_ratio']:.2f}x PK / {r_eph['square_ct_ratio']:.2f}x CT\n"
+        f"Static: {r_sta['square_pk_ratio']:.2f}x PK / {r_sta['square_ct_ratio']:.2f}x CT",
+        fontsize=7.5,
         fontweight="bold",
-        color=PALETTE["vermilion"],
+        color=PALETTE["dark"],
         ha="center",
         va="center",
         bbox=dict(
-            boxstyle="round,pad=0.25",
-            facecolor="#FFF8F4",
-            edgecolor=PALETTE["vermilion"],
+            boxstyle="round,pad=0.30",
+            facecolor="#FFFDF8",
+            edgecolor="#999999",
             linewidth=0.8,
         ),
         zorder=7,
@@ -232,44 +294,53 @@ def make_fig1_size_frontier(out_path: Path) -> None:
 
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlim(0.45, 9200.0)
-    ax.set_ylim(0.045, 4200.0)
+    ax.set_xlim(0.45, 280000.0)
+    ax.set_ylim(0.045, 11000.0)
     ax.set_xlabel("Serialized Public Key Size (KiB)")
     ax.set_ylabel("Serialized Ciphertext Size (KiB)")
-    ax.set_title("Category-1 (128-Bit Classical) Key and Ciphertext Footprint", pad=10)
+    ax.set_title("Category-1 (128-Bit Classical) Key and Ciphertext Footprint (v0.8)", pad=10)
     ax.grid(True, which="major", linestyle="-")
     ax.grid(True, which="minor", linestyle=":", alpha=0.18)
-    ax.legend(loc="upper left", frameon=True, framealpha=0.95, edgecolor="#CCCCCC")
+    ax.legend(loc="upper left", frameon=True, framealpha=0.95, edgecolor="#CCCCCC", fontsize=7.3)
+
+    s256_pk_mib = s256["wires"]["pk_bytes"] / (1 << 20)
+    s256_ct_kib = s256["wires"]["ct_kib"]
+    b256_pk_mib = b_256["pk_bytes"] / (1 << 20)
+    b256_ct_kib = b_256["ct_kib"]
 
     category5 = [
         ("Classic McEliece 8192128 (pc)\n1.29 MiB PK, 240 B CT",
          1_357_824, 240, "s", PALETTE["blue"], (10, 1)),
-        ("Isograph Static256\n3.71 MiB PK, 108.1 KiB CT",
-         3_887_449, 110_683, "o", PALETTE["green"], (10, -8)),
-        ("Square 2-overlap Dual-LPN\n14.77 MiB PK, 7.38 MiB CT",
-         15_485_493, 7_743_211, "^", PALETTE["orange"], (-10, 8)),
+        (f"Isograph Static256\n{s256_pk_mib:.2f} MiB PK, {s256_ct_kib:.1f} KiB CT",
+         s256["wires"]["pk_bytes"], s256["wires"]["ct_bytes"], "o", PALETTE["green"], (10, -8)),
+        (f"Dual-LPN (Static256-matched)\n{b256_pk_mib:.2f} MiB PK, {b256_ct_kib:,.1f} KiB CT",
+         b_256["pk_bytes"], b_256["ct_bytes"], "^", PALETTE["orange"], (-10, 8)),
     ]
     for label, pk_bytes, ct_bytes, marker, color, offset in category5:
         point = (pk_bytes / (1 << 20), ct_bytes / 1024)
-        ax5.scatter(*point, marker=marker, s=52, color=color, edgecolor=PALETTE["dark"], zorder=3)
+        ax5.scatter(*point, marker=marker, s=56, color=color, edgecolor=PALETTE["dark"], zorder=3)
         ax5.annotate(
             label, point, xytext=offset, textcoords="offset points",
             ha="left" if offset[0] > 0 else "right", va="center",
             fontsize=8.1, color=color if marker == "o" else PALETTE["dark"],
         )
 
-    static256 = (3_887_449 / (1 << 20), 110_683 / 1024)
-    dual_lpn = (15_485_493 / (1 << 20), 7_743_211 / 1024)
+    static256_pt = (s256_pk_mib, s256_ct_kib)
+    dual_lpn_pt = (b256_pk_mib, b256_ct_kib)
     ax5.annotate(
-        "", xy=static256, xytext=dual_lpn,
-        arrowprops=dict(arrowstyle="->", linestyle="--", color=PALETTE["grey"]),
+        "", xy=static256_pt, xytext=dual_lpn_pt,
+        arrowprops=dict(arrowstyle="->", linestyle="--", color=PALETTE["grey"], lw=1.2),
     )
-    ax5.text(7.0, 185, "4.0x smaller PK\n70x smaller CT", fontsize=8.2, color=PALETTE["dark"])
+    ax5.text(
+        6.8, 220,
+        f"{r_256['square_pk_ratio']:.2f}x smaller PK\n{r_256['square_ct_ratio']:.2f}x smaller CT",
+        fontsize=8.1, fontweight="bold", color=PALETTE["dark"],
+    )
     ax5.set(xscale="log", yscale="log", xlim=(0.95, 21), ylim=(0.13, 45_000))
     ax5.set_xticks([1, 2, 4, 8, 16], ["1", "2", "4", "8", "16"])
     ax5.set_xlabel("Serialized Public Key Size (MiB)")
     ax5.set_ylabel("Serialized Ciphertext Size (KiB)")
-    ax5.set_title("Category-5 (256-Bit Classical) Key and Ciphertext Footprint", pad=12)
+    ax5.set_title("Category-5 (256-Bit Classical) Key and Ciphertext Footprint (v0.8)", pad=12)
     ax5.grid(True, which="major")
     fig.subplots_adjust(top=0.92, hspace=0.38)
     fig.savefig(out_path, format="pdf", bbox_inches="tight", pad_inches=0.25)
@@ -450,24 +521,48 @@ def make_xor_sat_scaling(out_path: Path) -> None:
     plt.close(fig)
 
 
-def make_fig3_security_comparison(out_path: Path) -> None:
-    """Figure 3: Grouped horizontal bar chart (v0.7 CryptographicEstimators 2.1.1 bit=0 vs. bit=1)."""
+def make_fig3_security_comparison(out_path: Path, presets: dict[str, dict]) -> None:
+    """Figure 3: Grouped horizontal bar chart (v0.8 CryptographicEstimators 2.1.1 bit=0 vs. bit=1)."""
     fig, ax = plt.subplots(figsize=(7.8, 6.0))
+
+    eph = presets["ephemeral"]
+    sta = presets["static"]
+    s256 = presets["static256"]
 
     categories = [
         "Dual Key Recovery (Static256)",
         "Dual Key Recovery (Static)",
         "Dual Key Recovery (Ephemeral)",
-        "2-Core Peeling + ISD (Static256)",
-        "2-Core Peeling + ISD (Static)",
-        "2-Core Peeling + ISD (Ephemeral)",
+        "2-Core Peeling Mode A (Static256)",
+        "2-Core Peeling Mode A (Static)",
+        "2-Core Peeling Mode A (Ephemeral)",
         "Ciphertext ISD (Static256)",
         "Ciphertext ISD (Static)",
         "Ciphertext ISD (Ephemeral)",
     ]
-    # Verified v0.7 values from experiments/fixed_weight_sizing_results.json
-    bit0_vals = np.array([385.97, 194.62, 194.55, 316.80, 164.25, 164.20, 293.86, 146.43, 128.28])
-    bit1_vals = np.array([405.73, 212.08, 211.87, 331.89, 176.23, 176.24, 313.62, 163.89, 145.59])
+    # Pulled directly from experiments/results/sizing.json (v0.8)
+    bit0_vals = np.array([
+        s256["classical"]["dual_bit0"],
+        sta["classical"]["dual_bit0"],
+        eph["classical"]["dual_bit0"],
+        s256["peeling"]["mode_A_multi_target"]["sdest_bit0_best"]["bit0_total"],
+        sta["peeling"]["mode_A_multi_target"]["sdest_bit0_best"]["bit0_total"],
+        eph["peeling"]["mode_A_multi_target"]["sdest_bit0_best"]["bit0_total"],
+        s256["classical"]["ct_bit0"],
+        sta["classical"]["ct_bit0"],
+        eph["classical"]["ct_bit0"],
+    ])
+    bit1_vals = np.array([
+        s256["classical"]["dual_bit1"],
+        sta["classical"]["dual_bit1"],
+        eph["classical"]["dual_bit1"],
+        s256["peeling"]["mode_A_multi_target"]["sdest_bit1_best"]["bit1_total"],
+        sta["peeling"]["mode_A_multi_target"]["sdest_bit1_best"]["bit1_total"],
+        eph["peeling"]["mode_A_multi_target"]["sdest_bit1_best"]["bit1_total"],
+        s256["classical"]["ct_bit1"],
+        sta["classical"]["ct_bit1"],
+        eph["classical"]["ct_bit1"],
+    ])
 
     y = np.arange(len(categories))
     height = 0.35
@@ -531,13 +626,14 @@ def make_fig3_security_comparison(out_path: Path) -> None:
     ax.set_xlim(0, 485)
     ax.set_ylim(-0.65, len(categories) + 0.25)
     ax.set_xlabel(r"Classical Work Factor ($\log_2$ operations)")
-    ax.set_title(
-        "v0.7 Classical Work Factors: CryptographicEstimators 2.1.1 (bit=0 vs. bit=1)",
-        pad=38,
+    fig.suptitle(
+        "v0.8 Classical Work Factors: CryptographicEstimators 2.1.1 (bit=0 vs. bit=1)",
+        y=0.97,
+        fontsize=10.5,
     )
     ax.grid(True, axis="x", linestyle="-")
     ax.legend(
-        bbox_to_anchor=(0.5, 1.01),
+        bbox_to_anchor=(0.5, 1.02),
         loc="lower center",
         ncol=1,
         frameon=True,
@@ -545,6 +641,7 @@ def make_fig3_security_comparison(out_path: Path) -> None:
         edgecolor="#CCCCCC",
         fontsize=8.1,
     )
+    fig.subplots_adjust(top=0.80)
 
     fig.savefig(out_path, format="pdf", bbox_inches="tight", pad_inches=0.22)
     plt.close(fig)
@@ -553,11 +650,14 @@ def make_fig3_security_comparison(out_path: Path) -> None:
 def main() -> None:
     configure_rc()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    sizing, baselines = load_v08_data()
+    presets = get_locked_presets(sizing)
+    sec_baselines = get_security_matched_baselines(baselines)
     targets = [
-        ("fig1_size_frontier.pdf", make_fig1_size_frontier),
+        ("fig1_size_frontier.pdf", lambda p: make_fig1_size_frontier(p, presets, sec_baselines)),
         ("fig_kikuchi_localization.pdf", make_kikuchi_localization),
         ("fig_xor_sat_scaling.pdf", make_xor_sat_scaling),
-        ("fig3_security_comparison.pdf", make_fig3_security_comparison),
+        ("fig3_security_comparison.pdf", lambda p: make_fig3_security_comparison(p, presets)),
     ]
     for filename, builder in targets:
         path = OUT_DIR / filename

@@ -121,7 +121,7 @@
 
 \usepackage{graphicx}
 \setkeys{Gin}{width=0.96\linewidth,height=0.45\textheight,keepaspectratio}
-\setlength{\emergencystretch}{1.5em}
+\setlength{\emergencystretch}{3em}
 \usepackage{etoolbox}
 \makeatletter
 \patchcmd{\l@section}{\addvspace{1.0em \@plus\p@}}{\addvspace{0.22em \@plus\p@}}{}{}
@@ -198,14 +198,14 @@ algebraic rings or error-correcting codes. Unstructured binary
 constructions based on Learning Parity with Noise (LPN) avoid algebraic
 structure, yet require multi-megabyte keys. This paper introduces
 Isograph, a binary public-key encryption method built from sparse
-biregular graphs. Its graph-based trapdoor avoids the algebraic
-structures exploited by attacks specific to ring- and code-based
-designs, while the method yields smaller keys and encrypted messages
-than the reference binary design. At NIST's Category-1 (128-bit
-classical) target, Ephemeral decrypts in 1.83 ms while reducing key size
-by 80\% and encrypted message size by 98.7\% relative to Dual-LPN. At
-NIST's Category-5 (256-bit classical) target, Static256 reduces those
-sizes by 75\% and 98.6\%.
+biregular graphs. Its graph-based trapdoor avoids structural features
+exploited by attacks specific to ring- and code-based designs, while the
+method yields smaller keys and encrypted messages than the reference
+binary design. At NIST's Category-1 (128-bit classical) target,
+Ephemeral decapsulates in 4.18 ms (cached) while reducing key size by
+1.8x and encrypted message size by 27x relative to Dual-LPN. At NIST's
+Category-5 (256-bit classical) target, Static256 reduces those sizes by
+3.2x and 56x.
 \end{abstract}
 
 {
@@ -255,20 +255,25 @@ Applebaum, Barak, and Wigderson (\citeproc{ref-applebaum2010}{Applebaum
 et al. 2010}), demonstrate that sparse parity checks planted inside
 random-looking binary incidence matrices suffice in principle for
 public-key encryption. When instantiated in unstructured Dual-LPN form
-at a 128-bit classical security target, however, dense matrix overlaps
-force multi-megabyte public keys and ciphertexts: a square two-overlap
-Dual-LPN baseline matched to the marginal bit-error regime studied here
-requires approximately \(3{,}022\text{ KiB}\) of public key and
-\(1{,}511\text{ KiB}\) of ciphertext (and \(26.23\text{ MiB}\) of public
-key in an asymmetric layout). Meanwhile, recent nonlinear local-PRG
-lifts (\citeproc{ref-bogdanov2023}{Bogdanov et al. 2023}) and
-expander-based noisy \(k\)-XOR analyses
-(\citeproc{ref-blasiok2026}{Błasiok et al. 2026}) underscore that sparse
-combinatorial structure must be engineered against spectral,
-cycle-counting, linear-programming, and Kikuchi hierarchy distinguishers
-(\citeproc{ref-wein2019kikuchi}{Wein et al. 2019};
-\citeproc{ref-schmidhuber2025quartic}{Schmidhuber et al. 2025};
-\citeproc{ref-schmidhuber2026sharp}{Schmidhuber and Hastings 2026}).
+matched to the same outer codec, decoding failure target, and
+\texttt{SDEstimator} \texttt{bit=0} security level studied here,
+however, dense matrix overlaps force multi-megabyte public keys and
+ciphertexts: security- and codec-matched square two-overlap Dual-LPN
+baselines require \(1{,}211.11\text{ KiB}\) PK / \(605.71\text{ KiB}\)
+CT (matched to Ephemeral), \(1{,}951.54\text{ KiB}\) PK /
+\(975.98\text{ KiB}\) CT (matched to Static), and
+\(12{,}040.78\text{ KiB}\) PK / \(6{,}020.84\text{ KiB}\) CT (matched to
+Static256; \(10.96\text{--}182.07\text{ MiB}\) PK in asymmetric
+layouts). Meanwhile, recent nonlinear local-PRG lifts
+(\citeproc{ref-bogdanov2023}{Bogdanov et al. 2023}) and expander-based
+noisy \(k\)-XOR analyses (\citeproc{ref-blasiok2026}{Błasiok et al.
+2026}) underscore that sparse combinatorial structure must be engineered
+against spectral, cycle-counting, linear-programming, and Kikuchi
+hierarchy distinguishers (\citeproc{ref-wein2019kikuchi}{Wein et al.
+2019}; \citeproc{ref-schmidhuber2025quartic}{Schmidhuber et al. 2025};
+\citeproc{ref-schmidhuber2026sharp}{Schmidhuber and Hastings 2026}). All
+source code, experiments, known-answer vectors, and formal proofs are
+publicly available at \url{https://github.com/braiddynamics/isograph}.
 
 \subsection{Overview of the Isograph Construction and
 Verification}\label{overview-of-the-isograph-construction-and-verification}
@@ -281,16 +286,17 @@ constructed purely over \(\mathbb{F}_2\). Its public graph matrix
 \(V \in \mathbb{F}_2^{L \times m}\) consists of \(L\) row-disjoint
 parity checks of weight \(k\), where each check corresponds to a
 connected, non-bipartite cubic host graph repaired to girth \(8\) prior
-to Poisson-matched double-edge compensation so that every participating
-column of \(H\) has degree \(2\) within the block and cancels modulo
-\(2\) (\(VH = 0\)). Message injection is factored through a 32-byte
-SHAKE-256 seed expanding to a variable-parity sparse matrix
-\(R_1 \in \mathbb{F}_2^{m \times 2L}\) with per-row weight
-\(d_1 \in \{15, 16\}\) (eliminating the deterministic even-weight kernel
-vector \(\mathbf{1}_{2L}\) of fixed even-weight expanders and raising
-\(M = V R_1\) density to \(\sim 27\text{--}35\%\)) and an affine
-solution \(\tilde{P} \in \mathbb{F}_2^{2L \times d_{\mathrm{msg}}}\)
-satisfying \(V R_1 \tilde{P} = G_{\mathrm{ECC}}\), where
+to Poisson-matched double-edge (\(C_4\)) and triangle (\(C_6\))
+compensation so that every participating column of \(H\) has degree
+\(2\) within the block and cancels modulo \(2\) (\(VH = 0\)). Message
+injection is factored through a 32-byte SHAKE-256 seed expanding to a
+variable-parity sparse matrix \(R_1 \in \mathbb{F}_2^{m \times 2L}\)
+with per-row weight \(d_1 \in \{15, 16\}\) (eliminating the
+deterministic even-weight kernel vector \(\mathbf{1}_{2L}\) of fixed
+even-weight expanders and raising \(M = V R_1\) density to
+\(\sim 27\text{--}36\%\)) and an affine solution
+\(\tilde{P} \in \mathbb{F}_2^{2L \times d_{\mathrm{msg}}}\) satisfying
+\(V R_1 \tilde{P} = G_{\mathrm{ECC}}\), where
 \(G_{\mathrm{ECC}} \in \mathbb{F}_2^{L \times d_{\mathrm{msg}}}\) is the
 binary generator matrix. The 128-bit presets use one concatenated
 \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}(n_{\mathrm{out}},22)\) block, while
@@ -314,21 +320,27 @@ Four verification components support the construction.
   (Section~\ref{sec:prelims} and Section~\ref{sec:construction}).} We
   prove that any single-projection parity decoder over \(\mathbb{F}_2\)
   faces an unconditional \(m = \Omega(\lambda^2)\) scaling lower bound
-  within standard linear-ISD and piling-up constraints, evaluate four
-  alternative constructions (\(\mathbb{F}_{256}\) weighted covers,
+  within standard linear-ISD and piling-up constraints, derive security-
+  and codec-matched square and asymmetric Dual-LPN baselines, evaluate
+  four alternative constructions (\(\mathbb{F}_{256}\) weighted covers,
   nonlinear polynomial lifts, iterative sub-dual LDPC codes, and
-  \(\mathbb{Z}_{257}\) triple-covers), and specify three frozen v0.7
+  \(\mathbb{Z}_{257}\) triple-covers), and specify three frozen v0.8
   presets with constant-weight ciphertext noise: Ephemeral
-  (\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-40}\)), Static
-  (\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-64}\)), and Static256
-  (\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-128}\), Category 5 / Tier B).
-  They use fixed-length Elias-Fano combinadic serialization, with
+  (\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-48.34}\)), Static
+  (\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-128.33}\), meeting the standard
+  static IND-CCA2 target), and Static256
+  (\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-128.13}\), Category 5 / Tier
+  B). They use fixed-length Elias-Fano combinadic serialization, with
   public-key wire versions 1 and 2 and version 1 secret-key formats.
-  Frozen known-answer vectors cover all three presets. Relative to the
-  square unstructured Dual-LPN baseline, \texttt{Preset::Ephemeral}
-  reduces public-key size by \(5.1\times\) (\(597.47\text{ KiB}\)) and
-  ciphertext size by \(76\times\) (\(19.89\text{ KiB}\)), as illustrated
-  in Fig.~\ref{fig:size-frontier} and summarized in
+  Frozen known-answer vectors cover all three presets. Relative to
+  security- and codec-matched square two-overlap Dual-LPN baselines,
+  Isograph reduces public-key size by \(1.77\times\)
+  (\texttt{Ephemeral}, \(685.78\text{ KiB}\)), \(2.18\times\)
+  (\texttt{Static}, \(894.31\text{ KiB}\)), and \(3.17\times\)
+  (\texttt{Static256}, \(3.71\text{ MiB}\)) and ciphertext size by
+  \(26.75\times\) (\(22.65\text{ KiB}\)), \(33.86\times\)
+  (\(28.82\text{ KiB}\)), and \(55.70\times\) (\(108.09\text{ KiB}\)),
+  as illustrated in Fig.~\ref{fig:size-frontier} and summarized in
   Table~\ref{tbl:cat1-comparison}.
 \item
   \textbf{Machine-Checked Deterministic Proofs in Lean 4 + Mathlib and
@@ -343,18 +355,24 @@ Four verification components support the construction.
   library spans \textbf{8 modules} (\texttt{GraphKernel},
   \texttt{Projection}, \texttt{ScalingWall}, \texttt{WireCodec},
   \texttt{FieldCT}, \texttt{RMCodec}, \texttt{RSDecoder}, and
-  \texttt{FixedWeight}) totaling \textbf{627 audited theorems and
-  lemmas} covering host left kernels, mask cancellation, Bernoulli
-  piling-up and tilted fixed-weight DFR bounds, ciphertext spreadness,
-  \(\Omega(\lambda^2)\) scaling walls, combinadic/Elias-Fano
-  bijectivity, \(\mathbb{F}_{64}\) constant-time arithmetic,
-  \(\mathrm{RM}(1,5)\) Walsh decoding, concrete
+  \texttt{FixedWeight}) totaling \textbf{235 human-written theorems and
+  lemmas} (\texttt{111} public, \texttt{124} private; \texttt{826}
+  audited kernel declarations) covering host left kernels, mask
+  cancellation, Bernoulli piling-up and tilted fixed-weight DFR bounds,
+  ciphertext spreadness, \(\Omega(\lambda^2)\) scaling walls,
+  combinadic/Elias-Fano bijectivity, \(\mathbb{F}_{64}\) constant-time
+  arithmetic, \(\mathrm{RM}(1,5)\) Walsh decoding, concrete
   Berlekamp-Massey/Chien/Forney RS decoding, and constant-time Floyd
   fixed-weight sampling. Complementing this mathematical layer,
-  \texttt{IsographCore} mechanically extracts \textbf{18 pure Rust
-  functions} via Cryspen \texttt{hax} and proves \textbf{443
-  verification theorems across 15 modules (600 declarations)} linking
-  the Rust implementation directly to its formal specifications.
+  \texttt{IsographCore} mechanically extracts \textbf{22 pure Rust
+  functions} via Cryspen \texttt{hax} and proves \textbf{94
+  human-written verification theorems} (\texttt{44} public, \texttt{50}
+  private; \texttt{768} audited kernel declarations across \texttt{17}
+  modules including \texttt{RMRange} and \texttt{RMWalsh}) establishing
+  \texttt{20} full functional equivalences (including
+  \texttt{fwht32\_equiv}), \texttt{1} partial loop specification
+  (\texttt{rm\_decode}), and \texttt{1} panic-freedom proof
+  (\texttt{rm\_masks}/\texttt{RM\_MASKS}).
 \item
   \textbf{Security Reductions, Estimator Cross-Checks, and Cryptanalysis
   (Section~\ref{sec:security} and Section~\ref{sec:cryptanalysis}).} We
@@ -363,49 +381,55 @@ Four verification components support the construction.
   3-Sparse LPN, prove tight IND-CPA and ROM \(\mathrm{FO}^{\not\perp}\)
   IND-CCA2 reductions (\citeproc{ref-hofheinz2017}{Hofheinz et al.
   2017}) with exact spreadness \(\binom{m}{w_{\mathrm{ct}}}^{-1}\), and
-  cross-check all three v0.7 presets with CryptographicEstimators 2.1.1
+  cross-check all three v0.8 presets with CryptographicEstimators 2.1.1
   (\citeproc{ref-esser2023estimators}{Esser et al. 2023}), confirming
-  classical ciphertext-ISD work factors of \texttt{145.59},
-  \texttt{163.89}, and \texttt{313.62} \(\log_2\) bit operations under
-  \texttt{Stern} (\texttt{bit\_complexities=1}) and fixed-ciphertext
-  sparse Gaussian elimination work factors of \texttt{149.81},
-  \texttt{168.83}, and \texttt{320.66} bits (\(\ge 320.66\) bits for
-  Static256 Category 5 / Tier B), while bumping Ephemeral to \(k = 100\)
-  ensures even tightened non-commuting Kikuchi clears \texttt{129.57}
-  classical / \texttt{64.78} quadratic quantum bits. We complement
-  analytical sizing with a v0.7 50-key structural distinguisher battery,
-  variable-parity \(M = V R_1\) density/kernel audits, full-graph
-  Hashimoto spectra, column-permutation KS diagnostics, exact
-  small-\(n\) \(K_3^{\mathrm{bal}}\), \(K_2^{\mathrm{bal}}\), and
-  \(M_2^{(3)}\) Kikuchi spectral experiments, and sub-Gilbert-Varshamov
-  CryptoMiniSat 5.18.1 (\citeproc{ref-soos2009cryptominisat}{Soos et al.
-  2009}) XOR-SAT scaling ladders and rank-clean paired \((H, T)\)
-  ablations.
+  classical ciphertext-ISD work factors of \texttt{154.02},
+  \texttt{169.28}, and \texttt{313.62} \(\log_2\) bit operations under
+  \texttt{Stern} (\texttt{bit\_complexities=1}; \texttt{136.52},
+  \texttt{151.43}, and \texttt{293.86} at \texttt{bit\_complexities=0}),
+  sparse-\(H\)-aware ISD and fixed-ciphertext sparse Gaussian
+  elimination work factors of \texttt{158.46}, \texttt{174.04}, and
+  \texttt{320.66} bits, and separated Mode A (multi-target) vs.~Mode B
+  (single-target) 2-core peeling sweeps. With \(k = 112\) on both
+  Category-1 presets, even tightened non-commuting Kikuchi
+  (\(\ell^\star - 1 = 11\)) clears \texttt{143.59} / \texttt{147.07}
+  classical (\texttt{71.79} / \texttt{73.53} quadratic quantum) bits,
+  and \(\ell^\star - 2 = 10\) clears \texttt{65.63} / \texttt{67.19}
+  quadratic quantum bits. We complement analytical sizing with a v0.8
+  50-key compiled-Rust structural audit, 10 vs.~10 global
+  \(C_4\)--\(C_{12}\) and Hashimoto distinguisher tests,
+  \((R_1, \tilde{P})\) factorization and biased \(M = V R_1\)
+  cryptanalysis, exact small-\(n\) \(K_3^{\mathrm{bal}}\),
+  \(K_2^{\mathrm{bal}}\), and \(M_2^{(3)}\) Kikuchi spectral
+  experiments, and sub-Gilbert-Varshamov CryptoMiniSat 5.18.1
+  (\citeproc{ref-soos2009cryptominisat}{Soos et al. 2009}) XOR-SAT
+  scaling ladders and paired \((H, T_{\mathrm{sparse}})\) /
+  \((H, R_1, \tilde{P})\) / \((H, T_{\mathrm{dense}})\) ablations.
 \item
-  \textbf{Compiled-Binary Side-Channel Verification, Rust Assurance
+  \textbf{Compiled-Binary Side-Channel Verification, 9-Layer Assurance
   Stack, and Transparent Open Problems (Section~\ref{sec:cryptanalysis},
   Section~\ref{sec:implementation}, and Section~\ref{sec:conclusion}).}
-  The native Rust crate enforces \texttt{\#!{[}forbid(unsafe\_code){]}},
-  passes \texttt{cargo-audit} (0 advisories across 36 dependencies),
-  Miri (0 UB across 13 targeted codec/wire/XOF/GF(2)/PKE tests),
-  5-target \texttt{cargo-fuzz} (\(\sim 22.45\text{M}+\) total executions
-  with 0 crashes including seeded \texttt{fuzz\_decrypt\_decaps} and
-  \texttt{fuzz\_codec\_decode}), and AWS Kani CBMC bounded model
-  checking (\texttt{17/17} MIR harnesses). Using Valgrind Memcheck
-  Timecop taint analysis on compiled \texttt{x86\_64-unknown-linux-gnu}
-  \texttt{-\/-release} binaries, we verify \textbf{48/48} online checks
-  with 0 errors from 0 contexts alongside \textbf{12/12} passing DudeCT
-  Welch \(t\)-tests (\(\max |t| \le 3.10 < 4.5\), including 2,000
-  samples/class on Static256) (\citeproc{ref-reparaz2017dudect}{Reparaz
-  et al. 2017}). Finally, we analyze the open cryptanalytic questions
-  surrounding \(\mathcal{D}_{\mathrm{pk}}\),
-  \((r_{\mathrm{seed}}, \tilde{P})\), and recent quartic quantum Kikuchi
+  The native Rust crate enforces \texttt{\#!{[}forbid(unsafe\_code){]}}
+  and passes a 9-layer automated assurance stack: \texttt{42/42} Rust
+  tests (40 unit + 1 KAT + 1 doctest), \texttt{80/80} Python unit tests
+  + \texttt{3/3} cross-language interop tests, \texttt{cargo-audit} (0
+  advisories across 36 dependencies), Miri (\texttt{18/18} tests, 0 UB),
+  AWS Kani CBMC bounded model checking (\texttt{17/17} MIR harnesses),
+  Valgrind Memcheck Timecop taint analysis (\texttt{-\/-self-test}
+  positive control + \texttt{48/48} online checks, \texttt{0} errors
+  from \texttt{0} contexts on compiled
+  \texttt{x86\_64-unknown-linux-gnu} \texttt{-\/-release} binaries),
+  single-core pinned (\texttt{taskset\ -c\ 0}) WSL DudeCT Welch
+  \(t\)-tests (\texttt{12/12} pass, \(\max |t| = 2.15 < 4.5\) with
+  shared scratch buffers) (\citeproc{ref-reparaz2017dudect}{Reparaz et
+  al. 2017}), 5-target \texttt{cargo-fuzz} (\texttt{26,563,115}
+  executions, \texttt{0} crashes), and offline Lean axiom auditing.
+  Finally, we analyze the open cryptanalytic questions surrounding
+  \(\mathcal{D}_{\mathrm{pk}}\), \((r_{\mathrm{seed}}, \tilde{P})\),
+  online ephemeral keygen isolation, and quartic quantum Kikuchi
   speedups (\citeproc{ref-schmidhuber2025quartic}{Schmidhuber et al.
   2025}; \citeproc{ref-schmidhuber2026sharp}{Schmidhuber and Hastings
-  2026}), computing exact re-sizing thresholds
-  (\(k \ge 196\text{--}208\), \(n \ge 92{,}800\text{--}105{,}600\))
-  required should quartic quantum scaling extend to planted
-  non-commuting covers.
+  2026}).
 \end{enumerate}
 
 \begin{longtable}[]{@{}
@@ -417,11 +441,14 @@ Four verification components support the construction.
   >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1140}}
   >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1842}}@{}}
 \caption{Serialized public-key and ciphertext sizes for Category-1 and
-Category-5 comparisons. Reference sizes are from the specifications
-(\citeproc{ref-nist-fips203}{National Institute of Standards and
-Technology 2024}; \citeproc{ref-hqc-spec-2025}{Aguilar Melchor et al.
-2025}; \citeproc{ref-frodokem-spec-2025}{Alkim et al. 2025};
-\citeproc{ref-mceliece-spec-2022}{Albrecht et al. 2022}). The Category-5
+Category-5 comparisons (v0.8). Reference sizes are from the
+specifications (\citeproc{ref-nist-fips203}{National Institute of
+Standards and Technology 2024}; \citeproc{ref-hqc-spec-2025}{Aguilar
+Melchor et al. 2025}; \citeproc{ref-frodokem-spec-2025}{Alkim et al.
+2025}; \citeproc{ref-mceliece-spec-2022}{Albrecht et al. 2022}).
+Dual-LPN baselines are security-matched (\protect\texttt{SDEstimator}
+\protect\texttt{bit=0}) and codec-/DFR-matched square two-overlap
+instances derived in Section~\ref{sec:dual-lpn}. The Category-5
 reference sizes in bytes are 1,568 / 1,568 for ML-KEM-1024, 7,237 /
 14,421 for HQC-5, 21,520 / 21,696 for FrodoKEM-1344, and 1,357,824 / 240
 for the Classic McEliece plaintext-confirmation
@@ -473,14 +500,15 @@ ISO/IEC standard \\
 \textbf{Classic McEliece 348864} & Binary Goppa code & No & Yes & 255.00
 & 0.09 & NIST Round 4 \\
 \textbf{Isograph Ephemeral} & Sparse \(\mathbb{F}_2\) planted covers &
-No & No & \textbf{597.47} & \textbf{19.89} &
-\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-40}\) (\texttt{ISOG} v1) \\
-\textbf{Isograph Static KEM} & Sparse \(\mathbb{F}_2\) planted covers &
-No & No & \textbf{671.61} & \textbf{22.06} &
-\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-64}\) (\texttt{ISOG} v1) \\
-\textbf{Dual-LPN} \emph{(square, 2-overlap)} & Unstructured binary LPN &
-No & No & \textasciitilde3,022.00 & \textasciitilde1,511.00 &
-Matched-BER sizing baseline \\
+No & No & \textbf{685.78} & \textbf{22.65} &
+\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-48.34}\) (\texttt{ISOG} v1) \\
+\textbf{Dual-LPN} \emph{(Ephemeral-matched)} & Unstructured binary LPN &
+No & No & 1,211.11 & 605.71 & Security- \& codec-matched (sq., 2-ov.) \\
+\textbf{Isograph Static} & Sparse \(\mathbb{F}_2\) planted covers & No &
+No & \textbf{894.31} & \textbf{28.82} &
+\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-128.33}\) (\texttt{ISOG} v1) \\
+\textbf{Dual-LPN} \emph{(Static-matched)} & Unstructured binary LPN & No
+& No & 1,951.54 & 975.98 & Security- \& codec-matched (sq., 2-ov.) \\
 \textbf{ML-KEM-1024} & Module-LWE & Yes & Yes & 1.53 & 1.53 & Category
 5; FIPS 203 \\
 \textbf{HQC-5} & Quasi-cyclic binary code & No & Yes & 7.07 & 14.08 &
@@ -491,9 +519,11 @@ Standard variant \\
 1,326.00 & 0.23 & 240 B variant \\
 \textbf{Isograph Static256} & Sparse \(\mathbb{F}_2\) planted covers &
 No & No & \textbf{3,796.34} & \textbf{108.09} &
-\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-128}\) (Cat. 5 / Tier B) \\
-\textbf{Dual-LPN} (square, 2-overlap) & Unstructured binary LPN & No &
-No & 15,122.55 & 7,561.73 & Matched-BER sizing baseline \\
+\(\mathrm{DFR}_{\mathrm{fixed}} < 2^{-128.13}\) (Cat. 5 / \texttt{ISOG}
+v2) \\
+\textbf{Dual-LPN} \emph{(Static256-matched)} & Unstructured binary LPN &
+No & No & 12,040.78 & 6,020.84 & Security- \& codec-matched (sq.,
+2-ov.) \\
 \end{longtable}
 
 \begingroup
@@ -501,12 +531,15 @@ No & 15,122.55 & 7,561.73 & Matched-BER sizing baseline \\
 
 \begin{figure}
 \centering
-\pandocbounded{\includegraphics[keepaspectratio,alt={Serialized public-key and ciphertext sizes for the Category-1 and Category-5 comparisons. The upper panel covers Ephemeral and Static. The lower panel compares Static256 with Classic McEliece 8192128pc and the matched-BER square two-overlap Dual-LPN baseline.}]{figures/fig1_size_frontier.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio,alt={Serialized public-key and ciphertext sizes for the Category-1 and Category-5 comparisons (v0.8). The upper panel compares Isograph Ephemeral and Static against structured schemes and security-/codec-matched square two-overlap Dual-LPN baselines (1.77\textbackslash times / 26.75\textbackslash times and 2.18\textbackslash times / 33.86\textbackslash times). The lower panel compares Static256 with Classic McEliece 8192128pc and its matched Dual-LPN baseline (3.17\textbackslash times / 55.70\textbackslash times).}]{figures/fig1_size_frontier.pdf}}
 \caption{Serialized public-key and ciphertext sizes for the Category-1
-and Category-5 comparisons. The upper panel covers Ephemeral and Static.
+and Category-5 comparisons (v0.8). The upper panel compares Isograph
+Ephemeral and Static against structured schemes and
+security-/codec-matched square two-overlap Dual-LPN baselines
+(\(1.77\times\) / \(26.75\times\) and \(2.18\times\) / \(33.86\times\)).
 The lower panel compares Static256 with Classic McEliece 8192128pc and
-the matched-BER square two-overlap Dual-LPN
-baseline.}\label{fig:size-frontier}
+its matched Dual-LPN baseline (\(3.17\times\) /
+\(55.70\times\)).}\label{fig:size-frontier}
 \end{figure}
 
 \endgroup
@@ -573,7 +606,7 @@ the \emph{3-Sparse Learning Parity with Noise} (3-SLPN) problem
 \citeproc{ref-applebaum2010}{Applebaum et al. 2010}) with \(m\) samples
 in \(n\) secret variables and noise distribution \(\mathcal{E}\) (either
 \(\mathrm{Bern}_\eta^m\) in the asymptotic scaling analysis or
-constant-weight \(\mathcal{S}_{m, w_{\mathrm{ct}}}\) in Isograph v0.7),
+constant-weight \(\mathcal{S}_{m, w_{\mathrm{ct}}}\) in Isograph v0.8),
 an algorithm receives \((H, y = Hx \oplus e)\) where
 \(H \in \mathbb{F}_2^{m \times n}\) is a sparse row-weight-\(3\) matrix,
 \(x \leftarrow \mathbb{F}_2^n\) is uniform, and
@@ -582,13 +615,140 @@ an algorithm receives \((H, y = Hx \oplus e)\) where
 \((H, Hx \oplus e)\) from \((H, u)\) for uniform
 \(u \leftarrow \mathbb{F}_2^m\).
 
+\subsection{Dual-LPN Reference Baseline Derivation}\label{sec:dual-lpn}
+
+To compare Isograph fairly against unstructured binary LPN without
+algebraic rings or codes, we derive a security- and codec-matched
+Dual-LPN baseline directly over \(\mathbb{F}_2\). Fix a target encoded
+payload length \(L\) bits and marginal projected bit-error rate
+\(p_{\mathrm{target}}\) matching the identical
+\(\mathrm{RM}(1,5)\)-\(\mathrm{RS}\) outer codec and DFR tier of each
+Isograph preset. In standard matrix-form Dual-LPN, a seed-expanded
+public matrix \(A \in \mathbb{F}_2^{2n \times n}\) is paired with secret
+\(S \in \mathbb{F}_2^{n \times a}\) and column-weight-\(w\) error matrix
+\(E \in \mathbb{F}_2^{2n \times a}\) to publish
+\(B = A S \oplus E \in \mathbb{F}_2^{2n \times a}\). Encryption of an
+\(a \times b\) message matrix \(M \in \mathbb{F}_2^{b \times a}\)
+(\(a b \ge L\)) draws row-weight-\(w\) secret
+\(R \in \mathbb{F}_2^{2n \times b}\) and noise
+\(E_1 \in \mathbb{F}_2^{b \times n}\), outputting
+\(C_1 = R^\top A \oplus E_1 \in \mathbb{F}_2^{b \times n}\) and
+\(C_2 = R^\top B \oplus M \in \mathbb{F}_2^{b \times a}\). Decryption
+computes \(C_2 \oplus C_1 S = M \oplus R^\top E \oplus E_1 S\).
+
+Because each entry of \(R^\top E\) is the \(\mathbb{F}_2\) inner product
+of two uniform weight-\(w\) vectors of length \(2n\), its odd-overlap
+probability is the exact hypergeometric parity sum
+\(p_1(2n, w) = \Pr[|\mathrm{supp}(r) \cap \mathrm{supp}(e)| \text{ is odd}]\);
+similarly, each entry of \(E_1 S\) (with length-\(n\) weight-\(w\) noise
+and secret) has crossover \(p_1(n, w)\). Combining both independent
+overlaps yields the exact two-overlap marginal BER
+
+\begin{equation}
+p_2(n, w) = p_1(2n, w) + p_1(n, w) - 2\,p_1(2n, w)\,p_1(n, w).
+\label{eq:dual-lpn-ber}
+\end{equation}
+
+For a given weight \(w\), we select the smallest \(n \ge 2w\) satisfying
+\(p_2(n, w) \le p_{\mathrm{target}}\). Serialized sizes for any layout
+\((a, b)\) with \(ab \ge L\) are
+
+\begin{equation}
+|\mathrm{pk}| = 32 + \left\lceil \frac{2 n a}{8} \right\rceil \text{ B}, \qquad |\mathrm{ct}| = \left\lceil \frac{n b + a b}{8} \right\rceil \text{ B},
+\label{eq:dual-lpn-wire}
+\end{equation}
+
+evaluated in both the \textbf{square} layout
+(\(a = b = \lceil \sqrt{L} \rceil\)) minimizing
+\(|\mathrm{pk}| + |\mathrm{ct}|\) and an \textbf{asymmetric} layout
+(\(a = \lceil L/4 \rceil, b = 4\)) trading larger public keys for
+smaller ciphertexts. For primary comparisons we choose the smallest
+\textbf{security-matched} weight \(w\) such that
+\texttt{SDEstimator(bit\_complexities=0)} on
+\(\mathrm{SD}(2n(w), n(w), w)\) is at least Isograph's ciphertext-ISD
+\texttt{bit=0} work factor; we also report the legacy
+\textbf{fixed-weight proxy}
+\(w = \lceil \lambda / 0.85 \rceil \in \{151, 302\}\) in
+Table~\ref{tbl:dual-lpn-summary}.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2101}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0420}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0924}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1092}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1765}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2017}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1681}}@{}}
+\caption{Security-matched (\protect\texttt{SDEstimator}
+\protect\texttt{bit=0}) vs.~fixed-weight proxy
+(\(w = \lceil \lambda / 0.85 \rceil\)) two-overlap Dual-LPN baselines
+matched to each v0.8 Isograph preset's outer codec and marginal BER
+(\protect\texttt{baselines.json}).}\label{tbl:dual-lpn-summary}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Matched Preset \& Basis
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\(w\)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\(n\)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\texttt{SD} \texttt{bit=0}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Square PK / CT (KiB)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Ratio vs.~Iso. (PK / CT)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Asym. PK / CT (KiB)
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Matched Preset \& Basis
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\(w\)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\(n\)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\texttt{SD} \texttt{bit=0}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Square PK / CT (KiB)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Ratio vs.~Iso. (PK / CT)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Asym. PK / CT (KiB)
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Ephemeral (sec.-matched) & 126 & 130,541 & 136.90 & 1,211.11 / 605.71 &
+\textbf{1.77x / 26.75x} & 11,218.40 / 63.91 \\
+Static (sec.-matched) & 141 & 185,893 & 152.24 & 1,951.54 / 975.98 &
+\textbf{2.18x / 33.86x} & 20,332.08 / 90.99 \\
+Static256 (sec.-matched) & 283 & 795,466 & 294.31 & 12,040.78 / 6,020.84
+& \textbf{3.17x / 55.70x} & 186,437.38 / 388.88 \\
+Ephemeral (weight proxy) & 151 & 187,432 & 161.87 & 1,738.90 / 869.61 &
+2.54x / 38.40x & 16,107.47 / 91.69 \\
+Static (weight proxy) & 151 & 213,178 & 162.23 & 2,237.98 / 1,119.20 &
+2.50x / 38.83x & 23,316.38 / 104.31 \\
+Static256 (weight proxy) & 302 & 905,829 & 313.31 & 13,711.31 / 6,856.11
+& 3.61x / 63.43x & 212,303.70 / 442.77 \\
+\end{longtable}
+
+\endgroup
+
 \subsection{Exact Bernoulli Piling-Up
 Law}\label{exact-bernoulli-piling-up-law}
 
 Projection of an i.i.d. Bernoulli vector \(e \sim \mathrm{Bern}_\eta^m\)
 onto a weight-\(k\) parity check sums \(k\) independent
 \(\mathrm{Bern}_\eta\) coordinates over \(\mathbb{F}_2\). Although
-Isograph v0.7 encrypts with exact constant-weight noise
+Isograph v0.8 encrypts with exact constant-weight noise
 \(e \leftarrow \mathcal{S}_{m, w_{\mathrm{ct}}}\) to eliminate offline
 noise-weight boosting, Lemma 1 remains foundational: it governs both the
 asymptotic \(\Omega(\lambda^2)\) scaling wall (Theorem 1) and the
@@ -1210,7 +1370,7 @@ Kikuchi spectral scores under column mixing.
 
 \section{The Isograph Construction}\label{sec:construction}
 
-\subsection{Public-Key Distribution and 4-Cycle
+\subsection{Public-Key Distribution, 4-Cycle, and 6-Cycle
 Compensation}\label{sec:dpk}
 
 Fix preset dimensions \((n, m, d, c, k, L, d_1)\) satisfying \(d = 3\),
@@ -1262,8 +1422,8 @@ from \(\mathcal{S}_{\mathrm{graph}}\) in six deterministic stages:
   \(L\) contiguous slices \(S_b = (\pi(bk), \dots, \pi(bk + k - 1))\)
   for \(b \in [L]\) and a background slice
   \(S_{\mathrm{bg}} = (\pi(Lk), \dots, \pi(m - 1))\) of
-  \(m_{\mathrm{bg}} = m - Lk\) rows (\texttt{34,912} in Ephemeral;
-  \texttt{27,112} in Static; \texttt{132,824} in Static256). Randomizing
+  \(m_{\mathrm{bg}} = m - Lk\) rows (\texttt{27,832} in Ephemeral;
+  \texttt{35,424} in Static; \texttt{132,824} in Static256). Randomizing
   initial row positions ensures that if two rows ever share a triple
   before deduplication, stable sorting cannot bias planted
   vs.~background order.
@@ -1281,10 +1441,10 @@ from \(\mathcal{S}_{\mathrm{graph}}\) in six deterministic stages:
   \textbf{Indexed parallel girth-8 cubic host sampling and post-matching
   guard.} For each block \(b \in [L]\), initialize an independent stream
   \(\mathcal{S}_{\mathrm{host}, b} = \mathrm{SHAKE256}(\mathrm{DOM}_{\mathrm{host}} \| s_{\mathrm{host}} \| \mathrm{le32}(b))\)
-  with \(\mathrm{DOM}_{\mathrm{host}} =\)
-  \texttt{"Isograph\ Host\ Block\ v1\textbackslash{}x00"}, making output
-  bytes invariant to \texttt{rayon} thread count. Up to \(16\) attempts
-  are made per block:
+  (where \(\mathrm{DOM}_{\mathrm{host}} =\)
+  \texttt{"Isograph\ Host\ Block\ v2\textbackslash{}x00"}), making
+  output bytes invariant to \texttt{rayon} thread count. Up to \(16\)
+  attempts are made per block:
 
   \begin{itemize}
   \tightlist
@@ -1312,15 +1472,22 @@ from \(\mathcal{S}_{\mathrm{graph}}\) in six deterministic stages:
     if all \(40\) proposals stall). If short cycles remain at the step
     limit, reject the attempt.
   \item
-    \emph{Poisson-matched 4-cycle injection
-    (\texttt{inject\_matched\_double\_edges}):} Draw
+    \emph{Poisson-matched 4-cycle and 6-cycle injection
+    (\texttt{inject\_matched\_double\_edges},
+    \texttt{inject\_matched\_triangles}):} First draw
     \(D_b \sim \mathrm{Poisson}(\lambda_{\mathrm{doubles}})\) via
     Knuth's algorithm at rate
     \(\lambda_{\mathrm{doubles}} = \frac{k(d-1)^2(2c-3)}{4m}\) derived
     below, and convert \(D_b\) simple edges \((u, x)\) into parallel
     double edges via degree-preserving swaps
     \((u, v), (x, y) \mapsto (u, x)_{\text{2nd}}, (v, y)\) while
-    \(v \neq y\) and \((v, y)\) is non-adjacent.
+    \(v \neq y\) and \((v, y)\) is non-adjacent. Next draw
+    \(T_b \sim \mathrm{Poisson}(\lambda_{\mathrm{triangles}})\) at rate
+    \(\lambda_{\mathrm{triangles}} = \frac{(d-1)^3(c-2)k}{2m}\)
+    (\(= \frac{40k}{m}\) at \(d=3, c=12\)) derived below, and inject
+    \(T_b\) triangles via degree-preserving 2-edge swaps that each add
+    \(+1\) triangle and \(0\) new parallel edges while avoiding all
+    vertices incident to existing double edges.
   \item
     \emph{Connectivity and non-bipartiteness guard
     (\texttt{is\_connected\_nonbipartite}):} Run a single BFS 2-coloring
@@ -1349,8 +1516,9 @@ from \(\mathcal{S}_{\mathrm{graph}}\) in six deterministic stages:
   row order.
 \end{enumerate}
 
-\subsubsection{Explicit Derivation of the 4-Cycle Poisson Compensation
-Rate}\label{explicit-derivation-of-the-4-cycle-poisson-compensation-rate}
+\subsubsection{Explicit Derivation of the 4-Cycle and 6-Cycle Poisson
+Compensation
+Rates}\label{explicit-derivation-of-the-4-cycle-and-6-cycle-poisson-compensation-rates}
 
 In an unplanted random \((d, c)\)-biregular configuration model on \(m\)
 rows and \(n\) columns (\(m d = n c\)) (\citeproc{ref-mckay2004}{McKay
@@ -1454,19 +1622,93 @@ in place of \(d(d - 1)\) and avoids a \(1.5\times\) overestimate of
 \(\lambda_{\mathrm{doubles}}\) at \(d = 3\). At \(d = 3, c = 12\),
 Eq.~(\ref{eq:lambda-doubles}) simplifies to
 \(\lambda_{\mathrm{doubles}} = \frac{21 k}{m}\), which equals
-\(0.01289\) per block on \texttt{Preset::Ephemeral}
-(\(k = 100, m = 162{,}912\)) and \(0.01162\) per block on
-\texttt{Preset::Static} (\(k = 100, m = 180{,}712\)). For Static256 the
-rate is \(21 \cdot 196 / 885{,}464 \approx 0.004648\).
+\(0.01268\) per block on \texttt{Preset::Ephemeral}
+(\(k = 112, m = 185{,}528\)), \(0.00996\) on \texttt{Preset::Static}
+(\(k = 112, m = 236{,}128\)), and \(0.00465\) on
+\texttt{Preset::Static256} (\(k = 196, m = 885{,}464\)).
+
+An analogous leading-order deficit arises for bipartite 6-cycles (3-row,
+3-column cycles in \(G(H)\), corresponding to triangles in the cubic
+host graph). In a uniform \((d, c)\)-biregular configuration model, the
+expected global 6-cycle count is
+\(\mathbb{E}[C_6^{\mathrm{null}}] = \frac{(d-1)^3 (c-1)^3}{6}\) (at
+\(d=3, c=12\), \(\frac{8 \times 1331}{6} \approx 1{,}774.67\)). In the
+planted graph with planted row fraction \(\alpha = Lk/m\) and girth-8
+simple hosts, partition rows into planted (\(P\)) and background (\(B\))
+types and classify each bipartite 6-cycle by the number
+\(e_{\mathrm{pl}} \in \{0, 1, 2, 3\}\) of its 3 row-column-row steps
+that traverse a planted host edge. For non-planted steps
+(\(e_{\mathrm{pl}} = 0\)), the 2-step row-to-row branching matrix \(M\)
+on \(\{P, B\}\) has rescaled matrix \(A = M / (d-1)\) with
+\(\mathrm{Tr}(A) = c - 1\) and \(\det(A) = \alpha(c - 2)\) (since
+leaving a planted row on an external stub reaches \((c-2)\) non-host
+stubs, while background stubs are pooled across the remaining
+\((1-\alpha)\) fraction). By Newton's identity
+\(\mathrm{Tr}(A^3) = \mathrm{Tr}(A)^3 - 3\,\mathrm{Tr}(A)\det(A)\), the
+\(e_{\mathrm{pl}} = 0\) contribution is
+\(\mathbb{E}[C_6(e_{\mathrm{pl}}=0)] = \frac{(d-1)^3}{6}\mathrm{Tr}(A^3) = \mathbb{E}[C_6^{\mathrm{null}}] - \frac{(d-1)^3}{2}\alpha(c-2)(c-1)\).
+A cycle with \(e_{\mathrm{pl}} = 1\) traverses one planted host edge
+(between two rows of the same block) and closes via two external steps
+through the remaining \(c - 2\) external stubs on each endpoint column,
+contributing
+\(\mathbb{E}[C_6(e_{\mathrm{pl}}=1)] = \frac{(d-1)^3}{2}\alpha(c-2)^2\).
+Cycles with \(e_{\mathrm{pl}} \in \{2, 3\}\) vanish to leading order
+(\(O(1/m)\) for \(e_{\mathrm{pl}} = 2\), and identically \(0\) for
+\(e_{\mathrm{pl}} = 3\) because girth-8 hosts are triangle-free).
+Summing all four classes yields the exact global 6-cycle deficit
+
+\begin{equation}
+\Delta C_6 = \mathbb{E}[C_6^{\mathrm{null}}] - \sum_{j=0}^{3} \mathbb{E}[C_6(e_{\mathrm{pl}}=j)] = \frac{(d - 1)^3}{2}\,\alpha\,(c - 2)
+\label{eq:deficit-6cycle}
+\end{equation}
+
+(at \(d = 3, c = 12, \alpha = 0.85\),
+\(\Delta C_6 = 4 \times 0.85 \times 10 = 34.00\) missing 6-cycles
+globally---a \(\sim 1.9\%\) drop detectable in 10 vs.~10 global \(C_6\)
+tests on uncompensated girth-8 keys). Each triangle injected into a
+cubic host block \(b \in [L]\) by \texttt{inject\_matched\_triangles}
+adds \(+1\) bipartite 6-cycle to \(G(H)\). Dividing
+Eq.~(\ref{eq:deficit-6cycle}) evenly across the \(L\) planted blocks
+(\(\alpha / L = k / m\)) yields the exact Poisson triangle compensation
+rate used in \texttt{Isograph\ Host\ Block\ v2\textbackslash{}x00}:
+
+\begin{equation}
+\lambda_{\mathrm{triangles}} = \frac{\Delta C_6}{L} = \frac{(d - 1)^3 (c - 2)\,k}{2 m} = \frac{40 k}{m} \qquad (d = 3,\; c = 12),
+\label{eq:lambda-triangles}
+\end{equation}
+
+which equals \(0.02415\) per block on Ephemeral, \(0.01897\) on Static,
+and \(0.00885\) on Static256.
+
+\textbf{Key-generation 16-retry failure bounds.} Both host-block girth-8
+repair (\texttt{sample\_block\_host} in \texttt{rust/src/graphs.rs}) and
+\(r_{\mathrm{seed}}\) full-rank sampling (\texttt{keygen\_seeded\_inner}
+in \texttt{rust/src/pke.rs}) cap retries at \(16\) attempts and panic on
+retry exhaustion (\texttt{keygen\_preset} returns
+\texttt{Result\textless{}(PublicKey,\ SecretKey),\ getrandom::Error\textgreater{}}
+for OS RNG errors only). In a 10,000-block Monte Carlo audit
+(\texttt{structural\_audit.json}), host repair succeeded on
+\textbf{attempt 1 in \(10{,}000 / 10{,}000\) blocks} at both \(k = 112\)
+and \(k = 196\) (0 failures, 0 exhaustions). By the exact 95\%
+Clopper-Pearson upper bound on single-attempt failure
+(\(p_1 \le 2.995 \times 10^{-4}\)), the per-block 16-retry exhaustion
+probability is at most \(p_1^{16} < 2^{-187.28}\), and by a union bound
+over \(L \le 3{,}840\) blocks the per-key 16-retry exhaustion
+probability is strictly below \(2^{-175.3}\). Independently, an
+\(L \times 2L\) binary matrix \(M = V R_1\) fails full rank with
+probability \(\approx 2^{-L}\), giving a 16-retry \(r_{\mathrm{seed}}\)
+exhaustion bound of \(\approx 2^{-16 L}\) (\(2^{-22{,}528}\),
+\(2^{-28{,}672}\), and \(2^{-61{,}440}\) for Ephemeral, Static, and
+Static256).
 
 \subsection{Host Incidence-Matrix Left
 Kernels}\label{host-incidence-matrix-left-kernels}
 
 Step 4 of \(\mathcal{D}_{\mathrm{pk}}\) enforces that every planted
 cubic multigraph \(G_{\mathrm{host}} = ([k], E)\) is both connected and
-non-bipartite \emph{after} double-edge injection. Theorem 2 mirrors
-Computational Supplement Section S2 to prove why both halves of this
-guard are algebraically necessary and sufficient on each block:
+non-bipartite \emph{after} double-edge and triangle injection. Theorem 2
+mirrors Computational Supplement Section S2 to prove why both halves of
+this guard are algebraically necessary and sufficient on each block:
 connectedness eliminates proper nonempty \(\mathbb{F}_2\) sub-covers of
 weight \(< k\), while non-bipartiteness eliminates nonzero real
 left-kernel vectors \(w \in \mathbb{R}^k\) that would otherwise expose
@@ -1797,16 +2039,16 @@ This occurred in \(1/40\) unguarded blocks at \(k = 24\).
 Cancellation}\label{sparse-factored-message-injection-and-mask-cancellation}
 
 Publishing a dense matrix \(U \in \mathbb{F}_2^{m \times L}\) satisfying
-\(VU = I_L\) would require \(m L / 8\) bytes (\(24.86\text{ MiB}\) for
+\(VU = I_L\) would require \(m L / 8\) bytes (\(31.14\text{ MiB}\) for
 Ephemeral), while expanding a full \(m \times L\) pseudorandom matrix
-from a seed on every cold encryption would stream \(24.86\text{ MiB}\)
+from a seed on every cold encryption would stream \(31.14\text{ MiB}\)
 of SHAKE-256 output per ciphertext. Isograph avoids both costs by
 factoring message injection directly into the \(128\)-dimensional
 payload subspace through a variable-parity sparse public expander
 \(R_1 \in \mathbb{F}_2^{m \times t}\) (\(t = 2L\), per-row weight
 \(d_1 \in \{15, 16\}\), header field \texttt{d1\ =\ 16}) and a solved
 binary matrix \(\tilde{P} \in \mathbb{F}_2^{2L \times 128}\)
-(\texttt{40.00\ KiB} for Ephemeral; \texttt{48.00\ KiB} for Static):
+(\texttt{44.00\ KiB} for Ephemeral; \texttt{56.00\ KiB} for Static):
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
@@ -1821,16 +2063,14 @@ binary matrix \(\tilde{P} \in \mathbb{F}_2^{2L \times 128}\)
   \([2L]\) via unbiased little-endian \texttt{u16} rejection sampling
   (\(w < \lfloor 65{,}536 / (2L) \rfloor \cdot (2L)\)) plus an
   independent \(50\%\) coin for one additional distinct column, giving
-  row weight \(15\) or \(16\) with equal probability (\texttt{4.97\ MiB}
-  expected SHAKE stream on Ephemeral, \texttt{5.46\ MiB} on Static, and
-  \texttt{28.05\ MiB} on Static256). Using variable-parity row weights
-  \(\{15, 16\}\) rather than a fixed even weight such as \(d_1 = 6\)
-  eliminates the deterministic all-ones kernel vector
-  \(\mathbf{1}_{2L} \in \ker(R_1) \subseteq \ker(M)\) (proved in
-  \texttt{Formal/Projection.lean},
+  row weight \(15\) or \(16\) with equal probability. Using
+  variable-parity row weights \(\{15, 16\}\) rather than a fixed even
+  weight such as \(d_1 = 6\) eliminates the deterministic all-ones
+  kernel vector \(\mathbf{1}_{2L} \in \ker(R_1) \subseteq \ker(M)\)
+  (proved in \texttt{Formal/Projection.lean},
   \texttt{constant\_weight\_vr1\_even\_kernel}) and lifts the expected
   row density of \(M = V R_1\) from \(13.2\text{--}16.9\%\) to
-  \(27.4\text{--}35.2\%\), with \(\approx 50\%\) odd-weight rows.
+  \(27.4\text{--}35.5\%\), with \(\approx 50\%\) odd-weight rows.
 \item
   Form the projected \(L \times 2L\) binary matrix \(M = V R_1\) over
   \(\mathbb{F}_2\) (\texttt{compute\_vr1}). Using bit-packed 64-bit
@@ -1838,14 +2078,14 @@ binary matrix \(\tilde{P} \in \mathbb{F}_2^{2L \times 128}\)
   reduce \([M \mid G_{\mathrm{ECC}}]\) to reduced row echelon form over
   \(\mathbb{F}_2\). If \(\mathrm{rank}_{\mathbb{F}_2}(M) < L\), resample
   \(r_{\mathrm{seed}}\) (up to \(16\) tries; with \(2L\) columns
-  vs.~\(L\) rows, \(\sim 27.4\text{--}35.2\%\) row density, and unbiased
-  row parity, full row rank \(L\) holds with overwhelming probability
-  and passes \(5/5\) audited keys per preset with
-  \(\mathbf{1}_{2L} \notin \ker(M)\)). Otherwise let
-  \(\Pi \subset [2L]\) (\(|\Pi| = L\)) be the pivot columns and
-  \(F = [2L] \setminus \Pi\) (\(|F| = L\)) the free columns; sample
-  \(\tilde{P}_{F, \cdot} \in \mathbb{F}_2^{L \times 128}\) uniformly
-  from \(\mathcal{S}_{\mathrm{aff}}\) and set
+  vs.~\(L\) rows, \(\sim 27.4\text{--}35.5\%\) row density, and unbiased
+  row parity, full row rank \(L\) holds with probability
+  \(\ge 1 - 2^{-L}\) and passes \(5/5\) audited keys per Cat-1 preset
+  and \(3/3\) on Static256 with \(\mathbf{1}_{2L} \notin \ker(M)\)).
+  Otherwise let \(\Pi \subset [2L]\) (\(|\Pi| = L\)) be the pivot
+  columns and \(F = [2L] \setminus \Pi\) (\(|F| = L\)) the free columns;
+  sample \(\tilde{P}_{F, \cdot} \in \mathbb{F}_2^{L \times 128}\)
+  uniformly from \(\mathcal{S}_{\mathrm{aff}}\) and set
   \(\tilde{P}_{\Pi, \cdot} = G_{\mathrm{ECC,rref}} \oplus R_{\mathrm{free}} \tilde{P}_{F, \cdot}\),
   yielding a uniform draw from the affine solution space
   \(\{\tilde{P} \in \mathbb{F}_2^{2L \times 128} : (V R_1)\tilde{P} = G_{\mathrm{ECC}}\}\).
@@ -1930,8 +2170,8 @@ four least significant bits (\(128 + 4 = 132 = 22 \times 6\), checked by
 (\texttt{prim\ =\ 0x43}, first consecutive root \(0\), primitive root
 \(\theta = X \bmod (X^6 + X + 1)\)) appends
 \(n_{\mathrm{sym}} = n_{\mathrm{out}} - 22\) parity symbols
-(\(n_{\mathrm{out}} = 40, n_{\mathrm{sym}} = 18\) for Ephemeral;
-\(n_{\mathrm{out}} = 48, n_{\mathrm{sym}} = 26\) for Static). Each 6-bit
+(\(n_{\mathrm{out}} = 44, n_{\mathrm{sym}} = 22\) for Ephemeral;
+\(n_{\mathrm{out}} = 56, n_{\mathrm{sym}} = 34\) for Static). Each 6-bit
 symbol \(s = \sum_{j=0}^{5} s_j 2^j \in [64]\) is then mapped by the
 inner \([32, 6, 16]_2\) first-order Reed-Muller code
 \(\mathrm{RM}(1,5)\) to the 32-bit affine evaluation vector
@@ -2353,7 +2593,7 @@ rate \(\mathrm{DFR}_{\mathrm{Bern}}(n_{\mathrm{out}}, k, \eta)\) (and
 \(\mathrm{DFR}_{\mathrm{dual}}(\eta) = D(2 - D)\) for Static256's two
 disjoint \(\mathrm{RS}(60,22)\) halves, which reuse the
 \(\mathbb{F}_{64}\) arithmetic verified in
-\texttt{Formal/FieldCT.lean}). Under Isograph v0.7's constant-weight
+\texttt{Formal/FieldCT.lean}). Under Isograph v0.8's constant-weight
 noise \(e \leftarrow \mathcal{S}_{m, w_{\mathrm{ct}}}\), conditioning a
 tilted \(\mathrm{Bern}_\eta^m\) distribution on the event
 \(\{\mathrm{wt}(e) = w_{\mathrm{ct}}\}\) yields the exact upper bound
@@ -2367,32 +2607,34 @@ formalized in \texttt{Formal/Projection.lean}
 
 Because the \(L\) checks are pairwise disjoint and total ciphertext
 noise weight is fixed at \(w_{\mathrm{ct}}\), negative association makes
-the exact tilted bound Eq.~(\ref{eq:dfr-tilted}) \(9.05\text{--}21.14\)
+the exact tilted bound Eq.~(\ref{eq:dfr-tilted}) \(13.53\text{--}44.67\)
 bits tighter than an i.i.d. hypergeometric-marginal proxy while
 eliminating offline noise-weight boosting (\texttt{FFP-NK} weight
 inflation) completely. Evaluating Eq.~(\ref{eq:dfr-tilted}) at the
-frozen v0.7 presets gives:
+frozen v0.8 presets gives:
 
 \begin{itemize}
 \tightlist
 \item
-  \textbf{\texttt{Preset::Ephemeral}} (\(k = 100\), \(m = 162{,}912\),
-  \(w_{\mathrm{ct}} = 282\), \(n_{\mathrm{out}} = 40\),
-  \(n_{\mathrm{sym}} = 18\)): optimal tilting parameter
-  \(\eta^\star = 0.00124387\)
-  (\(\eta^\star / (w_{\mathrm{ct}}/m) = 0.719\)), hypergeometric
-  marginal \(p_{\mathrm{hyp}} = 0.146601\), and
-  \(\log_2 \mathrm{DFR}_{\mathrm{fixed}} \le -40.0006 < -40\) (\(9.05\)
-  bits tighter than the i.i.d. marginal proxy \(-30.95\)).
+  \textbf{\texttt{Preset::Ephemeral}} (\(k = 112\), \(m = 185{,}528\),
+  \(w_{\mathrm{ct}} = 302\), \(n_{\mathrm{out}} = 44\),
+  \(n_{\mathrm{sym}} = 22\)): optimal tilting parameter
+  \(\eta^\star = 0.00111507\)
+  (\(\eta^\star / (w_{\mathrm{ct}}/m) = 0.685\)), hypergeometric
+  marginal \(p_{\mathrm{hyp}} = 0.153054\), and
+  \(\log_2 \mathrm{DFR}_{\mathrm{fixed}} \le -48.3470 < -48.34\)
+  (\(13.53\) bits tighter than the i.i.d. marginal proxy \(-34.82\)).
 \item
-  \textbf{\texttt{Preset::Static}} (\(k = 100\), \(m = 180{,}712\),
-  \(w_{\mathrm{ct}} = 327\), \(n_{\mathrm{out}} = 48\),
-  \(n_{\mathrm{sym}} = 26\)): optimal tilting parameter
-  \(\eta^\star = 0.00118630\)
-  (\(\eta^\star / (w_{\mathrm{ct}}/m) = 0.656\)),
-  \(p_{\mathrm{hyp}} = 0.152123\), and
-  \(\log_2 \mathrm{DFR}_{\mathrm{fixed}} \le -64.1887 < -64\) (\(19.75\)
-  bits tighter than the i.i.d. marginal proxy \(-44.44\)).
+  \textbf{\texttt{Preset::Static}} (\(k = 112\), \(m = 236{,}128\),
+  \(w_{\mathrm{ct}} = 338\), \(n_{\mathrm{out}} = 56\),
+  \(n_{\mathrm{sym}} = 34\)): optimal tilting parameter
+  \(\eta^\star = 0.00080149\)
+  (\(\eta^\star / (w_{\mathrm{ct}}/m) = 0.560\)),
+  \(p_{\mathrm{hyp}} = 0.137379\), and
+  \(\log_2 \mathrm{DFR}_{\mathrm{fixed}} \le -128.3355 < -128.33\)
+  (\(44.67\) bits tighter than the i.i.d. marginal proxy \(-83.66\)),
+  meeting the standard \(\mathrm{DFR} < 2^{-128}\) static IND-CCA2
+  target.
 \item
   \textbf{\texttt{Preset::Static256}} (\(k = 196\), \(m = 885{,}464\),
   \(w_{\mathrm{ct}} = 682\), dual \(\mathrm{RS}(60,22)\) with
@@ -2400,7 +2642,7 @@ frozen v0.7 presets gives:
   \(\eta^\star = 0.00058862\)
   (\(\eta^\star / (w_{\mathrm{ct}}/m) = 0.764\)),
   \(p_{\mathrm{hyp}} = 0.130414\), and
-  \(\log_2 \mathrm{DFR}_{\mathrm{fixed}} \le -128.1383 < -128\)
+  \(\log_2 \mathrm{DFR}_{\mathrm{fixed}} \le -128.1383 < -128.13\)
   (\(21.14\) bits tighter than the i.i.d. marginal proxy \(-107.00\)).
 \end{itemize}
 
@@ -2500,18 +2742,17 @@ per-step TV error at most \(m / 2^{192}\) and composes over the
 Bijectivity}\label{sec:wire}
 
 Flat serialization of \(H\) as \(3m\) sixteen-bit column indices would
-consume \(6m\) bytes (\(954.56\text{ KiB}\) on Ephemeral). Because the
-rows of \(H\) are canonically sorted in lexicographic order, Isograph
-maps each strict triple \(t = (c_0, c_1, c_2)\)
+consume \(6m\) bytes (\(1{,}087.08\text{ KiB}\) on Ephemeral). Because
+the rows of \(H\) are canonically sorted in lexicographic order,
+Isograph maps each strict triple \(t = (c_0, c_1, c_2)\)
 (\(0 \le c_0 < c_1 < c_2 < n\)) to its lexicographic combinadic rank in
 \([U]\) where \(U = \binom{n}{3}\), then packs the monotone sequence of
 \(m\) ranks using fixed-length Elias-Fano coding
 (\citeproc{ref-fano1971}{Fano 1971}; \citeproc{ref-elias1974}{Elias
-1974}), reducing the serialized graph to \(557.42\text{ KiB}\)
-(\(41.6\%\) smaller on \(H\), and \(39.9\%\) smaller on the full public
-key). Proposition 3 mirrors Computational Supplement Section S5 to prove
-exact bijectivity, strict monotonicity, binary-search unranking
-correctness, and Elias-Fano injectivity.
+1974}), reducing the serialized graph to \(641.73\text{ KiB}\)
+(\(41.0\%\) smaller on \(H\)). Proposition 3 mirrors Computational
+Supplement Section S5 to prove exact bijectivity, strict monotonicity,
+binary-search unranking correctness, and Elias-Fano injectivity.
 
 Define \texttt{StrictTriple(n)}
 \(= \{(c_0, c_1, c_2) \in [n]^3 : c_0 < c_1 < c_2\}\) ordered
@@ -2809,7 +3050,7 @@ FO-KEM}\label{exact-wire-layouts-and-implicit-rejection-fo-kem}
 
 For \((n, m)\) with \(U = \binom{n}{3} > m\), \texttt{ef\_layout} sets
 \(\ell = \lfloor\log_2 \lfloor U / m \rfloor\rfloor\) (\texttt{26} bits
-on Ephemeral; \texttt{26} bits on Static; \texttt{30} bits on
+on Ephemeral; \texttt{27} bits on Static; \texttt{30} bits on
 Static256), \texttt{low\_bytes} \(= \lceil m \ell / 8 \rceil\),
 \(b_{\mathrm{up}}\) (\texttt{upper\_bits})
 \(= \lfloor (U - 1) / 2^\ell \rfloor + m + 1\), and
@@ -2832,10 +3073,10 @@ ciphertext have the following layouts:
   \texttt{u32} \(n\), \texttt{u32} \(m\) (\texttt{16\ B} header);
   32-byte \texttt{r\_seed}; \(2L\) little-endian \texttt{u128} rows of
   \(\tilde{P}\) (\texttt{32\ L} B); and the Elias-Fano graph
-  (\texttt{529,464\ +\ 41,336\ =\ 570,800\ B} for Ephemeral, totaling
-  \textbf{\texttt{611,808\ B}};
-  \texttt{587,314\ +\ 51,214\ =\ 638,528\ B} for Static, totaling
-  \textbf{\texttt{687,728\ B}}).
+  (\texttt{602,966\ +\ 54,166\ =\ 657,132\ B} for Ephemeral, totaling
+  \textbf{\texttt{702,236\ B}};
+  \texttt{796,932\ +\ 61,446\ =\ 858,378\ B} for Static, totaling
+  \textbf{\texttt{915,770\ B}}).
 \item
   \textbf{\texttt{ISOG} v2 public key (Static256):} The header remains
   16 bytes and contains ASCII magic \texttt{"ISOG"}, version byte 2,
@@ -2852,8 +3093,8 @@ ciphertext have the following layouts:
   bytes):} \texttt{"ISGS"}, \texttt{u8} version \texttt{1}, \texttt{u8}
   \(k\), \texttt{u16} \(L\), \texttt{u32} \(n\), \texttt{u32} \(m\)
   (\texttt{16\ B} header), followed by \(L k\) pairwise-distinct
-  little-endian \texttt{u32} row indices in \([m]\) (\texttt{512,016\ B}
-  Ephemeral; \texttt{614,416\ B} Static; \texttt{3,010,576\ B}
+  little-endian \texttt{u32} row indices in \([m]\) (\texttt{630,800\ B}
+  Ephemeral; \texttt{802,832\ B} Static; \texttt{3,010,576\ B}
   Static256).
 \item
   \textbf{\texttt{ISGK} v1 KEM Secret Key
@@ -2864,14 +3105,14 @@ ciphertext have the following layouts:
   \(z\), 32-byte digest
   \(h_{\mathrm{pk}} = \mathrm{SHAKE256}_{32}(\mathrm{pk})\)
   (\texttt{pk\_hash}), \texttt{u32} \(|\mathrm{pk}|\), followed by
-  \texttt{ISOG} and \texttt{ISGS} (\texttt{1,123,900\ B} Ephemeral;
-  \texttt{1,302,220\ B} Static; \texttt{6,898,101\ B} Static256;
+  \texttt{ISOG} and \texttt{ISGS} (\texttt{1,333,112\ B} Ephemeral;
+  \texttt{1,718,678\ B} Static; \texttt{6,898,101\ B} Static256;
   \texttt{deserialize\_kem\_secret\_key} verifies
   \(\mathrm{SHAKE256}_{32}(\mathrm{pk}) = h_{\mathrm{pk}}\)).
 \item
   \textbf{Ciphertext (\(\lceil m / 8 \rceil\) bytes):} LSB-first
   bit-packed \(C \in \mathbb{F}_2^m\) with cleared trailing bits
-  (\texttt{20,364\ B} Ephemeral; \texttt{22,589\ B} Static;
+  (\texttt{23,191\ B} Ephemeral; \texttt{29,516\ B} Static;
   \texttt{110,683\ B} Static256).
 \end{itemize}
 
@@ -2929,10 +3170,11 @@ sizes of the three frozen presets.
   >{\raggedleft\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2286}}
   >{\raggedleft\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2286}}
   >{\raggedleft\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2762}}@{}}
-\caption{Normative v0.7 parameter sets and serialized byte sizes for the
+\caption{Normative v0.8 parameter sets and serialized byte sizes for the
 three presets. Ephemeral and Static use 16-byte payloads and
-\protect\texttt{ISOG} v1. Static256 uses 32-byte payloads and
-\protect\texttt{ISOG} v2 (Category 5 / Tier
+\protect\texttt{ISOG} v1; Static meets the standard
+\(\mathrm{DFR} < 2^{-128}\) static IND-CCA2 target. Static256 uses
+32-byte payloads and \protect\texttt{ISOG} v2 (Category 5 / Tier
 B).}\label{tbl:presets}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
@@ -2960,44 +3202,45 @@ Static256 (id 3)
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Public matrix columns \(n\) / rows \(m\) & \(40{,}728\) / \(162{,}912\)
-& \(45{,}178\) / \(180{,}712\) & \(221{,}366\) / \(885{,}464\) \\
+Public matrix columns \(n\) / rows \(m\) & \(46{,}382\) / \(185{,}528\)
+& \(59{,}032\) / \(236{,}128\) & \(221{,}366\) / \(885{,}464\) \\
 Row / column degrees \((d, c)\) & \((3, 12)\) & \((3, 12)\) &
 \((3, 12)\) \\
-Planted checks \((L, k)\) \& planted row fraction & \((1{,}280,\; 100)\)
-(\(78.57\%\)) & \((1{,}536,\; 100)\) (\(85.00\%\)) & \((3{,}840,\;196)\)
-(\(85.00\%\)) \\
-Host girth target \(g\) and \(\lambda_{\mathrm{doubles}}\) & 8 / 0.01289
-& 8 / 0.01162 & 8 / 0.00465 \\
-Sparse expander \((t = 2L,\; d_1)\) & \((2{,}560,\; \{15, 16\})\) &
-\((3{,}072,\; \{15, 16\})\) & \((7{,}680,\; \{15, 16\})\) \\
-Payload codec & \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}(40, 22)\), \(R = 7\)
-& \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}(48, 22)\), \(R = 7\) & Dual
+Planted checks \((L, k)\) \& planted row fraction & \((1{,}408,\; 112)\)
+(\(85.00\%\)) & \((1{,}792,\; 112)\) (\(85.00\%\)) &
+\((3{,}840,\; 196)\) (\(85.00\%\)) \\
+Host girth \(g\), \(\lambda_{\mathrm{doubles}}\),
+\(\lambda_{\mathrm{triangles}}\) & 8 / 0.01268 / 0.02415 & 8 / 0.00996 /
+0.01897 & 8 / 0.00465 / 0.00885 \\
+Sparse expander \((t = 2L,\; d_1)\) & \((2{,}816,\; \{15, 16\})\) &
+\((3{,}584,\; \{15, 16\})\) & \((7{,}680,\; \{15, 16\})\) \\
+Payload codec & \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}(44, 22)\), \(R = 7\)
+& \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}(56, 22)\), \(R = 7\) & Dual
 \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}(60,22)\), \(R=7\) \\
 Fixed ciphertext noise weight \(w_{\mathrm{ct}}\)
-(\(w_{\mathrm{ct}}/m\)) & \(282\) (\(0.001731\)) & \(327\)
-(\(0.001810\)) & \(682\) (\(0.000770\)) \\
+(\(w_{\mathrm{ct}}/m\)) & \(302\) (\(0.001628\)) & \(338\)
+(\(0.001431\)) & \(682\) (\(0.000770\)) \\
 Projected \(p_{\mathrm{hyp}}\) \& tilted
-\(\log_2 \mathrm{DFR}_{\mathrm{fixed}}\) & \(0.146601\) / \(-40.00\)
-(\(< 2^{-40}\)) & \(0.152123\) / \(-64.19\) (\(< 2^{-64}\)) &
-\(0.130414\) / \(-128.14\) (\(< 2^{-128}\)) \\
+\(\log_2 \mathrm{DFR}_{\mathrm{fixed}}\) & \(0.153054\) / \(-48.347\)
+(\(< 2^{-48.34}\)) & \(0.137379\) / \(-128.336\) (\(< 2^{-128.33}\)) &
+\(0.130414\) / \(-128.138\) (\(< 2^{-128.13}\)) \\
 Combinadic universe \(U = \binom{n}{3}\) \& low bits \(\ell\) &
-\(11{,}258{,}901{,}279{,}976\) (\(\ell = 26\)) &
-\(15{,}367{,}418{,}319{,}176\) (\(\ell = 26\)) &
+\(16{,}629{,}112{,}579{,}660\) (\(\ell = 26\)) &
+\(34{,}283{,}817{,}177{,}960\) (\(\ell = 27\)) &
 \(1{,}807{,}905{,}045{,}263{,}460\) (\(\ell=30\)) \\
-Public key (\texttt{ISOG} v1 / v2) & \(611{,}808\text{ B}\)
-(\(597.47\text{ KiB}\)) & \(687{,}728\text{ B}\) (\(671.61\text{ KiB}\))
+Public key (\texttt{ISOG} v1 / v2) & \(702{,}236\text{ B}\)
+(\(685.78\text{ KiB}\)) & \(915{,}770\text{ B}\) (\(894.31\text{ KiB}\))
 & \(3{,}887{,}449\text{ B}\) (\(3.71\text{ MiB}\)) \\
-Packed ciphertext \(\lceil m/8 \rceil\) & \(20{,}364\text{ B}\)
-(\(19.89\text{ KiB}\)) & \(22{,}589\text{ B}\) (\(22.06\text{ KiB}\)) &
+Packed ciphertext \(\lceil m/8 \rceil\) & \(23{,}191\text{ B}\)
+(\(22.65\text{ KiB}\)) & \(29{,}516\text{ B}\) (\(28.82\text{ KiB}\)) &
 \(110{,}683\text{ B}\) (\(108.09\text{ KiB}\)) \\
 \texttt{ISGS} v1 PKE secret key / \texttt{ISGK} v1 KEM secret &
-\(512{,}016\text{ B}\) / \(1{,}123{,}900\text{ B}\) &
-\(614{,}416\text{ B}\) / \(1{,}302{,}220\text{ B}\) &
+\(630{,}800\text{ B}\) / \(1{,}333{,}112\text{ B}\) &
+\(802{,}832\text{ B}\) / \(1{,}718{,}678\text{ B}\) &
 \(3{,}010{,}576\text{ B}\) / \(6{,}898{,}101\text{ B}\) \\
 Optional bit-packed sender cache \(T = R_1\tilde{P}\) &
-\(2{,}606{,}592\text{ B}\) (\(2.49\text{ MiB}\)) &
-\(2{,}891{,}392\text{ B}\) (\(2.76\text{ MiB}\)) &
+\(2{,}968{,}448\text{ B}\) (\(2.83\text{ MiB}\)) &
+\(3{,}778{,}048\text{ B}\) (\(3.60\text{ MiB}\)) &
 \(28{,}334{,}848\text{ B}\) (\(27.02\text{ MiB}\)) \\
 \end{longtable}
 
@@ -3070,7 +3313,7 @@ unconditional reduction is known from \((r_{\mathrm{seed}}, \tilde{P})\)
 to \(H\) alone; including \((r_{\mathrm{seed}}, \tilde{P})\) inside
 Eq.~(\ref{eq:adv-pbc}) makes this boundary explicit.
 
-\begin{definition}[Decisional Constant-Weight 3-Sparse LPN on Biregular Graphs, $\mathrm{3\text{-}SLPN}_{n,m,c,w_{\mathrm{ct}}}$]
+\begin{definition}[Decisional Constant-Weight 3-Sparse LPN, $\mathrm{3\text{-}SLPN}_{n,m,c,w_{\mathrm{ct}}}$]
 
 For fixed noise weight \(w_{\mathrm{ct}} \in \{1, \dots, m - 1\}\) and
 any probabilistic adversary \(\mathcal{B}_2\), define its decisional
@@ -3338,8 +3581,8 @@ yields Eq.~(\ref{eq:gamma-ideal}) (\texttt{Formal/Projection.lean},
 \end{proof}
 
 Evaluating \(\gamma = \binom{m}{w_{\mathrm{ct}}}^{-1}\) at the frozen
-v0.7 presets gives unconditional ciphertext spreadness at most
-\(2^{-2988.21}\), \(2^{-3444.86}\), and \(2^{-8031.06}\) for Ephemeral,
+v0.8 presets gives unconditional ciphertext spreadness at most
+\(2^{-3227.28}\), \(2^{-3675.29}\), and \(2^{-8031.06}\) for Ephemeral,
 Static, and Static256, respectively (a \(>7\times\) tightening over
 Bernoulli spreadness).
 
@@ -3513,12 +3756,19 @@ and sum the game differences. Since \(|\mathcal M|\le N\),
 \textbf{QROM implications and preset selection.} Generic quantum
 reductions have failure terms on the scale of
 \(q_{\mathrm{RO}}\sqrt{\delta}\) (\citeproc{ref-hofheinz2017}{Hofheinz
-et al. 2017}; \citeproc{ref-jiang2018}{Jiang et al. 2018}). At
-\(q_{\mathrm{RO}}=2^{64}\) this expression for Static256's fixed-weight
-failure rate is nearly one, before constants, and gives no
-negligible-loss guarantee. At \(q_G+q_H+1\simeq 2^{64}\) the classical
-failure term alone is about \(2^{-64}\) for Static256 and about one for
-Static.
+et al. 2017}; \citeproc{ref-jiang2018}{Jiang et al. 2018}). With v0.8's
+tilted fixed-weight bounds (\(\log_2 \delta_{\mathrm{fixed}} < -48.34\),
+\(-128.33\), and \(-128.13\)), \textbf{both \texttt{Static} and
+\texttt{Static256} meet the standard \(\mathrm{DFR} < 2^{-128}\) static
+IND-CCA2 target}: at \(q_G+q_H+1\simeq 2^{64}\), the classical ROM
+failure term \((q_G+q_H+1)\delta\) is at most \(2^{-64.33}\) for Static
+and \(2^{-64.13}\) for Static256 (while \texttt{Ephemeral} is scoped to
+single-session or low-query ephemeral key exchange with
+\(\delta < 2^{-48.34}\)). Under generic QROM bounds,
+\(q_{\mathrm{RO}}\sqrt{\delta}\) reaches \(\approx 1\) at
+\(q_{\mathrm{RO}} = 2^{64}\) even for \(\delta < 2^{-128}\) and gives no
+negligible-loss QROM guarantee without tighter decryption-failure
+assumptions.
 
 The failure-finding framework of
 (\citeproc{ref-hovelmanns2022failing}{Hövelmanns et al. 2022}) separates
@@ -3601,13 +3851,17 @@ Meanwhile, a planted cubic block touching \(p_{\mathrm{cols}} = 3k/2\)
 distinct columns survives intact inside the \(\lfloor qn \rfloor\)
 retained columns (where every touched column automatically has internal
 degree \(2\), hence cannot be peeled!) with probability
-\(P_1(q) = \binom{\lfloor qn \rfloor}{3k/2} / \binom{n}{3k/2}\). One
-random column mask tests all \(L\) blocks simultaneously, giving
-multi-target survival
-\(\log_2 P_{\mathrm{hit}}(q) = \min\bigl(0,\, \log_2 L + \log_2 P_1(q)\bigr)\)
-and residual dual dimension
-\(\dim(\ker) = m_{\mathrm{core}} - n_{\mathrm{core}} - 128\) (accounting
-for the \(128\) public equations \(v^\top T = g_b\)).
+\(P_1(q) = \binom{\lfloor qn \rfloor}{3k/2} / \binom{n}{3k/2}\). We
+evaluate two separated peeling modes: \textbf{Mode A (multi-target
+union)} tests all \(L\) blocks simultaneously on one column mask, giving
+\(\log_2 P_{\mathrm{hit}}^{\mathrm{A}}(q) = \min\bigl(0,\, \log_2 L + \log_2 P_1(q)\bigr)\)
+with residual dual dimension
+\(\dim(\ker) = m_{\mathrm{core}} - n_{\mathrm{core}}\); \textbf{Mode B
+(single-target block \(b\))} targets a specific block \(b\) enforcing
+\(v^\top T = g_b\), giving
+\(\log_2 P_{\mathrm{hit}}^{\mathrm{B}}(q) = \log_2 P_1(q)\) with
+residual dual dimension
+\(\dim(\ker) = m_{\mathrm{core}} - n_{\mathrm{core}} - d_{\mathrm{msg}}\).
 
 To compare the analytical estimates with modern representation-technique
 ISD (\citeproc{ref-prange1962}{Prange 1962};
@@ -3631,26 +3885,31 @@ classical surfaces.
 
 \newpage
 \begingroup
-\small
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2190}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1333}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1333}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1524}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1143}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0952}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1524}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1938}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1008}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0853}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1395}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1395}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2016}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1395}}@{}}
 \caption{Classical work factors (\(\log_2\) operations) for the locked
-v0.7 fixed-weight presets from Isograph's internal peeling model,
-CryptographicEstimators 2.1.1 (\protect\texttt{SDEstimator}), and pooled
-fixed-ciphertext Gaussian elimination. E / S denotes Ephemeral / Static.
-Peeling \protect\texttt{bit=1} achieves its sweep minimum at the
-zero-kernel algebraic point \(q^\star=0.48\) across all three presets
-(\protect\texttt{bit=0} uses \protect\texttt{Stern} at \(q=0.54\) for
-Ephemeral/Static and \(q=0.52\) for Static256). Entries marked
-\protect\texttt{—} were not separately re-logged in the v0.7 sizing
-artifact.}\label{tbl:sdest-audit}\tabularnewline
+v0.8 fixed-weight presets (\protect\texttt{sizing.json}) from Isograph's
+internal amortized Dumer/peeling models, CryptographicEstimators 2.1.1
+(\protect\texttt{SDEstimator} \protect\texttt{bit=1} and
+\protect\texttt{bit=0}, with memory bits in parentheses; best algorithm
+is \protect\texttt{Stern} for CT ISD, Dual Key, and
+\protect\texttt{bit=0} peeling, and \protect\texttt{Algebra} at
+\(q^\star = 0.48\) for \protect\texttt{bit=1} peeling),
+sparse-\(H\)-aware ISD (\protect\texttt{opt} Wiedemann /
+\protect\texttt{Schur} block elimination), and pooled fixed-ciphertext
+Gaussian elimination. Mode A tests all \(L\) blocks per column mask
+(multi-target); Mode B targets a single block with the
+\(d_{\mathrm{msg}}\) constraints of
+\(v^\top T = g_b\).}\label{tbl:sdest-audit}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Attack Surface
@@ -3659,13 +3918,13 @@ Preset
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
 Internal
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
-SD bit=1
+\texttt{SD\ bit=1} (mem)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
-SD bit=0
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Best (\texttt{bit=1})
+\texttt{SD\ bit=0} (mem)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
-Fixed GE (Sparse / Dense)
+Sparse-\(H\) (\texttt{opt}/\texttt{Schur})
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Fixed GE (Sp./Dn.)
 \end{minipage} \\
 \midrule\noalign{}
 \endfirsthead
@@ -3677,38 +3936,42 @@ Preset
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
 Internal
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
-SD bit=1
+\texttt{SD\ bit=1} (mem)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
-SD bit=0
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Best (\texttt{bit=1})
+\texttt{SD\ bit=0} (mem)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
-Fixed GE (Sparse / Dense)
+Sparse-\(H\) (\texttt{opt}/\texttt{Schur})
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Fixed GE (Sp./Dn.)
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-\textbf{A. CT ISD} (\(K = n + 128\)) & Ephemeral & --- & \textbf{145.59}
-& 128.28 & \texttt{Stern} & \textbf{149.81} / 159.60 \\
-\textbf{A. CT ISD} (\(K = n + 128\)) & Static & --- & \textbf{163.89} &
-146.43 & \texttt{Stern} & \textbf{168.83} / 178.76 \\
-\textbf{B. Dual Key Rec.} (\texttt{nsol\ =\ log2\ L}) & Ephemeral & ---
-& \textbf{211.87} & 194.55 & \texttt{Stern} & n/a \\
-\textbf{B. Dual Key Rec.} (\texttt{nsol\ =\ log2\ L}) & Static & --- &
-\textbf{212.08} & 194.62 & \texttt{Stern} & n/a \\
-\textbf{C. Peeling Sweep} (\(q^\star = 0.48\)) & Ephemeral & 161.92 &
-\textbf{176.24} & 164.20 & Algebra & n/a \\
-\textbf{C. Peeling Sweep} (\(q^\star = 0.48\)) & Static & 161.77 &
-\textbf{176.23} & 164.25 & Algebra & n/a \\
-\textbf{C'. Empirical Peeling} (\(\alpha = 0.50\)) & E / S & 162.43 /
-162.29 & --- & --- & --- & n/a \\
-\textbf{A. CT ISD} (\(K=n+256\)) & Static256 & --- & \textbf{313.62} &
-293.86 & \texttt{Stern} & \textbf{320.66} / 332.68 \\
-\textbf{B. Dual Key Rec.} & Static256 & --- & \textbf{405.73} & 385.97 &
-\texttt{Stern} & n/a \\
-\textbf{C. Peeling Sweep} (\(q^\star = 0.48\)) & Static256 & 312.47 &
-\textbf{331.89} & 316.80 & Algebra & n/a \\
+\textbf{A. CT ISD} (\(K=n+128\)) & Ephemeral & 138.64 & \textbf{154.02}
+(46.51) & 136.52 (29.01) & 158.61 / 165.46 & \textbf{158.46} / 168.42 \\
+\textbf{A. CT ISD} (\(K=n+128\)) & Static & 154.06 & \textbf{169.28}
+(47.55) & 151.43 (29.70) & 174.16 / 181.05 & \textbf{174.04} / 184.32 \\
+\textbf{A. CT ISD} (\(K=n+256\)) & Static256 & 298.32 & \textbf{313.62}
+(53.27) & 293.86 (33.52) & 320.79 / 328.66 & \textbf{320.66} / 332.68 \\
+\textbf{B. Dual Key} (\texttt{nsol=log2\ L}) & Ephemeral & 229.69 &
+\textbf{235.64} (49.67) & 218.14 (32.17) & n/a & n/a \\
+\textbf{B. Dual Key} (\texttt{nsol=log2\ L}) & Static & 230.52 &
+\textbf{236.40} (50.72) & 218.55 (32.87) & n/a & n/a \\
+\textbf{B. Dual Key} (\texttt{nsol=log2\ L}) & Static256 & 399.94 &
+\textbf{405.73} (56.44) & 385.97 (36.68) & n/a & n/a \\
+\textbf{C1. Peeling Mode A} (multi) & Ephemeral & 181.48 &
+\textbf{195.58} (13.83) & 183.80 (22.36) & n/a & n/a \\
+\textbf{C1. Peeling Mode A} (multi) & Static & 181.47 & \textbf{195.83}
+(14.18) & 184.02 (23.05) & n/a & n/a \\
+\textbf{C1. Peeling Mode A} (multi) & Static256 & 313.20 &
+\textbf{331.89} (16.09) & 317.42 (25.22) & n/a & n/a \\
+\textbf{C2. Peeling Mode B} (single) & Ephemeral & 191.05 &
+\textbf{206.04} (13.83) & 193.52 (22.28) & n/a & n/a \\
+\textbf{C2. Peeling Mode B} (single) & Static & 191.57 & \textbf{206.63}
+(14.18) & 194.24 (22.99) & n/a & n/a \\
+\textbf{C2. Peeling Mode B} (single) & Static256 & 324.37 &
+\textbf{343.80} (16.09) & 328.71 (25.17) & n/a & n/a \\
 \end{longtable}
 
 \endgroup
@@ -3718,12 +3981,13 @@ Fixed GE (Sparse / Dense)
 
 \begin{figure}
 \centering
-\pandocbounded{\includegraphics[keepaspectratio,alt={Classical \textbackslash log\_2 bit-operation estimates for ciphertext ISD, fixed-ciphertext sparse Gaussian elimination, 2-core peeling with residual ISD, and multi-target dual key recovery across all three v0.7 presets. The vertical lines mark the 128-bit and 256-bit classical sizing targets.}]{figures/fig3_security_comparison.pdf}}
-\caption{Classical \(\log_2\) bit-operation estimates for ciphertext
-ISD, fixed-ciphertext sparse Gaussian elimination, 2-core peeling with
-residual ISD, and multi-target dual key recovery across all three v0.7
-presets. The vertical lines mark the 128-bit and 256-bit classical
-sizing targets.}\label{fig:security-comparison}
+\pandocbounded{\includegraphics[keepaspectratio,alt={Classical \textbackslash log\_2 work-factor estimates for ciphertext ISD, Mode A 2-core peeling with residual ISD, and multi-target dual key recovery across all three v0.8 presets (SDEstimator bit=0 vs.~bit=1). The vertical lines mark the 128-bit and 256-bit classical sizing targets.}]{figures/fig3_security_comparison.pdf}}
+\caption{Classical \(\log_2\) work-factor estimates for ciphertext ISD,
+Mode A 2-core peeling with residual ISD, and multi-target dual key
+recovery across all three v0.8 presets (\protect\texttt{SDEstimator}
+\protect\texttt{bit=0} vs.~\protect\texttt{bit=1}). The vertical lines
+mark the 128-bit and 256-bit classical sizing
+targets.}\label{fig:security-comparison}
 \end{figure}
 
 \endgroup
@@ -3736,90 +4000,96 @@ Four concrete findings emerge from Table~\ref{tbl:sdest-audit}:
 \item
   \textbf{Classical ciphertext-ISD headroom under both \texttt{bit=1}
   and \texttt{bit=0}:} Under constant-weight noise
-  \(w_{\mathrm{ct}} \in \{282, 327, 682\}\),
+  \(w_{\mathrm{ct}} \in \{302, 338, 682\}\),
   \texttt{SDEstimator(bit\_complexities=1)} places \texttt{Stern}
-  ciphertext decoding at \textbf{\texttt{145.59} bits} (Ephemeral),
-  \textbf{\texttt{163.89} bits} (Static), and \textbf{\texttt{313.62}
-  bits} (Static256). Even under \texttt{bit\_complexities=0} (word/gate
+  ciphertext decoding at \textbf{\texttt{154.02} bits} (Ephemeral, mem
+  \texttt{46.51}), \textbf{\texttt{169.28} bits} (Static, mem
+  \texttt{47.55}), and \textbf{\texttt{313.62} bits} (Static256, mem
+  \texttt{53.27}). Even under \texttt{bit\_complexities=0} (word/gate
   operations dropping the \(\log_2 m\) bit-width factor), all three
-  presets now clear their nominal classical targets cleanly:
-  \textbf{\texttt{128.28}} (Ephemeral), \textbf{\texttt{146.43}}
+  presets clear their nominal classical targets with ample margin:
+  \textbf{\texttt{136.52}} (Ephemeral), \textbf{\texttt{151.43}}
   (Static), and \textbf{\texttt{293.86}} (Static256).
 \item
-  \textbf{Multi-target dual key recovery:} With Ephemeral upgraded to
-  \(k = 100\) (matching Static's host weight),
-  \texttt{SDEstimator(nsolutions\ =\ log2\ L)} on
-  \(\mathcal{C}([H \mid T])^\perp\) places multi-target dual key
-  recovery at \textbf{\texttt{211.87} bits} (Ephemeral, \texttt{194.55}
-  at \texttt{bit=0}), \textbf{\texttt{212.08} bits} (Static,
-  \texttt{194.62} at \texttt{bit=0}), and \textbf{\texttt{405.73} bits}
-  (Static256, \texttt{385.97} at \texttt{bit=0}).
+  \textbf{Sparse-\(H\)-aware ISD vs.~dense M4RI and amortized
+  \texttt{bit=0} (\texttt{16m}):} Because \(H\) has row weight \(3\),
+  replacing M4RI dense Gaussian elimination per Prange iteration
+  (\texttt{48.44\ /\ 49.45\ /\ 54.99} bits) with sparse Wiedemann
+  (\texttt{opt}: \texttt{32.75\ /\ 33.41\ /\ 37.23} bits) or
+  Schur-complement elimination (\texttt{39.60\ /\ 40.29\ /\ 45.10} bits)
+  reduces per-iteration linear algebra by \(15.69\text{--}17.76\) bits
+  relative to M4RI, yet remains \(11.25\text{--}13.48\) bits \emph{more
+  expensive} per iteration than the amortized \(O(16m)\) column-swap
+  cost (\texttt{21.50\ /\ 21.85\ /\ 23.76} bits) already credited in
+  \texttt{SDEstimator(bit=0)} and internal Dumer. Thus
+  sparse-\(H\)-aware ISD (\texttt{158.61\ /\ 174.16\ /\ 320.79} bits)
+  stays \(+22.09\text{ to }+26.93\) bits above \texttt{SD\ bit=0} and
+  \(+4.59\text{ to }+7.18\) bits above \texttt{SD\ bit=1}.
 \item
-  \textbf{Peeling sweep minimum at \(q^\star = 0.48\):} Across all three
-  presets, replacing the inner solver with \texttt{SDEstimator(bit=1)}
-  places the global peeling-sweep minimum at the zero-kernel algebraic
-  point \(q^\star = 0.48\): \textbf{\texttt{176.24} bits} (Ephemeral),
-  \textbf{\texttt{176.23} bits} (Static), and \textbf{\texttt{331.89}
-  bits} (Static256), exceeding the internal analytical peeling proxy
-  (\texttt{161.92}, \texttt{161.77}, and \texttt{312.47} bits) by
-  \(+14.3\) to \(+19.4\) bits.
+  \textbf{Multi-target dual key recovery and separated Mode A / Mode B
+  peeling:} With both Category-1 presets at \(k = 112\),
+  \texttt{SDEstimator(nsolutions\ =\ log2\ L)} places multi-target dual
+  key recovery at \textbf{\texttt{235.64}} (Ephemeral, \texttt{218.14}
+  at \texttt{bit=0}), \textbf{\texttt{236.40}} (Static, \texttt{218.55}
+  at \texttt{bit=0}), and \textbf{\texttt{405.73}} (Static256,
+  \texttt{385.97} at \texttt{bit=0}). Separating Mode A (multi-target
+  column mask testing all \(L\) blocks simultaneously) from Mode B
+  (single-target mask enforcing \(v^\top T = g_b\)) gives
+  \texttt{195.58\ /\ 195.83\ /\ 331.89} (\texttt{bit=1},
+  \texttt{Algebra} at \(q^\star=0.48\)) and
+  \texttt{183.80\ /\ 184.02\ /\ 317.42} (\texttt{bit=0}, \texttt{Stern}
+  at \(q=0.54/0.54/0.52\)) for Mode A, versus
+  \(+10.46\text{ to }+11.91\) bits higher
+  (\texttt{206.04\ /\ 206.63\ /\ 343.80} at \texttt{bit=1}) for Mode B.
 \item
   \textbf{Fixed-ciphertext Gaussian elimination, BKW, and SoS analytical
-  checks:} The external estimator has no LPN module, so we evaluate
-  specialized sparse-LPN algorithms analytically:
-
-  \begin{itemize}
-  \tightlist
-  \item
-    \emph{Pooled-sample noise-free Gaussian elimination:} Drawing
-    \(N_{\mathrm{unk}} = n + d_{\mathrm{msg}}\) noise-free rows from a
-    fixed ciphertext of exact weight \(w_{\mathrm{ct}}\) plus sparse
-    \(O(3 N_{\mathrm{unk}}^2)\) Wiedemann/Lanczos elimination requires
-    \textbf{\texttt{149.81} bits} (Ephemeral, \texttt{159.60} dense),
-    \textbf{\texttt{168.83} bits} (Static, \texttt{178.76} dense), and
-    \textbf{\texttt{320.66} bits} (Static256, \texttt{332.68} dense),
-    confirming \(\ge 320.66\) bits for Static256 Category 5 / Tier B.
-  \item
-    \emph{BKW (\citeproc{ref-bkw2003}{Blum et al. 2003}) and SoS sample
-    density:} With relative weights
-    \(w_{\mathrm{ct}} / m \in \{0.001731,\, 0.001810,\, 0.000770\}\),
-    BKW reduction depth remains capped at \(8\text{--}9\) stages
-    (requiring \(> 2^{4800}\) to \(> 2^{24000}\) samples/operations),
-    and the sparse-LPN Sum-of-Squares / Kikuchi sample-density ratio
-    \(m / n^{3/2}\) is \(0.0198\) (Ephemeral), \(0.0188\) (Static), and
-    \(0.00850\) (Static256) \(\ll 1\).
-  \end{itemize}
+  checks:} Drawing \(N_{\mathrm{unk}} = n + d_{\mathrm{msg}}\)
+  noise-free rows from a fixed ciphertext of exact weight
+  \(w_{\mathrm{ct}}\) plus sparse Wiedemann elimination requires
+  \textbf{\texttt{158.46} bits} (Ephemeral, \texttt{168.42} dense),
+  \textbf{\texttt{174.04} bits} (Static, \texttt{184.32} dense), and
+  \textbf{\texttt{320.66} bits} (Static256, \texttt{332.68} dense). With
+  relative weights
+  \(w_{\mathrm{ct}} / m \in \{0.001628,\, 0.001431,\, 0.000770\}\), BKW
+  reduction depth remains capped at \(8\text{--}9\) stages
+  (\(> 2^{4800}\) to \(> 2^{24000}\) operations), and the sparse-LPN
+  Sum-of-Squares / Kikuchi sample-density ratio \(m / n^{3/2}\) is
+  \(0.01857\) (Ephemeral), \(0.01646\) (Static), and \(0.00850\)
+  (Static256) \(\ll 1\).
 \end{enumerate}
 
-\subsection{Structural Distinguishers (50-Key
-Audit)}\label{sec:multikey}
+\subsection{\texorpdfstring{Structural Distinguishers, Global Cycles,
+and \((R_1, \tilde{P})\)
+Factorization}{Structural Distinguishers, Global Cycles, and (R\_1, \textbackslash tilde\{P\}) Factorization}}\label{sec:multikey}
 
-To test whether real v0.7 \texttt{keygen\_preset\_seeded} keys leak
-finite-size statistical signatures across graph cycles, combinadic row
-ranks, variable-parity \(M = V R_1\) density, sender-cache weights, or
-joint \([H \mid T]\) spectra, we audited \(50\) consecutive Rust keys
-(\texttt{seeds\ 101..150}, sampling \(128\) planted hosts per key for
-\(6{,}400\) hosts per preset) on both Ephemeral and Static, plus a
-3-seed structural check on Static256 and a 5-key variable-parity
-\(M = V R_1\) audit across all three presets.
-Table~\ref{tbl:multikey-audit} reports the v0.7 distinguisher battery.
+To test whether compiled v0.8 Rust \texttt{keygen\_preset\_seeded} keys
+leak finite-size statistical signatures across graph cycles,
+non-backtracking spectra, variable-parity \(M = V R_1\) density, or
+\((R_1, \tilde{P})\) factorization, we audited \(50\) consecutive Rust
+keys (\texttt{seeds\ 101..150}) on both Ephemeral and Static and \(3\)
+keys (\texttt{seeds\ 101..103}) on Static256
+(\texttt{structural\_audit.json}). Table~\ref{tbl:multikey-audit}
+summarizes the compiled-Rust v0.8 structural audit.
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4444}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2778}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2778}}@{}}
-\caption{Summary of the v0.7 50-key structural and statistical
-distinguisher audit across \protect\texttt{Preset::Ephemeral} and
-\protect\texttt{Preset::Static}, plus the 5-key variable-parity
-\(M = V R_1\) density/kernel
-check.}\label{tbl:multikey-audit}\tabularnewline
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3925}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2056}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2056}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1963}}@{}}
+\caption{Summary of the compiled-Rust v0.8 structural audit across
+\protect\texttt{Preset::Ephemeral} (50 keys),
+\protect\texttt{Preset::Static} (50 keys), and
+\protect\texttt{Preset::Static256} (3 keys)
+(\protect\texttt{structural\_audit.json}).}\label{tbl:multikey-audit}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Structural Check or Distinguisher
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\texttt{Preset::Ephemeral} (Seeds 101-150)
+Ephemeral (50 keys)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\texttt{Preset::Static} (Seeds 101-150)
+Static (50 keys)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Static256 (3 keys)
 \end{minipage} \\
 \midrule\noalign{}
 \endfirsthead
@@ -3827,105 +4097,170 @@ Structural Check or Distinguisher
 \begin{minipage}[b]{\linewidth}\raggedright
 Structural Check or Distinguisher
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\texttt{Preset::Ephemeral} (Seeds 101-150)
+Ephemeral (50 keys)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\texttt{Preset::Static} (Seeds 101-150)
+Static (50 keys)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Static256 (3 keys)
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Wire length, exact degree \(12\), lex order, \(VH = 0\), \(0\) dup.
-triples & \(50/50\) pass (\(0\) duplicates) & \(50/50\) pass (\(0\)
-duplicates) \\
-Exact projection identity \(V T = G_{\mathrm{ECC}}\) (first 5 keys) &
-\(5/5\) pass & \(5/5\) pass \\
-Variable-parity \(M = V R_1\) density (\(d_1 \in \{15,16\}\), 5 keys) &
-\(35.21\%\) (\(50.92\%\) odd, \(\mathbf{1}\notin\ker M\): \(5/5\)) &
-\(31.87\%\) (\(50.01\%\) odd, \(\mathbf{1}\notin\ker M\): \(5/5\)) \\
-Realized host girth (\(6{,}400\) sampled hosts: mean,
-\texttt{{[}min,\ max{]}}) & \(7.923\), \texttt{{[}2,\ 8{]}} & \(7.922\),
-\texttt{{[}2,\ 8{]}} \\
-Sampled hosts containing a parallel edge (mean) & \(0.0128\) &
-\(0.0130\) \\
-Empirical 2-core \((n_{\mathrm{core}}, m_{\mathrm{core}})\) at
-\(\alpha = 0.50\) vs.~Molloy model & \((15{,}688.2, 16{,}494.2)\)
-vs.~\((15{,}707.6, 16{,}516.8)\) & \((17{,}424.9, 18{,}317.7)\)
-vs.~\((17{,}423.8, 18{,}321.4)\) \\
-Planted blocks surviving intact at \(\alpha = 0.50\) & \(0 / 50\) keys
-(\(0\) blocks) & \(0 / 50\) keys (\(0\) blocks) \\
-Empirical / analytical 2-core peeling + residual ISD & \(162.43\) /
-\(161.92\) bits & \(162.29\) / \(161.77\) bits \\
-Sender-cache \(T\) row-weight AUROC (\(50\) keys) & \(0.5004\) &
-\(0.4997\) \\
-Adjacent-row \(T\) inner-product overlap AUROC (first 10 keys) &
-\(0.5003\) & \(0.5002\) \\
-Normalized \([H \mid T]\) top / bottom singular-vector AUROC (10 keys) &
-\(0.5006\) / \(0.4991\) & \(0.4996\) / \(0.5003\) \\
-1-hop non-backtracking
-\(\mathrm{NB}_6 / \mathrm{NB}_8 / \mathrm{NB}_{10}\) AUROC (10 keys, 200
-anchors) & \(0.4995\) / \(0.5018\) / \(0.4990\) & \(0.5000\) /
-\(0.4997\) / \(0.4985\) \\
-Combinadic rank two-sample KS (planted vs.~background, 50 keys) & median
-\(p = 0.2255\); \(1/50\) at \(p < 0.01\) & median \(p = 0.1868\);
-\(3/50\) at \(p < 0.01\) \\
-Combinadic rank-gap KS vs.~10 pooled degree-matched nulls & mean
-\(p = 0.7007\) & mean \(p = 0.6734\) \\
+Exact \((3, 12)\)-biregular, distinct rows, \(VH = 0\) & \(50/50\) pass
+& \(50/50\) pass & \(3/3\) pass \\
+Row-level \(C_4\) AUROC (mean \(\pm\) std) & \(0.5000 \pm 0.00015\) &
+\(0.5000 \pm 0.00011\) & \(0.5000 \pm 0.00003\) \\
+Row-level \(C_6\) AUROC (mean \(\pm\) std) & \(0.4998 \pm 0.00065\) &
+\(0.4998 \pm 0.00048\) & \(0.5000 \pm 0.00012\) \\
+\(M = V R_1\) density (\(d_1 \in \{15,16\}\), 5 / 5 / 3 keys) &
+\(35.54\%\) (theory \(35.53\%\)) & \(31.10\%\) (theory \(31.10\%\)) &
+\(27.37\%\) (theory \(27.37\%\)) \\
+\(M = V R_1\) full \(\mathbb{F}_2\) rank \(L\) & \(5/5\) (rank
+\(1{,}408\)) & \(5/5\) (rank \(1{,}792\)) & \(3/3\) (rank
+\(3{,}840\)) \\
 \end{longtable}
 
-Across all \(6{,}400\) sampled hosts per preset, girth-8 repair
-preserves realized host girth \(7.923\) (Ephemeral) and \(7.922\)
-(Static), while the parallel-edge block fraction (\(0.0128\) and
-\(0.0130\)) closely tracks \(1 - e^{-\lambda_{\mathrm{doubles}}}\).
-Every row-weight, inner-product overlap, normalized \([H \mid T]\)
-singular-vector, and non-backtracking cycle AUROC lies within \(0.002\)
-of the uninformative \(0.5000\) baseline.
+\subsubsection{\texorpdfstring{Global \(C_4\)--\(C_{12}\) Cycle and
+Hashimoto Spectrum Distinguisher
+Audit}{Global C\_4--C\_\{12\} Cycle and Hashimoto Spectrum Distinguisher Audit}}\label{global-c_4c_12-cycle-and-hashimoto-spectrum-distinguisher-audit}
 
-\textbf{Variable-parity \(M = V R_1\) density and kernel elimination.}
-Under the legacy fixed even-weight expander (\(d_1 = 6\)), every row of
-\(M = V R_1\) had strictly even Hamming weight
-(\(\mathbf{1}_{2L} \in \ker(M)\) deterministically) and low row density
-(\(16.9\%\) Ephemeral, \(16.2\%\) Static, \(13.2\%\) Static256).
-Switching to variable-parity \(d_1 \in \{15, 16\}\) in v0.7 raises
-empirical \(M\) row density to \textbf{\texttt{35.21\%}} (Ephemeral,
-theory \(35.21\%\)), \textbf{\texttt{31.87\%}} (Static, theory
-\(31.87\%\)), and \textbf{\texttt{27.37\%}} (Static256, theory
-\(27.37\%\)), restores unbiased row parity (\(50.92\%\), \(50.01\%\),
-and \(49.73\%\) odd-weight rows), yields \(5/5\)
-\(\mathbf{1}_{2L} \notin \ker(M)\) and \(5/5\) full \(\mathbb{F}_2\)
-rank \(L\) on every preset, and pushes \(\mathrm{RM}(3,5)\) weight-4
-parity projections \(u^\top M \in \ker^L(\tilde{P})\) to
-near-half-weight (\(\mathrm{wt}(u^\top M) \approx 1{,}270.1\),
-\(1{,}509.7\), and \(3{,}678.2\), with ambient coset sizes
-\(\ge 2^{2411}\), \(2^{2915}\), and \(2^{7375}\)).
+Without triangle compensation, girth-8 host repair creates a theoretical
+deficit of \(\Delta C_6 = \frac{(d-1)^3}{2}\alpha(c-2) = 34.00\) missing
+global 6-cycles at \(\alpha = 0.85\) (Eq.~(\ref{eq:deficit-6cycle})),
+which is detectable in 10 vs.~10 global \(C_6\) comparisons against
+degree-matched nulls. To verify that v0.8's
+\texttt{Isograph\ Host\ Block\ v2\textbackslash{}x00} Poisson
+\(C_4 + C_6\) compensation eliminates global cycle and spectral
+signatures, we evaluated exact \(C_4\), \(C_6\), trace-adjusted
+\(C_8, C_{10}, C_{12}\) (validated to \texttt{max\_abs\_diff\ =\ 0}
+against exact Bass-Hashimoto traces on \(n=40, m=80\)), and nontrivial
+Hashimoto spectral radius \(\mu_{\mathrm{nontriv}}\) (bulk Ramanujan
+edge \(22^{1/4} = 2.1657\)) on 10 compiled v0.8 Rust keys vs.~10
+degree-matched nulls for both Ephemeral and Static
+(Table~\ref{tbl:global-cycles}). Every metric across both presets shows
+Welch \(p > 0.08\), confirming that both \(C_4\) and \(C_6\) counts
+match the null ensemble within sampling noise.
 
-\textbf{Full-graph Hashimoto spectrum, 4-cycle assortativity, and
-combinadic-rank KS diagnosis.} A targeted revision audit on the
-\((3,12)\)-biregular graph family further verified three structural
-properties: (i) full-graph Ihara-Bass Hashimoto non-backtracking spectra
-over 5 planted vs.~5 degree-matched null keys sit tightly on the
-bipartite Ramanujan bulk radius \(22^{1/4} = 2.1657\) (max nontrivial
-\(|\mu|\) mean \(2.1713\) planted vs.~\(2.1658\) null on Ephemeral;
-\(2.1734\) vs.~\(2.1695\) on Static; direct eigenvector residual
-\(\|Kz - \mu z\|_2/\|z\|_2 \le 3.93 \times 10^{-15}\)); (ii) although
-segregating the \(q = 1 - Lk/m\) background stub pool produces a
-theoretical background 4-cycle rate \(\frac{240}{m} + \frac{2}{qm}\)
-vs.~\(\frac{242}{m}\) planted, row-level 4-cycle, 1-hop, and 2-hop
-assortativity AUROCs sit at \(0.4991\text{--}0.5008\) across all three
-presets; and (iii) exact column-permutation testing (\(B = 199\)
-permutations over 50 keys) confirmed zero directional rank bias
-(sign-test \(p \ge 0.065\)) and showed that the apparent excess of small
-i.i.d. KS \(p\)-values arises from \(1.77\times\text{--}2.45\times\)
-within-block column-sharing variance inflation rather than sequential
-Fenwick depletion---under the column-permutation test, nominal
-calibration is restored (\(0/50\) and \(1/50\) at \(p < 0.01\); \(3/50\)
-at \(p < 0.05\); median \(p = 0.473\) and \(0.583\)).
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1157}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2810}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1736}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2562}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1736}}@{}}
+\caption{Global 10 vs.~10 cycle (\(C_4\)--\(C_{12}\)) and Hashimoto
+nontrivial spectral-radius (\(\mu_{\mathrm{nontriv}}\)) distinguisher
+audit on compiled v0.8 Rust keys with Poisson \(C_4 + C_6\) compensation
+(\protect\texttt{structural\_audit.json}). All Welch \(t\)-test
+\(p\)-values exceed \(0.08\).}\label{tbl:global-cycles}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Metric
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ephemeral Planted vs.~Null (10v10)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Eph. Rel. / \(p\) / AUC
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Static Planted vs.~Null (10v10)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sta. Rel. / \(p\) / AUC
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Metric
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ephemeral Planted vs.~Null (10v10)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Eph. Rel. / \(p\) / AUC
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Static Planted vs.~Null (10v10)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sta. Rel. / \(p\) / AUC
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\(C_4\) (exact) & \(121.6 \pm 6.2\) vs.~\(122.6 \pm 13.2\) & \(-0.82\%\)
+/ \(0.831\) / \(0.51\) & \(122.6 \pm 9.6\) vs.~\(122.7 \pm 12.5\) &
+\(-0.08\%\) / \(0.984\) / \(0.49\) \\
+\(C_6\) (exact) & \(1{,}795.9 \pm 46.5\) vs.~\(1{,}776.3 \pm 24.9\) &
+\(+1.10\%\) / \(0.260\) / \(0.68\) & \(1{,}763.1 \pm 50.9\)
+vs.~\(1{,}774.9 \pm 28.0\) & \(-0.66\%\) / \(0.531\) / \(0.40\) \\
+\(C_8\) (trace) & \(29{,}130.9 \pm 128.4\) vs.~\(29{,}257.2 \pm 178.7\)
+& \(-0.43\%\) / \(0.088\) / \(0.30\) & \(29{,}208.6 \pm 140.6\)
+vs.~\(29{,}261.0 \pm 114.5\) & \(-0.18\%\) / \(0.373\) / \(0.39\) \\
+\(C_{10}\) (trace) & \(515{,}296 \pm 674\) vs.~\(515{,}218 \pm 589\) &
+\(+0.02\%\) / \(0.786\) / \(0.54\) & \(515{,}076 \pm 730\)
+vs.~\(515{,}289 \pm 295\) & \(-0.04\%\) / \(0.408\) / \(0.43\) \\
+\(C_{12}\) (trace) & \(9{,}448{,}356 \pm 3{,}237\)
+vs.~\(9{,}448{,}758 \pm 3{,}695\) & \(-0.00\%\) / \(0.799\) / \(0.45\) &
+\(9{,}447{,}267 \pm 3{,}699\) vs.~\(9{,}449{,}376 \pm 3{,}614\) &
+\(-0.02\%\) / \(0.214\) / \(0.34\) \\
+\(\mu_{\mathrm{nontriv}}\) & \(2.1661 \pm 0.0012\)
+vs.~\(2.1657 \pm 0.0000\) & \(+0.02\%\) / \(0.343\) / \(0.55\) &
+\(2.1657 \pm 0.0000\) vs.~\(2.1691 \pm 0.0107\) & \(-0.16\%\) /
+\(0.343\) / \(0.45\) \\
+\end{longtable}
 
-A separate v0.7 Static256 structural check used three keys (seeds 101 to
-103): all \(3/3\) keys passed structural checks with degree 12 on all
-\(221{,}366\) columns, \(0\) duplicate row triples, \(VH=0\),
-\(VT=G_{\mathrm{ECC}}\), and \(T\)-weight AUROCs of \texttt{0.5003},
-\texttt{0.4990}, and \texttt{0.5003}.
+\subsubsection{\texorpdfstring{\((R_1, \tilde{P})\) Factorization and
+Biased \(M = V R_1\)
+Cryptanalysis}{(R\_1, \textbackslash tilde\{P\}) Factorization and Biased M = V R\_1 Cryptanalysis}}\label{r_1-tildep-factorization-and-biased-m-v-r_1-cryptanalysis}
+
+Because \(M = V R_1 \in \mathbb{F}_2^{L \times 2L}\) has sub-\(1/2\) row
+density \(\rho_M \in \{35.53\%, 31.10\%, 27.37\%\}\) and satisfies
+\(M \tilde{P} = G_{\mathrm{ECC}}\), a natural cryptanalytic question is
+whether an attacker can recover a row \(m_b = v_b^\top R_1\) directly
+from the public affine equation \(m_b \tilde{P} = g_b\) (or from
+\(\mathrm{RM}(3,5)\) weight-4 parity projections
+\(u^\top M \in \ker^L(\tilde{P})\)), or gain linear-algebraic leverage
+by coupling \(v_b^\top H = 0\), \(v_b^\top R_1 = m_b\), and
+\(m_b \tilde{P} = g_b\). Quantitative analysis
+(\texttt{structural\_audit.json}) rules out all three avenues:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Information-theoretic coset flooding on \(\tilde{P}\) alone:}
+  The expected row weight \(w_M = 2L \rho_M\) (\texttt{1,000} Ephemeral;
+  \texttt{1,115} Static; \texttt{2,102} Static256) exceeds the
+  Gilbert-Varshamov weight
+  \(w_{\mathrm{GV}}(\ker^L \tilde{P}) \in \{14, 13, 27\}\) by a factor
+  of \(w_M / w_{\mathrm{GV}} \in [71.5\times, 85.7\times]\)
+  (\texttt{71.5x}, \texttt{85.7x}, \texttt{77.9x}). Consequently, the
+  affine coset
+  \(\{z \in \mathbb{F}_2^{2L} : z^\top \tilde{P} = g_b, \mathrm{wt}(z) = w_M\}\)
+  contains \(2^{2509.0}\) (Ephemeral), \(2^{3071.6}\) (Static), and
+  \(2^{6240.2}\) (Static256) ambient solutions; any solver targeting
+  \(\tilde{P}\) alone recovers a non-secret coset member with
+  probability \(1 - 2^{-2509}\).
+\item
+  \textbf{\(\mathrm{RM}(3,5)\) weight-4 parity projections:} Forming
+  \(u^\top M \in \ker^L(\tilde{P})\) from weight-4 dual checks of
+  \(\mathrm{RM}(1,5)\) pushes projected density even closer to \(1/2\)
+  (\(p_4 \in \{0.4965, 0.4898, 0.4790\}\), mean weights
+  \texttt{1,397.2}, \texttt{1,756.1}, \texttt{3,679.9}), flooding the
+  ambient weight-\(w_4\) cosets with \(\ge 2^{2664.1}\) (Ephemeral),
+  \(\ge 2^{3423.6}\) (Static), and \(\ge 2^{7379.7}\) (Static256)
+  solutions.
+\item
+  \textbf{Zero net variable elimination and empirical correlation
+  checks:} Linearizing the factored system
+  \((v^\top H = 0, v^\top R_1 = m_b, m_b \tilde{P} = g_b)\) introduces
+  \(2L\) intermediate unknowns \(m_b\) alongside exactly \(2L\) defining
+  equations \(v^\top R_1 = m_b\), yielding \textbf{0 net variable
+  elimination} (eliminating \(m_b\) recovers the identical
+  \(n + d_{\mathrm{msg}}\) linear equations in \(m\) unknowns).
+  Empirically, sender-cache \(T = R_1 \tilde{P}\) row-weight,
+  adjacent-row overlap, and joint \([H \mid T]\) singular-value
+  diagnostics across v0.8 keys sit at uninformative baselines (adjacent
+  same-block overlap AUROCs \texttt{0.4995} and \texttt{0.5004},
+  row-weight AUROCs \texttt{0.4971} and \texttt{0.5020}, real vs.~null
+  Welch \(p \in [0.25, 0.91]\)).
+\end{enumerate}
 
 \subsection{Active Cryptanalysis: Kikuchi Spectra and
 XOR-SAT}\label{sec:active-cryptanalysis}
@@ -3985,9 +4320,9 @@ all \(6\) pairings (\(12 \mapsto 18\)) and drops the \(< 1\) finite-size
 attenuation \(((p-\ell)/(p-4))^2\), setting
 \(\ell^\star = \min\{\ell \ge 4 : \frac{18(\ell - 2)}{3k/2 - 4} > 1\}\)
 and counting active transitions
-\(2\binom{c}{2}n\binom{n - 4}{\ell^\star - 2}\) (\texttt{141.71}
-classical bits at \(\ell^\star = 11\) for v0.7 Ephemeral,
-\texttt{143.21} bits at \(\ell^\star = 11\) for v0.7 Static, and
+\(2\binom{c}{2}n\binom{n - 4}{\ell^\star - 2}\) (\texttt{155.76}
+classical bits at \(\ell^\star = 12\) for v0.8 Ephemeral,
+\texttt{159.59} bits at \(\ell^\star = 12\) for v0.8 Static, and
 \texttt{278.31} bits at \(\ell^\star = 19\) for Static256).
 
 To test empirically whether spectral localization onto planted
@@ -4196,6 +4531,10 @@ Fig.~\ref{fig:xor-sat-scaling} report the sub-GV scaling ladders:
   \texttt{1/3} solves within 60s.
 \end{itemize}
 
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+
 \begin{longtable}[]{@{}
   >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1938}}
   >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1085}}
@@ -4209,7 +4548,7 @@ medians that the solver did not reach within its time
 limit.}\label{tbl:subgv-sat}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-Ladder \& Rung \((c, k, n, m, L)\)
+Rung \((c, k, n, m, L)\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
 \(\mathbb{E}[N_k]\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -4223,7 +4562,7 @@ Degree-Matched Null (\texttt{S/U/T}, med)
 \endfirsthead
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-Ladder \& Rung \((c, k, n, m, L)\)
+Rung \((c, k, n, m, L)\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
 \(\mathbb{E}[N_k]\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -4237,33 +4576,33 @@ Degree-Matched Null (\texttt{S/U/T}, med)
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-\(c=6\): \((6, 4, 144, 288, 1)\) & \(1.06 \times 10^{-1}\) &
-\texttt{5/0/0}, pl \texttt{4/5}, \textbf{0.20s} (0.33s) &
-\texttt{5/0/0}, pl \texttt{5/5}, \textbf{0.42s} & \texttt{0/5/0}
-(\texttt{UNSAT}), \textbf{1.22s} \\
-\(c=6\): \((6, 6, 216, 432, 1)\) & \(5.41 \times 10^{-2}\) &
-\texttt{5/0/0}, pl \texttt{5/5}, \textbf{13.73s} (7.33s) &
-\texttt{5/0/0}, pl \texttt{5/5}, \textbf{15.24s} & \texttt{0/4/1}
-(\texttt{UNSAT}), \textbf{42.14s} \\
-\(c=6\): \((6, 8, 288, 576, 1)\) & \(2.90 \times 10^{-2}\) &
-\texttt{1/0/4}, pl \texttt{1/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, pl
-\texttt{0/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, \textbf{\(>45\) s} \\
-\(c=6\): \((6, 10, 360, 720, 1)\) & \(1.60 \times 10^{-2}\) &
-\texttt{0/0/5}, pl \texttt{0/5}, \textbf{\(>45\) s} & \texttt{2/0/3}, pl
-\texttt{2/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, \textbf{\(>45\) s} \\
-\(c=6\): \((6, 12, 432, 864, 1)\) & \(9.04 \times 10^{-3}\) &
-\texttt{0/0/5}, pl \texttt{0/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, pl
-\texttt{0/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, \textbf{\(>45\) s} \\
-\(c=12\): \((12, 4, 720, 2880, 1)\) & \(1.25 \times 10^{-1}\) &
-\texttt{0/0/3}, pl \texttt{0/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, pl
-\texttt{0/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, \textbf{\(>60\) s} \\
-\(c=12\): \((12, 6, 1080, 4320, 1)\) & \(6.94 \times 10^{-2}\) &
-\texttt{0/0/3}, pl \texttt{0/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, pl
-\texttt{0/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, \textbf{\(>60\) s} \\
-\(c=12\): \((12, 6, 1080, 4320, 20)\) & \(6.94 \times 10^{-2}\) &
-\texttt{1/0/2}, pl \texttt{1/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, pl
-\texttt{0/3}, \textbf{\(>60\) s} & \emph{(density control)} \\
+\((6, 4, 144, 288, 1)\) & \(1.06 \times 10^{-1}\) & \texttt{5/0/0}, pl
+\texttt{4/5}, \textbf{0.20s} (0.33s) & \texttt{5/0/0}, pl \texttt{5/5},
+\textbf{0.42s} & \texttt{0/5/0} (\texttt{UNSAT}), \textbf{1.22s} \\
+\((6, 6, 216, 432, 1)\) & \(5.41 \times 10^{-2}\) & \texttt{5/0/0}, pl
+\texttt{5/5}, \textbf{13.73s} (7.33s) & \texttt{5/0/0}, pl \texttt{5/5},
+\textbf{15.24s} & \texttt{0/4/1} (\texttt{UNSAT}), \textbf{42.14s} \\
+\((6, 8, 288, 576, 1)\) & \(2.90 \times 10^{-2}\) & \texttt{1/0/4}, pl
+\texttt{1/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, pl \texttt{0/5},
+\textbf{\(>45\) s} & \texttt{0/0/5}, \textbf{\(>45\) s} \\
+\((6, 10, 360, 720, 1)\) & \(1.60 \times 10^{-2}\) & \texttt{0/0/5}, pl
+\texttt{0/5}, \textbf{\(>45\) s} & \texttt{2/0/3}, pl \texttt{2/5},
+\textbf{\(>45\) s} & \texttt{0/0/5}, \textbf{\(>45\) s} \\
+\((6, 12, 432, 864, 1)\) & \(9.04 \times 10^{-3}\) & \texttt{0/0/5}, pl
+\texttt{0/5}, \textbf{\(>45\) s} & \texttt{0/0/5}, pl \texttt{0/5},
+\textbf{\(>45\) s} & \texttt{0/0/5}, \textbf{\(>45\) s} \\
+\((12, 4, 720, 2880, 1)\) & \(1.25 \times 10^{-1}\) & \texttt{0/0/3}, pl
+\texttt{0/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, pl \texttt{0/3},
+\textbf{\(>60\) s} & \texttt{0/0/3}, \textbf{\(>60\) s} \\
+\((12, 6, 1080, 4320, 1)\) & \(6.94 \times 10^{-2}\) & \texttt{0/0/3},
+pl \texttt{0/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, pl \texttt{0/3},
+\textbf{\(>60\) s} & \texttt{0/0/3}, \textbf{\(>60\) s} \\
+\((12, 6, 1080, 4320, 20)\) & \(6.94 \times 10^{-2}\) & \texttt{1/0/2},
+pl \texttt{1/3}, \textbf{\(>60\) s} & \texttt{0/0/3}, pl \texttt{0/3},
+\textbf{\(>60\) s} & \emph{(density control)} \\
 \end{longtable}
+
+\endgroup
 
 \begingroup
 \setkeys{Gin}{width=\linewidth,height=\textheight,keepaspectratio}
@@ -4278,44 +4617,63 @@ right-censored medians above the 45 s limit.}\label{fig:xor-sat-scaling}
 
 \endgroup
 
-Finally, Table~\ref{tbl:paired-ht} reports the rank-clean paired
-\((H, T_{\mathrm{sparse}} = R_1\tilde{P})\)
-vs.~\((H, T_{\mathrm{dense}})\) ablation
-(\(d_{\mathrm{msg}} = 12, L = 8\), so \(2L = 16 > d_{\mathrm{msg}}\)
-with verified
-\(\mathrm{rank}_{\mathbb{F}_2}(T_{\mathrm{sparse}}) = \mathrm{rank}_{\mathbb{F}_2}(T_{\mathrm{dense}}) = 12\)
-on all \(12/12\) matched seeds per rung, \texttt{time\_limit\ =\ 30s},
-enforcing \(v^\top H = 0\) and \(v^\top T = g_0\)). With rank-cap
-contamination eliminated, no statistically significant advantage exists
-for \(T_{\mathrm{sparse}}\) over \(T_{\mathrm{dense}}\) at any rung
-(Wilcoxon two-sided \(p \ge 0.11\) everywhere; target-block \(V_0\)
-recovery matches closely across all rungs). In all three production
-presets,
-\(2L \in \{2{,}560,\; 3{,}072,\; 7{,}680\} \gg d_{\mathrm{msg}} \in \{128,\; 256\}\),
+Finally, Table~\ref{tbl:paired-ht} reports the sub-GV paired XOR-SAT
+ablation (\texttt{xorsat\_ablation.json}) comparing
+\(H + T_{\mathrm{sparse}}\) (\(T_{\mathrm{sparse}} = R_1\tilde{P}\)),
+the explicit factored encoding \(H + (R_1, \tilde{P})\) with
+intermediate variables \(m_b = v^\top R_1\), and
+\(H + T_{\mathrm{dense}}\)
+(\(c = 6, L = 8, d_{\mathrm{msg}} = 12, t = 2L = 16\), verified full
+rank \(12/12\) per rung, \texttt{time\_limit\ =\ 45s}, enforcing
+\(v^\top H = 0\) and \(v^\top T = g_0\)). Because the conditional
+ambient cover expectation satisfies
+\(2^{-12}\mathbb{E}[N_k] \le 6.08 \times 10^{-3} \ll 1\) across all
+rungs \(k \in \{4, 6, 8, 10\}\), \textbf{100\% of solved trials recover
+the exact planted target block \(V_0\)} across all three encodings. No
+statistically significant advantage exists for \(T_{\mathrm{sparse}}\)
+over \(T_{\mathrm{dense}}\) at any rung (Wilcoxon two-sided
+\(p \ge 0.52\) everywhere), and exposing \((R_1, \tilde{P})\) explicitly
+is consistently \emph{slower} than \(T_{\mathrm{dense}}\) due to the
+\(2L\) extra auxiliary variables. In all three production presets,
+\(2L \in \{2{,}816,\; 3{,}584,\; 7{,}680\} \gg d_{\mathrm{msg}} \in \{128,\; 256\}\),
 so the inner dimension never caps the rank of \(T_{\mathrm{sparse}}\).
 
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+
 \begin{longtable}[]{@{}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0333}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1083}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3083}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2500}}@{}}
-\caption{Rank-clean paired \((H, T_{\mathrm{sparse}} = R_1\tilde{P})\)
-vs.~\((H, T_{\mathrm{dense}})\) XOR-SAT ablation
-(\(d_{\mathrm{msg}} = 12\), \(L = 8\), \(2L = 16 > 12\), verified full
-rank \(12/12\) per rung, \(12\) matched seeds/rung,
-\protect\texttt{time\_limit\ =\ 30s}).}\label{tbl:paired-ht}\tabularnewline
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0260}}
+  >{\centering\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0649}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1169}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2273}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2273}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2273}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1104}}@{}}
+\caption{Sub-GV paired XOR-SAT ablation comparing
+\(H + T_{\mathrm{sparse}}\), explicit factored \(H + (R_1, \tilde{P})\),
+and \(H + T_{\mathrm{dense}}\)
+(\(c = 6, L = 8, d_{\mathrm{msg}} = 12, t = 16\), verified full rank
+\(12/12\), \(12\) matched seeds/rung,
+\protect\texttt{time\_limit\ =\ 45s};
+\protect\texttt{xorsat\_ablation.json}). \protect\texttt{S/T} denotes
+SAT/timeout counts (0 UNSAT); \(V_0\) gives exact target recovery among
+solved trials.}\label{tbl:paired-ht}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedleft
 \(k\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\centering
-\((n, m, L)\)
+\((n, m)\)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\(2^{-12}\mathbb{E}[N_k]\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\(H + T_{\mathrm{sparse}}\) (\texttt{S/U/T}, \(V_0\), med / unc)
+\(H + T_{\mathrm{sparse}}\) (\texttt{S/T}, \(V_0\), med)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\(H + T_{\mathrm{dense}}\) (\texttt{S/U/T}, \(V_0\), med / unc)
+\(H + (R_1, \tilde{P})\) (\texttt{S/T}, \(V_0\), med)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Paired \texttt{W/L/T} \& Two-Sided \(p\)
+\(H + T_{\mathrm{dense}}\) (\texttt{S/T}, \(V_0\), med)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Sp. vs.~Dn. (\(p\))
 \end{minipage} \\
 \midrule\noalign{}
 \endfirsthead
@@ -4323,54 +4681,71 @@ Paired \texttt{W/L/T} \& Two-Sided \(p\)
 \begin{minipage}[b]{\linewidth}\raggedleft
 \(k\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\centering
-\((n, m, L)\)
+\((n, m)\)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+\(2^{-12}\mathbb{E}[N_k]\)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\(H + T_{\mathrm{sparse}}\) (\texttt{S/U/T}, \(V_0\), med / unc)
+\(H + T_{\mathrm{sparse}}\) (\texttt{S/T}, \(V_0\), med)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\(H + T_{\mathrm{dense}}\) (\texttt{S/U/T}, \(V_0\), med / unc)
+\(H + (R_1, \tilde{P})\) (\texttt{S/T}, \(V_0\), med)
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Paired \texttt{W/L/T} \& Two-Sided \(p\)
+\(H + T_{\mathrm{dense}}\) (\texttt{S/T}, \(V_0\), med)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Sp. vs.~Dn. (\(p\))
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-6 & \((24, 96, 8)\) & \texttt{12/0/0}, \(V_0 = 10/12\), \textbf{2.12s} /
-2.12s & \texttt{12/0/0}, \(V_0 = 10/12\), \textbf{3.08s} / 3.08s &
-\texttt{6W\ /\ 6L\ /\ 0T}, \(p = 0.4697\) \\
-8 & \((24, 96, 8)\) & \texttt{12/0/0}, \(V_0 = 1/12\), \textbf{4.75s} /
-4.75s & \texttt{12/0/0}, \(V_0 = 0/12\), \textbf{6.88s} / 6.88s &
-\texttt{9W\ /\ 3L\ /\ 0T}, \(p = 0.1099\) \\
-10 & \((30, 120, 8)\) & \texttt{12/0/0}, \textbf{\(V_0 = 0/12\)},
-\textbf{9.17s} / 9.17s & \texttt{10/0/2}, \textbf{\(V_0 = 0/12\)},
-\textbf{3.59s} / 1.28s & \texttt{5W\ /\ 7L\ /\ 0T}, \(p = 0.9697\) \\
-12 & \((36, 144, 8)\) & \texttt{11/0/1}, \textbf{\(V_0 = 0/12\)},
-\textbf{5.82s} / 3.52s & \texttt{11/0/1}, \textbf{\(V_0 = 0/12\)},
-\textbf{2.86s} / 2.80s & \texttt{4W\ /\ 8L\ /\ 0T}, \(p = 0.7334\) \\
+4 & \((48, 96)\) & \(2.10 \times 10^{-4}\) & \texttt{12/0}, \(12/12\),
+\textbf{0.019s} & \texttt{12/0}, \(12/12\), \textbf{0.101s} &
+\texttt{12/0}, \(12/12\), \textbf{0.014s} & \(0.970\) \\
+6 & \((48, 96)\) & \(8.65 \times 10^{-4}\) & \texttt{12/0}, \(12/12\),
+\textbf{0.162s} & \texttt{12/0}, \(12/12\), \textbf{0.430s} &
+\texttt{12/0}, \(12/12\), \textbf{0.173s} & \(0.569\) \\
+8 & \((54, 108)\) & \(3.17 \times 10^{-3}\) & \texttt{12/0}, \(12/12\),
+\textbf{2.582s} & \texttt{12/0}, \(12/12\), \textbf{4.832s} &
+\texttt{12/0}, \(12/12\), \textbf{3.053s} & \(0.519\) \\
+10 & \((72, 144)\) & \(6.08 \times 10^{-3}\) & \texttt{8/4}, \(8/8\),
+\textbf{19.795s} & \texttt{8/4}, \(8/8\), \textbf{34.328s} &
+\texttt{11/1}, \(11/11\), \textbf{20.831s} & \(0.850\) \\
 \end{longtable}
+
+\endgroup
 
 \subsection{Quantum Security and the Quartic Kikuchi
 Question}\label{sec:quantum}
 
 Table~\ref{tbl:quantum-audit} evaluates post-quantum concrete work
-factors across Grover-accelerated ISD
-(\citeproc{ref-bernstein2010grover}{Bernstein 2010};
-\citeproc{ref-kachigartillich2017}{Kachigar and Tillich 2017}) and
-quantum Kikuchi algorithms
+factors across Grover-accelerated ISD, Kachigar-Tillich quantum ISD
+(\citeproc{ref-kachigartillich2017}{Kachigar and Tillich 2017}),
+Bernstein quantum Prange (\(0.5 T_p + T_g\))
+(\citeproc{ref-bernstein2010grover}{Bernstein 2010}), exact ambient
+3-sparse Kikuchi, and planted non-commuting Kikuchi
 (\citeproc{ref-schmidhuber2025quartic}{Schmidhuber et al. 2025};
 \citeproc{ref-schmidhuber2026sharp}{Schmidhuber and Hastings 2026}) for
-the locked v0.7 presets.
+the locked v0.8 presets (\texttt{sizing.json}).
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{5pt}
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3051}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1441}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1441}}
-  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2119}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1949}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3030}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1439}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1439}}
+  >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2197}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1894}}@{}}
 \caption{Post-quantum work-factor audit (\(\log_2\) operations) for the
-locked v0.7 presets. Ephemeral and Static are compared against 64
-quantum bits; Static256 is compared against 128 quadratic bits and 64
-hypothetical quartic bits.}\label{tbl:quantum-audit}\tabularnewline
+locked v0.8 presets (\protect\texttt{sizing.json}). Ephemeral and Static
+are compared against 64 quantum bits; Static256 is compared against 128
+quadratic bits and 64 hypothetical quartic bits. Exact ambient Kikuchi
+levels are \(\ell_{\mathrm{amb}} = 2{,}937 / 3{,}732 / 13{,}921\);
+classical planted NC Kikuchi state counts are
+\protect\texttt{155.76\ /\ 159.59\ /\ 278.31} (\(\ell^\star\)),
+\protect\texttt{143.59\ /\ 147.07\ /\ 264.65} (\(\ell^\star{-}1\)), and
+\protect\texttt{131.25\ /\ 134.39\ /\ 250.89}
+(\(\ell^\star{-}2\)).}\label{tbl:quantum-audit}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Quantum Attack Surface
@@ -4401,40 +4776,47 @@ Status
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-\textbf{Quantum CT ISD} (\texttt{0.5x\ SDEst} Grover LB) & 72.80 & 81.95
-& 156.81 & \(\ge 64\) / \(\ge 128\) bits \\
-\textbf{Quantum CT ISD} (Kachigar-Tillich
-\texttt{\textasciitilde{}0.58x\ SDEst}
-(\citeproc{ref-kachigartillich2017}{Kachigar and Tillich 2017})) & 84.44
-& 95.06 & 181.90 & \(\ge 64\) / \(\ge 128\) bits \\
-\textbf{Quantum Key-Recovery ISD} (\texttt{0.5x} Dual / \texttt{0.5x}
-Peeling \texttt{SDEst}) & 105.93 / 88.12 & 106.04 / 88.12 & 202.87 /
-165.95 & \(\ge 64\) / \(\ge 128\) bits \\
-\textbf{Ambient 3-Sparse CT Kikuchi} (Quadratic / Quartic) &
-\(> 6{,}500\) / \(> 3{,}200\) & \(> 7{,}700\) / \(> 3{,}800\) &
-37,479.66 / 18,739.83 & Unaffected (\(> 3{,}200\) bits) \\
-\textbf{Planted NC Kikuchi} (\(\ell^\star = 11 / 11 / 19\), classical
-\texttt{141.71\ /\ 143.21\ /\ 278.31}, Quadratic \texttt{0.5x}) &
-\textbf{70.86} & \textbf{71.60} & \textbf{139.16} & \(\ge 64\) /
-\(\ge 128\) bits \\
-\textbf{Planted NC Kikuchi Tightened} (\(\ell = 10 / 10 / 18\),
-classical \texttt{129.57\ /\ 130.91\ /\ 264.65}, Quadratic
-\texttt{0.5x}) & \textbf{64.78} & \textbf{65.46} & \textbf{132.32} &
-\textbf{All presets clear target} \\
+\textbf{Quantum CT ISD} (Grover \texttt{0.5x}, \texttt{bit=1} /
+\texttt{bit=0}) & 77.01 / 68.26 & 84.64 / 75.72 & 156.81 / 146.93 &
+\(\ge 64\) / \(\ge 128\) bits \\
+\textbf{Quantum CT ISD} (KT \texttt{0.58x}, \texttt{bit=1} /
+\texttt{bit=0}) & 89.33 / 79.18 & 98.18 / 87.83 & 181.90 / 170.44 &
+\(\ge 64\) / \(\ge 128\) bits \\
+\textbf{Bernstein Q-Prange} (\(0.5 T_p + T_g\)) & 111.37 & 119.83 &
+196.77 & \(\ge 64\) / \(\ge 128\) bits \\
+\textbf{Quantum Key ISD} (\texttt{0.5x} Dual / Mode A Peel
+\texttt{bit=1}) & 117.82 / 97.79 & 118.20 / 97.91 & 202.87 / 165.95 &
+\(\ge 64\) / \(\ge 128\) bits \\
+\textbf{Ambient 3-Sparse CT Kikuchi} (\(\ell_{\mathrm{amb}}\), Quad /
+Quartic) & 7,892.86 / 3,946.43 & 10,034.68 / 5,017.34 & 37,495.26 /
+18,747.63 & Unaffected (\(\ell_{\mathrm{amb}} \ge 2{,}937\)) \\
+\textbf{Planted NC Kikuchi} (\(\ell^\star = 12 / 12 / 19\), Quad
+\texttt{0.5x}) & \textbf{77.88} & \textbf{79.80} & \textbf{139.16} &
+\(\ge 64\) / \(\ge 128\) bits \\
+\textbf{Planted NC Kikuchi} (\(\ell^\star{-}1 = 11 / 11 / 18\), Quad
+\texttt{0.5x}) & \textbf{71.79} & \textbf{73.53} & \textbf{132.32} &
+\(\ge 64\) / \(\ge 128\) bits \\
+\textbf{Planted NC Kikuchi} (\(\ell^\star{-}2 = 10 / 10 / 17\), Quad
+\texttt{0.5x}) & \textbf{65.63} & \textbf{67.19} & \textbf{125.45} &
+Cat. 1 \(\ge 64\) bits \\
 \textbf{Planted NC Kikuchi} (\(\ell^\star / \ell^\star{-}1\),
-\textbf{Hypothetical Quartic \texttt{0.25x}}) & \textbf{35.43}
-\emph{(32.39)} & \textbf{35.80} \emph{(32.73)} & \textbf{69.58}
-\emph{(66.16)} & \textbf{Open warning (Cat. 1 \(< 64\) bits)} \\
+\textbf{Hyp. Quartic \texttt{0.25x}}) & \textbf{38.94} \emph{(35.90)} &
+\textbf{39.90} \emph{(36.77)} & \textbf{69.58} \emph{(66.16)} &
+\textbf{Open warning (Cat. 1 \(< 64\) bits)} \\
 \end{longtable}
 
+\endgroup
+
 Under standard quadratic amplitude amplification (\texttt{0.5x}
-classical exponent) and Kachigar-Tillich quantum ISD (\texttt{0.58x}
-(\citeproc{ref-kachigartillich2017}{Kachigar and Tillich 2017})), all
-ISD surfaces and \textbf{all three presets' exact-degree tightened
-(\(\ell = \ell^\star - 1\)) planted Kikuchi state counts} now clear
-their quadratic quantum targets cleanly (\texttt{64.78} bits Ephemeral,
-\texttt{65.46} bits Static, and \texttt{132.32} bits Static256),
-resolving the v0.6 Ephemeral \(k=88\) tightened Kikuchi deficit.
+classical exponent), Kachigar-Tillich quantum ISD (\texttt{0.58x}
+(\citeproc{ref-kachigartillich2017}{Kachigar and Tillich 2017})), and
+Bernstein quantum Prange (\texttt{0.5\ Tp\ +\ Tg}), all ISD surfaces and
+\textbf{all three presets' tightened (\(\ell = \ell^\star - 1\)) planted
+Kikuchi state counts} clear their quadratic quantum targets with wide
+margin (\texttt{71.79} bits Ephemeral, \texttt{73.53} bits Static, and
+\texttt{132.32} bits Static256), and both Category-1 presets remain
+above 64 quadratic bits even at \(\ell^\star - 2 = 10\) (\texttt{65.63}
+and \texttt{67.19} bits).
 
 \textbf{Analysis of the Quartic Quantum Kikuchi Question.} Schmidhuber,
 O'Donnell, Kothari, and Babbush
@@ -4449,12 +4831,13 @@ Kikuchi adjacency operator achieves a \textbf{quartic (\(0.25\times\))
 quantum speedup} in \(\log(\text{space})\) qubits over the classical
 \(n^{\Theta(\ell)}\) Kikuchi state dimension. On Isograph's
 \textbf{ambient 3-sparse ciphertext} (\(m = 4n\)), even a \(0.25\times\)
-exponent leaves \(> 3{,}200\) quantum bits. On the \textbf{public-key
-planted cover}, however, if a \(0.25\times\) exponent applied directly
-to the planted non-commuting Kikuchi state counts (\texttt{141.71} and
-\texttt{143.21} classical bits), quantum key recovery would fall to
-\textbf{\texttt{35.43} bits} (Ephemeral) and \textbf{\texttt{35.80}
-bits} (Static).
+exponent leaves \texttt{3,946} to \texttt{18,748} quantum bits
+(\(\ell_{\mathrm{amb}} = 2{,}937 / 3{,}732 / 13{,}921\)). On the
+\textbf{public-key planted cover}, however, if a \(0.25\times\) exponent
+applied directly to the planted non-commuting Kikuchi state counts
+(\texttt{155.76} and \texttt{159.59} classical bits), quantum key
+recovery would fall to \textbf{\texttt{38.94} bits} (Ephemeral) and
+\textbf{\texttt{39.90} bits} (Static).
 
 Whether (\citeproc{ref-schmidhuber2025quartic}{Schmidhuber et al. 2025};
 \citeproc{ref-schmidhuber2026sharp}{Schmidhuber and Hastings 2026})
@@ -4480,8 +4863,8 @@ for three technical reasons:
   \emph{Polynomial block-encoding and walk-length prefactors:} Even when
   guiding-state overlap holds, quantum phase estimation incurs
   \(\mathrm{poly}(n, \ell, \bar{d}_\ell^{\mathrm{bk}})\) gate overhead
-  per step that is non-negligible at \(\ell^\star = 11\),
-  \(n \approx 4 \times 10^4\).
+  per step that is non-negligible at \(\ell^\star = 12\) (tightened
+  \(11\)), \(n \approx 4.6\text{--}5.9 \times 10^4\).
 \item
   \emph{Exact re-sizing if quartic scaling applies:} Should a
   guiding-state-free quartic quantum Kikuchi algorithm be discovered for
@@ -4496,15 +4879,17 @@ for three technical reasons:
   \begin{itemize}
   \tightlist
   \item
-    For \(L = 1{,}280\) (Ephemeral): \(k \ge 208\) (\(\ell^\star = 20\))
+    For \(L = 1{,}408\) (Ephemeral): \(k \ge 208\) (\(\ell^\star = 20\))
     and
-    \(n \ge \lceil 1.25 \times 1{,}280 \times 208 / 4 \rceil = 83{,}200 \to 92{,}800\)
-    (\(m = 371{,}200\), giving \texttt{268.07} classical /
-    \texttt{67.02} quartic bits).
+    \(n \ge \lceil 1.25 \times 1{,}408 \times 208 / 4 \rceil = 91{,}520\)
+    (\(m = 366{,}080\), giving \texttt{267.69} classical /
+    \texttt{66.92} quartic bits).
   \item
-    For \(L = 1{,}536\) (Static): \(k \ge 196\) (\(\ell^\star = 19\))
-    and \(n \ge 105{,}600\) (\(m = 422{,}400\), giving \texttt{259.09}
-    classical / \texttt{64.77} quartic bits).
+    For \(L = 1{,}792\) (Static): \(k \ge 196\) (\(\ell^\star = 19\))
+    and
+    \(n \ge \lceil 1.25 \times 1{,}792 \times 196 / 4 \rceil = 109{,}760\)
+    (\(m = 439{,}040\), giving \texttt{260.10} classical /
+    \texttt{65.02} quartic bits).
   \end{itemize}
 \end{enumerate}
 
@@ -4535,11 +4920,11 @@ govern performance and interoperability:
 \item
   \textbf{Deterministic parallel host generation:} Separating sequential
   Fenwick column allocation from indexed
-  \texttt{Isograph\ Host\ Block\ v1} \texttt{rayon} parallel host
+  \texttt{Isograph\ Host\ Block\ v2} \texttt{rayon} parallel host
   generation produces byte-for-byte identical keys across arbitrary
   thread counts and matches the Python reference test vectors
-  (\texttt{265.1\ ms} Ephemeral, \texttt{339.3\ ms} Static, and
-  \texttt{1.854\ s} Static256 across 10 trials).
+  (\texttt{321.91\ ms} Ephemeral, \texttt{431.76\ ms} Static, and
+  \texttt{1.904\ s} Static256 across 10 trials).
 \item
   \textbf{Oblivious bit-sliced secret projection and constant-time
   fixed-weight sampling:} To avoid secret-dependent memory indexing
@@ -4551,7 +4936,7 @@ govern performance and interoperability:
   or \texttt{0}), and \texttt{project\_planted} streams linearly across
   all \(m\) ciphertext bits, XORing
   \texttt{b\_mask\ \&\ ct\_eq\_u32\_mask(word,\ target\_w)} across all
-  \(L / 64 \in \{20, 24, 60\}\) output 64-bit words on every row.
+  \(L / 64 \in \{22, 28, 60\}\) output 64-bit words on every row.
   Encryption samples exact constant-weight noise
   \(e \leftarrow \mathcal{S}_{m, w_{\mathrm{ct}}}\) via branchless
   backward Floyd/Sendrier sampling (\texttt{fixed\_weight\_words\_ct})
@@ -4563,14 +4948,14 @@ govern performance and interoperability:
   \(T = R_1 \tilde{P}\) eliminates per-ciphertext variable-parity
   SHAKE-256 expansion in the row cursor. The \texttt{SenderCache} packs
   \(m\) \texttt{u128} words for Ephemeral and Static, using
-  \(2.49\text{ MiB}\) (\(2{,}606{,}592\text{ B}\)) and
-  \(2.76\text{ MiB}\) (\(2{,}891{,}392\text{ B}\)), respectively. For
+  \(2.83\text{ MiB}\) (\(2{,}968{,}448\text{ B}\)) and
+  \(3.60\text{ MiB}\) (\(3{,}778{,}048\text{ B}\)), respectively. For
   Static256 it packs \(2m\) \texttt{u128} words in \(27.02\text{ MiB}\)
   (\(28{,}334{,}848\text{ B}\)). Cached encapsulation emits
-  bit-identical ciphertexts and runs \(24.3\times\) faster on Ephemeral
-  (\(33.68\) to \(1.39\text{ ms}\)), \(22.8\times\) faster on Static
-  (\(37.99\) to \(1.67\text{ ms}\)), and \(14.8\times\) faster on
-  Static256 (\(203.80\) to \(13.75\text{ ms}\)).
+  bit-identical ciphertexts and runs \(22.6\times\) faster on Ephemeral
+  (\(38.18\) to \(1.69\text{ ms}\)), \(22.0\times\) faster on Static
+  (\(49.28\) to \(2.24\text{ ms}\)), and \(14.6\times\) faster on
+  Static256 (\(201.37\) to \(13.82\text{ ms}\)).
 \end{enumerate}
 
 \begin{longtable}[]{@{}
@@ -4579,10 +4964,11 @@ govern performance and interoperability:
   >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1894}}
   >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1894}}
   >{\raggedleft\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2045}}@{}}
-\caption{Native Rust v0.7 \protect\texttt{-\/-release} benchmark medians
-on a desktop workstation (seed 101; 10 keygen trials; testbed
-specifications and reproduction commands appear in Computational
-Supplement Section S1).}\label{tbl:rust-bench}\tabularnewline
+\caption{Native Rust v0.8 \protect\texttt{-\/-release} benchmark medians
+on a desktop workstation (seed 101; 10 keygen trials;
+\protect\texttt{benchmarks.json}; testbed specifications and
+reproduction commands appear in Computational Supplement Section
+S1).}\label{tbl:rust-bench}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Operation
@@ -4614,73 +5000,79 @@ Static256 Median
 \bottomrule\noalign{}
 \endlastfoot
 \texttt{pke::keygen\_preset\_seeded} (\texttt{rayon} parallel) & 10 &
-\texttt{265.1\ ms} & \texttt{339.3\ ms} & \texttt{1.854\ s} \\
+\texttt{321.91\ ms} & \texttt{431.76\ ms} & \texttt{1.904\ s} \\
 \texttt{PublicKey::to\_bytes} (Elias-Fano encode) & 10 &
-\texttt{2.36\ ms} & \texttt{2.75\ ms} & \texttt{13.12\ ms} \\
+\texttt{2.68\ ms} & \texttt{3.43\ ms} & \texttt{12.94\ ms} \\
 \texttt{PublicKey::from\_bytes} (validate and decode) & 10 &
-\texttt{18.71\ ms} & \texttt{21.11\ ms} & \texttt{114.79\ ms} \\
+\texttt{21.71\ ms} & \texttt{28.22\ ms} & \texttt{114.79\ ms} \\
 \texttt{pke::compile\_sender\_cache} (\(T = R_1\tilde{P}\)) & 10 &
-\texttt{32.51\ ms} & \texttt{35.77\ ms} & \texttt{218.52\ ms} \\
-\texttt{kem::encaps} (cached / cold) & 30 & \texttt{1.39\ ms} /
-\texttt{33.68\ ms} & \texttt{1.67\ ms} / \texttt{37.99\ ms} &
-\texttt{13.75\ ms} / \texttt{203.80\ ms} \\
+\texttt{37.86\ ms} & \texttt{46.85\ ms} & \texttt{203.06\ ms} \\
+\texttt{kem::encaps} (cached / cold) & 30 & \texttt{1.69\ ms} /
+\texttt{38.18\ ms} & \texttt{2.24\ ms} / \texttt{49.28\ ms} &
+\texttt{13.82\ ms} / \texttt{201.37\ ms} \\
 \texttt{kem::decaps} with FO re-encryption (cached / cold) & 100 &
-\texttt{3.30\ ms} / \texttt{36.58\ ms} & \texttt{4.21\ ms} /
-\texttt{39.95\ ms} & \texttt{41.61\ ms} / \texttt{233.16\ ms} \\
+\textbf{\texttt{4.18\ ms}} / \texttt{40.34\ ms} &
+\textbf{\texttt{6.04\ ms}} / \texttt{53.03\ ms} &
+\textbf{\texttt{41.56\ ms}} / \texttt{233.57\ ms} \\
 \texttt{pke::decrypt\_ct} (oblivious project + CT \texttt{RM-RS} decode)
-& 100 & \textbf{\texttt{1.83\ ms}} & \textbf{\texttt{2.44\ ms}} &
-\textbf{\texttt{27.58\ ms}} \\
+& 100 & \texttt{2.64\ ms} & \texttt{3.62\ ms} & \texttt{27.43\ ms} \\
 \end{longtable}
 
 \subsubsection{Implementation Assurance
 Stack}\label{implementation-assurance-stack}
 
-Beyond unit, KAT, and cross-language Rust/Python interoperability tests
-(\texttt{39} Rust unit tests + KAT + doctest; \texttt{79}
-\texttt{pytest} tests; bit-exact \texttt{rust\_interop.py} across all
-three presets), Isograph v0.7 is hardened by five automated assurance
-layers:
+Isograph v0.8 is verified by a 9-layer automated assurance stack
+(\texttt{assurance.json}, \texttt{all\_9\_layers\_present:\ true},
+\texttt{all\_present\_passed:\ true}):
 
 \begin{itemize}
 \tightlist
 \item
+  \textbf{Rust \& Python test suites + cross-language interop:}
+  \texttt{42/42} Rust \texttt{-\/-all-features} tests (\texttt{40} unit
+  + \texttt{1} KAT + \texttt{1} doctest), \texttt{80/80} Python
+  \texttt{pytest} unit tests, and \texttt{3/3} bit-exact Rust/Python
+  cross-language interoperability tests across all three presets.
+\item
   \textbf{Memory safety \& supply chain:} Crate-wide
   \texttt{\#!{[}forbid(unsafe\_code){]}} with
-  \texttt{cargo-audit\ v0.23.0} scanning all 36 resolved crate
-  dependencies against 1,627 RustSec advisories (\textbf{0
-  vulnerabilities}, enforced in CI).
+  \texttt{cargo-audit\ v0.23.0} scanning all \texttt{36} resolved crate
+  dependencies against \texttt{1,629} RustSec advisories (\textbf{0
+  vulnerabilities}).
 \item
   \textbf{Undefined-behavior verification (Miri):}
-  \texttt{cargo\ +nightly\ miri\ test} passes \texttt{13/13} targeted
+  \texttt{cargo\ +nightly\ miri\ test} passes \texttt{18/18} targeted
   codec, wire, XOF, \(\mathbb{F}_2\), and PKE unit tests with \textbf{0
   UB} and 0 provenance violations.
 \item
-  \textbf{Coverage-guided fuzzing (\texttt{cargo-fuzz} / libFuzzer):} An
-  isolated fuzz workspace (\texttt{rust/fuzz/}) runs \textbf{5 fuzz
-  targets} (\texttt{fuzz\_isog}, \texttt{fuzz\_isgs},
-  \texttt{fuzz\_isgk}, seeded \texttt{fuzz\_decrypt\_decaps}, and seeded
-  \texttt{fuzz\_codec\_decode}) totaling \textbf{\(\sim 22.45\text{M}+\)
-  executions} with \textbf{0 crashes} (including \texttt{8.84M},
-  \texttt{9.65M}, and \texttt{3.89M} wire-parser executions plus seeded
-  ciphertext and direct codec fuzzing).
-\item
   \textbf{Bounded model checking (AWS Kani CBMC):}
-  \texttt{kani-verifier\ 0.68.0} / \texttt{CBMC\ 6.11.0} verifies
-  \textbf{\texttt{17/17} Rust MIR proof harnesses} (enforced in the
-  \texttt{kani.yml} CI workflow) covering \texttt{rm\_decode},
+  \texttt{kani-verifier\ 0.68.0} verifies \textbf{\texttt{17/17} Rust
+  MIR proof harnesses} covering \texttt{rm\_decode},
   \texttt{berlekamp\_ct} guard overflow, \texttt{gf\_mul\_ct} and
   \texttt{gf\_inv\_ct}, \texttt{ct\_equal\_ct}, backward Floyd
   distinctness and bounds, 192-bit multiply-shift bounds,
   \texttt{ct\_bit\_u64}, combinadic \texttt{lex\_rank} /
   \texttt{lex\_unrank} roundtrip and overflow freedom, and panic-free
-  \texttt{ISOG}, \texttt{ISGS}, and \texttt{ISGK} deserialization
-  (surfacing and fixing an unbounded \texttt{ISGS} allocation in
-  \texttt{deserialize\_secret\_key}).
+  \texttt{ISOG}, \texttt{ISGS}, and \texttt{ISGK} deserialization.
 \item
-  \textbf{Compiled-binary constant-time verification:} Valgrind Memcheck
-  Timecop (\texttt{48/48} checks, \texttt{0\ errors\ from\ 0\ contexts},
-  enforced in CI) and DudeCT statistical timing (\texttt{12/12} pass),
-  detailed below.
+  \textbf{Coverage-guided fuzzing (\texttt{cargo-fuzz} / libFuzzer):} An
+  isolated fuzz workspace (\texttt{rust/fuzz/}) runs \textbf{5 fuzz
+  targets} (\texttt{fuzz\_isog}, \texttt{fuzz\_isgs},
+  \texttt{fuzz\_isgk}, seeded \texttt{fuzz\_decrypt\_decaps}, and seeded
+  \texttt{fuzz\_codec\_decode}) totaling \textbf{\texttt{26,563,115}
+  executions} with \textbf{0 crashes} (\texttt{17,644,865}
+  \texttt{fuzz\_isog}, \texttt{268,549} \texttt{fuzz\_isgs},
+  \texttt{8,592,591} \texttt{fuzz\_isgk}, \texttt{1,675}
+  \texttt{fuzz\_decrypt\_decaps}, \texttt{55,435}
+  \texttt{fuzz\_codec\_decode}).
+\item
+  \textbf{Compiled-binary constant-time verification \& formal Lean
+  audit:} Valgrind Memcheck Timecop (\texttt{-\/-self-test} positive
+  control + \texttt{48/48} checks,
+  \texttt{0\ errors\ from\ 0\ contexts}), single-core pinned
+  (\texttt{taskset\ -c\ 0}) WSL DudeCT (\texttt{12/12} pass,
+  \(\max |t| = 2.15 < 4.5\)), and offline Lean 4.36.0
+  \texttt{lake\ -\/-offline\ -\/-no-build} axiom checks, detailed below.
 \end{itemize}
 
 \subsection{Compiled-Binary Constant-Time
@@ -4786,9 +5178,9 @@ vs.~\(e_c > n_{\mathrm{sym}}\):
   the right-hand side is also \texttt{false}.
 \item
   \emph{Absence of machine-word overflow for Ephemeral and Static:} In
-  \texttt{berlekamp\_ct}, \(\mathrm{step} < n_{\mathrm{sym}} \le 26\)
-  and \(e_c \le n_{\mathrm{out}} \le 48\), so
-  \(\mathrm{step} + e_c \le 25 + 48 = 73 \ll 2^{64} - 1\), making
+  \texttt{berlekamp\_ct}, \(\mathrm{step} < n_{\mathrm{sym}} \le 34\)
+  and \(e_c \le n_{\mathrm{out}} \le 56\), so
+  \(\mathrm{step} + e_c \le 33 + 56 = 89 \ll 2^{64} - 1\), making
   \texttt{ct\_lt\_bit(step\ +\ erase\_count,\ nsym)}
   (\texttt{(left.wrapping\_sub(right)\ \textgreater{}\textgreater{}\ (usize::BITS\ -\ 1))\ as\ u8})
   exact and free of \texttt{saturating\_sub}.
@@ -4817,14 +5209,17 @@ Boundary}\label{dudect-statistical-timing-verification-and-side-channel-boundary
 
 Complementing instruction-level taint analysis, we apply Reparaz,
 Balasch, and Verbauwhede's DudeCT protocol
-(\citeproc{ref-reparaz2017dudect}{Reparaz et al. 2017}): \(4{,}000\)
-randomly interleaved trials per class on Ephemeral and Static and
-\(2{,}000\) trials per class on Static256 (after \(64\) warmup pairs),
-evaluating Welch's two-sample \(t\)-statistic both on raw nanosecond
-timings and across seven upper-tail percentile crops (\texttt{p99} down
-to \texttt{p50}). All \textbf{\(12/12\) tests pass} with
-\(\max |t| \le 3.10 < 4.5\) across all three v0.7 presets
-(\texttt{Static256} \(\max |t| \le 2.56\)).
+(\citeproc{ref-reparaz2017dudect}{Reparaz et al. 2017}) on a single
+pinned core (\texttt{taskset\ -c\ 0} under WSL2 Linux) with shared
+scratch buffers to prevent cache-set aliasing between classes:
+\(4{,}000\) randomly interleaved trials per class on Ephemeral and
+Static and \(2{,}000\) trials per class on Static256 (after \(64\)
+warmup pairs), evaluating Welch's two-sample \(t\)-statistic both on raw
+nanosecond timings and across seven upper-tail percentile crops
+(\texttt{p99} down to \texttt{p50}). All \textbf{\(12/12\) tests pass}
+with \(\max |t| = 2.15 < 4.5\) across all three v0.8 presets
+(\texttt{Ephemeral} \(\max |t| = 1.61\), \texttt{Static}
+\(\max |t| = 2.15\), \texttt{Static256} \(\max |t| = 1.62\)).
 
 \begin{longtable}[]{@{}
   >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1333}}
@@ -4834,11 +5229,12 @@ to \texttt{p50}). All \textbf{\(12/12\) tests pass} with
   >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0857}}
   >{\raggedleft\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1333}}
   >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1143}}@{}}
-\caption{DudeCT interleaved Welch \(t\)-test statistical timing results
-on v0.7 \protect\texttt{-\/-release} binaries (threshold
-\(\lvert t\rvert < 4.5\)). Ephemeral and Static use 4,000 samples per
-class; Static256 uses 2,000 samples per
-class.}\label{tbl:dudect}\tabularnewline
+\caption{Single-core pinned (\protect\texttt{taskset\ -c\ 0}) DudeCT
+interleaved Welch \(t\)-test statistical timing results on v0.8
+\protect\texttt{-\/-release} binaries with shared scratch buffers
+(threshold \(\lvert t\rvert < 4.5\); \protect\texttt{assurance.json}).
+Ephemeral and Static use 4,000 samples per class; Static256 uses 2,000
+samples per class.}\label{tbl:dudect}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Preset
@@ -4877,42 +5273,46 @@ Verdict
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Ephemeral & Decrypt (valid vs.~random) & 1,954.47 & 1,956.34 & \(-0.24\)
-& \(2.72\) (\texttt{p50}) & \textbf{PASS} \\
-Ephemeral & Decapsulate (valid vs.~1-bit flip) & 3,509.16 & 3,511.72 &
-\(-0.26\) & \(1.02\) (\texttt{p70}) & \textbf{PASS} \\
-Ephemeral & Decapsulate (valid vs.~random ciphertext) & 3,499.71 &
-3,481.85 & \(+1.92\) & \(3.10\) (\texttt{p99}) & \textbf{PASS} \\
-Ephemeral & Encrypt (zero vs.~random payload/seed) & 1,421.23 & 1,425.18
-& \(-1.16\) & \(1.16\) (\texttt{raw}) & \textbf{PASS} \\
-Static & Decrypt (valid vs.~random) & 2,531.79 & 2,532.56 & \(-0.10\) &
-\(2.43\) (\texttt{p60}) & \textbf{PASS} \\
-Static & Decapsulate (valid vs.~1-bit flip) & 4,402.69 & 4,387.86 &
-\(+1.39\) & \(1.63\) (\texttt{p99}) & \textbf{PASS} \\
-Static & Decapsulate (valid vs.~random ciphertext) & 4,423.03 & 4,438.34
-& \(-1.46\) & \(2.17\) (\texttt{p99}) & \textbf{PASS} \\
-Static & Encrypt (zero vs.~random payload/seed) & 1,705.98 & 1,704.21 &
-\(+0.47\) & \(1.82\) (\texttt{p50}) & \textbf{PASS} \\
-Static256 & Decrypt (valid vs.~random) & 28,057.36 & 28,008.27 &
-\(+0.86\) & \(1.81\) (\texttt{p50}) & \textbf{PASS} \\
-Static256 & Decapsulate (valid vs.~1-bit flip) & 43,379.13 & 43,356.21 &
-\(+0.30\) & \(2.05\) (\texttt{p70}) & \textbf{PASS} \\
-Static256 & Decapsulate (valid vs.~random) & 42,983.77 & 42,993.15 &
-\(-0.08\) & \(2.56\) (\texttt{p60}) & \textbf{PASS} \\
-Static256 & Encrypt (zero vs.~random payload/seed) & 13,589.00 &
-13,593.30 & \(-0.19\) & \(1.31\) (\texttt{p99}) & \textbf{PASS} \\
+Ephemeral & Decrypt (valid vs.~garbage) & 2,274.58 & 2,278.51 &
+\(-1.39\) & \(1.39\) (\texttt{raw}) & \textbf{PASS} \\
+Ephemeral & Decapsulate (valid vs.~1-bit flip) & 3,959.14 & 3,958.91 &
+\(+0.05\) & \(1.05\) (\texttt{p90}) & \textbf{PASS} \\
+Ephemeral & Decapsulate (valid vs.~garbage) & 3,978.22 & 3,984.80 &
+\(-1.33\) & \(1.33\) (\texttt{raw}) & \textbf{PASS} \\
+Ephemeral & Encrypt (zero vs.~random) & 1,577.60 & 1,576.51 & \(+0.52\)
+& \(1.61\) (\texttt{p50}) & \textbf{PASS} \\
+Static & Decrypt (valid vs.~garbage) & 3,685.12 & 3,688.06 & \(-0.43\) &
+\(2.15\) (\texttt{p70}) & \textbf{PASS} \\
+Static & Decapsulate (valid vs.~1-bit flip) & 5,941.51 & 5,941.09 &
+\(+0.06\) & \(1.10\) (\texttt{p95}) & \textbf{PASS} \\
+Static & Decapsulate (valid vs.~garbage) & 5,898.93 & 5,902.47 &
+\(-0.54\) & \(1.67\) (\texttt{p90}) & \textbf{PASS} \\
+Static & Encrypt (zero vs.~random) & 2,138.15 & 2,140.15 & \(-0.70\) &
+\(1.33\) (\texttt{p99}) & \textbf{PASS} \\
+Static256 & Decrypt (valid vs.~garbage) & 26,870.61 & 26,844.83 &
+\(+1.01\) & \(1.39\) (\texttt{p99}) & \textbf{PASS} \\
+Static256 & Decapsulate (valid vs.~1-bit flip) & 40,372.32 & 40,412.85 &
+\(-1.53\) & \(1.53\) (\texttt{raw}) & \textbf{PASS} \\
+Static256 & Decapsulate (valid vs.~garbage) & 40,365.76 & 40,364.68 &
+\(+0.03\) & \(1.62\) (\texttt{p95}) & \textbf{PASS} \\
+Static256 & Encrypt (zero vs.~random) & 13,062.72 & 13,062.25 &
+\(+0.05\) & \(0.86\) (\texttt{p50}) & \textbf{PASS} \\
 \end{longtable}
 
-\textbf{Explicit side-channel boundary:} Offline key generation
-(\texttt{keygen\_preset}, girth-8 repair, Poisson double-edge matching,
-BFS connectivity/bipartiteness rejection, and RREF
+\textbf{Explicit side-channel boundary:} Key generation
+(\texttt{keygen\_preset}, girth-8 repair, Poisson double-edge and
+triangle matching, BFS connectivity/bipartiteness rejection, and RREF
 \texttt{solve\_underdetermined\_gf2}) branches on secret randomness and
-is \textbf{not} constant-time; the Python package is an analysis
-reference and is not constant-time; and \texttt{core::hint::black\_box}
-is an empirical compiler-optimization barrier verified per target via CI
-Valgrind rather than a formal Rust language-semantics guarantee
-(non-\texttt{x86\_64} backends such as \texttt{aarch64} require separate
-binary verification).
+is \textbf{not} constant-time. Because \texttt{Preset::Ephemeral}
+targets online per-session key generation, non-constant-time keygen
+constitutes a live timing and cache side-channel vector in shared or
+multi-tenant environments and therefore requires process/core isolation
+or a future constant-time keygen implementation. Furthermore, the Python
+package is an analysis reference and is not constant-time, and
+\texttt{core::hint::black\_box} is an empirical compiler-optimization
+barrier verified per target via Valgrind rather than a formal Rust
+language-semantics guarantee (non-\texttt{x86\_64} backends such as
+\texttt{aarch64} require separate binary verification).
 
 \subsection{\texorpdfstring{Machine-Checked Lean 4 + Mathlib and
 \texttt{hax}
@@ -4925,38 +5325,52 @@ Section~\ref{sec:ct-audit} are formalized in a unified \texttt{formal/}
 workspace using \textbf{Lean 4.36.0} and \textbf{Mathlib v4.36.0}
 (\citeproc{ref-moura2021lean4}{Moura and Ullrich 2021};
 \citeproc{ref-mathlib2020}{The mathlib Community 2020}). The workspace
-comprises two complementary layers, both audited programmatically with
-\textbf{zero \texttt{sorry}s}, \textbf{zero \texttt{native\_decide}},
-\textbf{zero custom axioms}, and dependencies restricted strictly to
-Lean's three standard foundational axioms
+comprises two complementary layers, both audited programmatically
+(\texttt{formal\_audit.json}, \texttt{AxiomReport.txt},
+\texttt{IsographCoreAxiomReport.txt}) with \textbf{zero
+\texttt{sorry}s}, \textbf{zero \texttt{native\_decide}}, \textbf{zero
+custom axioms}, and dependencies restricted strictly to Lean's three
+standard foundational axioms
 \texttt{{[}propext,\ Classical.choice,\ Quot.sound{]}}:
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  \textbf{\texttt{Formal} mathematical library (8 modules, 627 audited
-  theorems and lemmas):} Extending the core graph, projection, scaling,
-  wire-codec, and \(\mathbb{F}_{64}\) modules with
-  \texttt{Formal/RMCodec.lean}, \texttt{Formal/RSDecoder.lean}, and
-  \texttt{Formal/FixedWeight.lean}, \texttt{lake\ build} compiles the
-  full library in \(30.0\text{ s}\) and \texttt{CheckAxioms.lean} audits
-  all \textbf{627 theorems and lemmas} across the 8 modules. All proofs
-  are dimension-polymorphic or cover arbitrary natural parameters,
-  applying unchanged to Ephemeral, Static, and Static256.
+  \textbf{\texttt{Formal} mathematical library (8 modules, 235
+  human-written theorems/lemmas; 826 audited kernel declarations):}
+  Spanning \texttt{GraphKernel}, \texttt{Projection},
+  \texttt{ScalingWall}, \texttt{WireCodec}, \texttt{FieldCT},
+  \texttt{RMCodec}, \texttt{RSDecoder}, and \texttt{FixedWeight},
+  \texttt{CheckAxioms.lean} audits all \textbf{235 human-written
+  theorems and lemmas} (\texttt{111} public, \texttt{124} private) and
+  \textbf{826 total kernel declarations} (including compiler-generated
+  proofs) across the 8 modules. All proofs are dimension-polymorphic or
+  cover arbitrary natural parameters, applying unchanged to Ephemeral,
+  Static, and Static256.
 \item
   \textbf{\texttt{IsographCore} Rust-to-Lean extraction via Cryspen
-  \texttt{hax} (18 pure Rust functions, 443 verification theorems across
-  15 modules / 600 declarations):} To close the model-to-code gap for
-  critical pure functions, Cryspen \texttt{hax} mechanically extracts 18
-  Rust arithmetic, constant-time mask, fixed-weight sampling,
-  wire-codec, slice-equality, and Reed-Muller helper functions from
-  \texttt{rust/src/} into \texttt{formal/IsographCore/Extraction/}, and
-  \texttt{formal/IsographCore/Verification/} proves \textbf{443
-  verification theorems} (\texttt{600} audited declarations across
-  \texttt{15} modules via \texttt{CheckIsographCoreAxioms.lean})
-  establishing bit-exact equivalence between the extracted Rust code and
-  the formal specifications.
+  \texttt{hax} (22 extracted Rust functions, 94 human-written
+  verification theorems/lemmas; 768 audited kernel declarations across
+  17 modules):} To close the model-to-code gap for critical pure
+  functions, Cryspen \texttt{hax} mechanically extracts \textbf{22 pure
+  Rust functions} (plus 3 constants) from \texttt{rust/src/} into
+  \texttt{formal/IsographCore/Extraction/}, and
+  \texttt{formal/IsographCore/Verification/} (including \texttt{RMRange}
+  and \texttt{RMWalsh}) proves \textbf{94 human-written verification
+  theorems and lemmas} (\texttt{44} public, \texttt{50} private;
+  \texttt{768} total audited kernel declarations across \texttt{17}
+  modules via \texttt{CheckIsographCoreAxioms.lean}). Across the 22
+  extracted functions, \textbf{20} have
+  \texttt{full\_functional\_equivalence} proofs (including
+  \texttt{fwht32\_equiv} and \texttt{fwht32\_bipolar\_equiv} across all
+  three nested loops of \texttt{fwht32}), \textbf{1} has a
+  \texttt{partial\_loop\_spec} (\texttt{rm\_decode}: input scoring loop
+  and \texttt{fwht32} verified bit-exact; post-FWHT argmax/tie-break
+  scan not yet proved in Lean), and \textbf{1} has
+  \texttt{panic\_freedom\_only} (\texttt{rm\_masks} /
+  \texttt{RM\_MASKS}, whose functional values are verified via Kani,
+  unit tests, and \texttt{Formal.RMCodec.rmMask\_rust\_bit}).
 \end{enumerate}
 
 Table~\ref{tbl:lean-traceability} provides the declaration traceability
@@ -4968,10 +5382,14 @@ map across both layers.
   >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4717}}@{}}
 \caption{Traceability of machine-checked declarations in the unified
 \protect\texttt{formal/} Lean 4.36.0 workspace (\protect\texttt{Formal}:
-8 modules, 627 theorems/lemmas; \protect\texttt{IsographCore} via
-\protect\texttt{hax}: 18 extracted Rust functions, 443 verification
-theorems across 15 modules / 600 declarations; 0 \protect\texttt{sorry},
-standard axioms only).}\label{tbl:lean-traceability}\tabularnewline
+8 modules, 235 human-written theorems/lemmas {[}111 public, 124
+private{]}, 826 audited kernel declarations;
+\protect\texttt{IsographCore} via \protect\texttt{hax}: 22 extracted
+Rust functions {[}20 full functional equivalence, 1 partial loop spec, 1
+panic-freedom only{]}, 94 human-written verification theorems/lemmas
+{[}44 public, 50 private{]}, 768 audited kernel declarations across 17
+modules; 0 \protect\texttt{sorry}, standard axioms
+only).}\label{tbl:lean-traceability}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Paper Result / Rust Component
@@ -5032,7 +5450,8 @@ Primitives) & \texttt{Formal/FieldCT} & \texttt{primPoly\_irreducible},
 \textbf{Sec. 3.4 \& Cor. 1} (\(\mathrm{RM}(1,5)\) Distance \& Walsh
 Decoder) & \texttt{Formal/RMCodec} &
 \texttt{rmMask\_weight\_enumerator}, \texttt{rmMask\_min\_dist},
-\texttt{rm\_balls\_disjoint}, \texttt{fwht32} \\
+\texttt{rm\_balls\_disjoint}, \texttt{fwht32\_spec},
+\texttt{fwht32\_hamming\_identity} \\
 \textbf{Sec. 3.4 \& Cor. 1} (Concrete BM/Chien/Forney RS Decoder \& Tail
 Monotonicity) & \texttt{Formal/RSDecoder} & \texttt{rs\_min\_dist},
 \texttt{rs\_locator\_unique}, \texttt{berlekampMassey\_spec},
@@ -5042,16 +5461,18 @@ Sampling) & \texttt{Formal/FixedWeight} &
 \texttt{mulShift192\_no\_overflow}, \texttt{ctBitU64\_spec},
 \texttt{floyd\_card}, \texttt{floyd\_distinct}, \texttt{floyd\_uniform},
 \texttt{floyd\_mulShift192\_tv\_le} \\
-\textbf{\texttt{hax} Rust-to-Lean Equivalence} (18 extracted pure Rust
-functions) & \texttt{IsographCore} (\texttt{Verification/*}) &
-\texttt{Scalars} (\texttt{ct\_mask\_u8\_equiv},
-\texttt{select\_u8\_equiv}, \texttt{select\_u32\_equiv},
-\texttt{select\_usize\_equiv}), \texttt{Sampling}
-(\texttt{mul\_shift\_192\_equiv}, \texttt{ct\_bit\_u64\_equiv}),
-\texttt{Wire} (\texttt{lex\_unrank\_equiv}, \texttt{lex\_rank\_unrank}),
-\texttt{SliceEquality} (\texttt{ct\_equal\_ct\_equiv}), \texttt{RMInput}
-(\texttt{rm\_decode\_input\_scores}), \texttt{RMRange},
-\texttt{RMMasks}, \texttt{RMWalsh}, \texttt{ArrayRepeat} \\
+\textbf{\texttt{hax} Rust-to-Lean Equivalence} (22 extracted Rust
+functions: 20 full / 1 partial / 1 panic-free) & \texttt{IsographCore}
+(\texttt{Verification/*}) & \texttt{Scalars}
+(\texttt{ct\_mask\_u8\_equiv}, \texttt{gf\_mul\_ct\_equiv},
+\texttt{gf\_inv\_ct\_equiv}, \texttt{ct\_lt\_bit\_berlekamp}),
+\texttt{Sampling} (\texttt{mul\_shift\_192\_equiv},
+\texttt{ct\_bit\_u64\_equiv}), \texttt{Wire} (\texttt{binom2/3\_equiv},
+\texttt{lex\_rank/unrank\_equiv}), \texttt{SliceEquality}
+(\texttt{ct\_equal\_ct\_equiv}), \texttt{RMWalsh}
+(\texttt{fwht32\_equiv}, \texttt{fwht32\_bipolar\_equiv}),
+\texttt{RMInput} (\texttt{rm\_decode\_input\_scores}), \texttt{RMRange},
+\texttt{RMMasks} (\texttt{rm\_masks\_safe}), \texttt{ArrayRepeat} \\
 \end{longtable}
 
 \section{Open Problems and Conclusion}\label{sec:conclusion}
@@ -5094,7 +5515,7 @@ open problems:
   attack applies with manageable polynomial prefactors, maintaining
   \(\ge 64\) quantum bits requires scaling to the quartic-safe frontier
   derived in Section~\ref{sec:quantum} (\(k \ge 196\text{--}208\),
-  \(n \ge 92{,}800\text{--}105{,}600\)). Static256 reaches \(66.16\)
+  \(n \ge 91{,}520\text{--}109{,}760\)). Static256 reaches \(66.16\)
   bits under the tightened hypothetical quartic model. A \(128\)-bit
   target under that model would require more than \(3\) GiB for the
   graph alone.
@@ -5102,9 +5523,9 @@ open problems:
   \textbf{Cross-Architecture Binary Constant-Time Verification.} Because
   \texttt{core::hint::black\_box} operates at the Rust/LLVM optimization
   boundary rather than the ISA level, extending automated Valgrind
-  Timecop or symbolic machine-code constant-time verification beyond
-  \texttt{x86\_64-unknown-linux-gnu} to \texttt{aarch64} and embedded
-  \texttt{riscv64} backends remains open.
+  Timecop or symbolic machine-code verification beyond x86-64 Linux
+  (\texttt{x86\_64} GNU/Linux) to \texttt{aarch64} and \texttt{riscv64}
+  targets remains open.
 \end{enumerate}
 
 \subsection{Conclusion}\label{conclusion}
@@ -5115,38 +5536,47 @@ lattices, polynomial rings, or algebraic error-correcting codes. On the
 impossibility side, any single-projection binary parity decoder is bound
 by the machine-checked \(m = \Omega(\lambda^2)\) scaling wall of Theorem
 1, keeping public keys two orders of magnitude larger than
-module-lattice KEMs and roughly \(2.3\text{--}2.6\times\) larger than
+module-lattice KEMs and roughly \(2.7\text{--}3.5\times\) larger than
 Classic McEliece 348864 (at the opposite ciphertext trade-off of
-\(19.9\text{--}22.1\text{ KiB}\) vs.~\(0.09\text{ KiB}\)). Within the
+\(22.6\text{--}28.8\text{ KiB}\) vs.~\(0.09\text{ KiB}\)). Within the
 unstructured binary setting itself, however, combining girth-8 connected
-non-bipartite cubic covers, variable-parity sparse-factored subspace
-injection (\(d_1 \in \{15, 16\}\)), exact constant-weight noise
+non-bipartite cubic covers with Poisson \(C_4 + C_6\) compensation,
+variable-parity sparse-factored subspace injection
+(\(d_1 \in \{15, 16\}\)), exact constant-weight noise
 \(e \leftarrow \mathcal{S}_{m, w_{\mathrm{ct}}}\), Elias-Fano combinadic
 wire compression, and branchless \(\mathrm{RM}(1,5)\)-\(\mathrm{RS}\)
-erasure decoding shrinks public keys by \(4.5\text{--}5.1\times\) and
-ciphertexts by \(68\text{--}76\times\) relative to square unstructured
-Dual-LPN, executes Category-1 decryption in
-\(1.83\text{--}2.44\text{ ms}\) (and Category-5 decryption in
-\(27.58\text{ ms}\)) with CI-verified constant-time x86-64 binaries, a
-5-layer Rust assurance stack (\texttt{\#!{[}forbid(unsafe\_code){]}},
-\texttt{cargo-audit}, Miri, 5-target \texttt{cargo-fuzz}, 17/17 Kani
-CBMC harnesses), and a unified Lean 4.36.0 + \texttt{hax} verification
-suite (627 \texttt{Formal} theorems across 8 modules plus 443
-\texttt{IsographCore} verification theorems across 15 modules),
-establishing concrete, reproducible cryptanalytic benchmarks for sparse
-planted covers over \(\mathbb{F}_2\).
+erasure decoding shrinks public keys by \(1.8\text{--}3.2\times\) and
+ciphertexts by \(27\text{--}56\times\) relative to security- and
+codec-matched square unstructured Dual-LPN baselines, executes cached
+FO-KEM decapsulation in \(4.18\text{--}6.04\text{ ms}\) at Category 1
+(and \(41.56\text{ ms}\) at Category 5) with verified constant-time
+x86-64 binaries, passes a 9-layer assurance stack (\texttt{42/42} Rust,
+\texttt{80/80} Python + \texttt{3/3} interop, \texttt{cargo-audit},
+\texttt{18/18} Miri, \texttt{17/17} Kani, \texttt{48/48} Valgrind
+Timecop, \texttt{12/12} pinned DudeCT with \(\max |t| = 2.15\),
+\texttt{26.56M} \texttt{cargo-fuzz} execs), and ships a unified Lean
+4.36.0 + \texttt{hax} verification suite (\texttt{235} \texttt{Formal}
+theorems across 8 modules plus \texttt{94} \texttt{IsographCore}
+verification theorems across 17 modules), establishing concrete,
+reproducible cryptanalytic benchmarks for sparse planted covers over
+\(\mathbb{F}_2\).
 
-The three v0.7 parameter sets offer different trade-offs. Ephemeral and
-Static retain their 128-bit payloads and v1 public keys, with both
-clearing tightened quadratic quantum Kikuchi (\texttt{64.78} and
-\texttt{65.46} bits) and fixed-weight decoding failure below \(2^{-40}\)
-and \(2^{-64}\). Static256 targets Category 5 / Tier B (\(\ge 320.66\)
-bits fixed/sparse GE, \texttt{313.62} bits \texttt{Stern} CT ISD) with a
-256-bit payload, v2 public keys, and tilted fixed-weight decoding
-failure below \(2^{-128}\). Its 3.71 MiB public key and 108.09 KiB
-ciphertext are about 4.0 and 70 times smaller than the matched
-Category-5 binary baseline. The three-preset known-answer tests cover
-the serialized keys, ciphertexts, and shared secrets.
+The three v0.8 parameter sets offer distinct operational trade-offs.
+Ephemeral (\(685.78\text{ KiB}\) PK, \(22.65\text{ KiB}\) CT,
+\(\mathrm{DFR} < 2^{-48.34}\)) targets ephemeral key exchange, while
+Static (\(894.31\text{ KiB}\) PK, \(28.82\text{ KiB}\) CT,
+\(\mathrm{DFR} < 2^{-128.33}\)) meets the standard
+\(\mathrm{DFR} < 2^{-128}\) static IND-CCA2 target in \texttt{ISOG} v1;
+both clear tightened quadratic quantum Kikuchi (\texttt{71.79} and
+\texttt{73.53} bits). Static256 targets Category 5 / Tier B
+(\texttt{313.62} bits \texttt{Stern} CT ISD, \texttt{320.66} bits
+fixed/sparse GE) with a 256-bit payload, \texttt{ISOG} v2 public keys
+(\(3.71\text{ MiB}\) PK, \(108.09\text{ KiB}\) CT), and tilted
+fixed-weight decoding failure below \(2^{-128.13}\), reducing key and
+ciphertext sizes by \(3.17\times\) and \(55.70\times\) relative to its
+security- and codec-matched Category-5 Dual-LPN baseline. The
+three-preset known-answer tests cover the serialized keys, ciphertexts,
+and shared secrets.
 
 \section*{References}\label{bibliography}
 \addcontentsline{toc}{section}{References}
@@ -5201,12 +5631,6 @@ Błasiok, Jarosław, Paul Lou, Alon Rosen, and Madhu Sudan. 2026.
 {``Expanders Meet {Reed-Muller}: Easy Instances of Noisy \(k\)-{XOR}.''}
 \emph{arXiv Preprint arXiv:2604.04188}.
 \url{https://arxiv.org/abs/2604.04188}.
-
-\bibitem[\citeproctext]{ref-bkw2003}
-Blum, Avrim, Adam Kalai, and Hal Wasserman. 2003. {``Noise-Tolerant
-Learning, the Parity Problem, and the Statistical Query Model.''}
-\emph{Journal of the ACM} 50 (4): 506--19.
-\url{https://doi.org/10.1145/792538.792543}.
 
 \bibitem[\citeproctext]{ref-bogdanov2023}
 Bogdanov, Andrej, Pravesh K. Kothari, and Alon Rosen. 2023.

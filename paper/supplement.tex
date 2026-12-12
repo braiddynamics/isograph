@@ -107,6 +107,7 @@
 \newunicodechar{⦃}{\ensuremath{\{\!\{}}
 \newunicodechar{⦄}{\ensuremath{\}\!\}}}
 \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}
+\frenchspacing
 \AddToHook{begindocument/end}{\renewcommand{\formalrunningtitle}{Isograph Computational Supplement}}
 \usepackage{fancyhdr}
 \usepackage{orcidlink}
@@ -179,6 +180,8 @@ Encryption from High-Girth Planted Covers over GF(2)'': Complete Lean 4
 \setcounter{tocdepth}{1}
 \tableofcontents
 }
+\clearpage
+
 \section{S1. Verification Environment \& Build
 Configuration}\label{s1.-verification-environment-build-configuration}
 
@@ -188,17 +191,22 @@ in \texttt{lakefile.toml}.
 \subsection{Testbed and Reproduction
 Commands}\label{testbed-and-reproduction-commands}
 
+All source code, experiments, known-answer vectors, and formal proofs
+are publicly available at
+\url{https://github.com/braiddynamics/isograph}.
+
 The local desktop workstation has an AMD Ryzen 5 5500 with 12 logical
-processors and runs Microsoft Windows 26H2 (build 26300.9974). The
-installed compiler reports
-\texttt{rustc\ 1.100.1\ (20ddd0171\ 2026-11-25)}. The reported Timecop,
-Kani, and libFuzzer audits used Linux
-(\texttt{x86\_64-unknown-linux-gnu}), \texttt{rustc\ 1.100.1}, Valgrind
-3.22.0, \texttt{kani-verifier\ 0.68.0} (\texttt{CBMC\ 6.11.0}), and
+processors and runs Microsoft Windows 11 (AMD64). The installed compiler
+reports \texttt{rustc\ 1.100.1\ (20ddd0171\ 2026-11-25)}. The reported
+Timecop, DudeCT, Kani, Miri, and libFuzzer audits used Linux (WSL2
+\texttt{Linux\ 5.15.167.4-microsoft-standard-WSL2\ x86\_64}),
+\texttt{rustc\ 1.100.1}, Valgrind 3.22.0,
+\texttt{kani-verifier\ 0.68.0}, \texttt{cargo-fuzz\ 0.13.2}, and
 \texttt{cargo-audit\ v0.23.0}.
 
-Run the v0.7 Rust tests, benchmarks, Python reference suite, and timing
-checks from the project root.
+Run the v0.8 Rust tests, benchmarks, Python reference suite, and
+single-core pinned (\texttt{taskset\ -c\ 0}) DudeCT timing checks from
+the project root.
 
 \begin{Shaded}
 \begin{Highlighting}[]
@@ -206,34 +214,46 @@ checks from the project root.
 \ExtensionTok{cargo}\NormalTok{ test }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}test}\NormalTok{ kat}
 \ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}example}\NormalTok{ bench}
 \ExtensionTok{python} \AttributeTok{{-}m}\NormalTok{ pytest }\AttributeTok{{-}v}\NormalTok{ python/tests}
-\ExtensionTok{python}\NormalTok{ experiments/rust\_interop.py}
-\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\DataTypeTok{\textbackslash{}}
-  \AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect }\AttributeTok{{-}{-}} \AttributeTok{{-}{-}preset}\NormalTok{ ephemeral }\AttributeTok{{-}{-}samples}\NormalTok{ 4000}
-\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\DataTypeTok{\textbackslash{}}
-  \AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect }\AttributeTok{{-}{-}} \AttributeTok{{-}{-}preset}\NormalTok{ static }\AttributeTok{{-}{-}samples}\NormalTok{ 4000}
-\ExtensionTok{cargo}\NormalTok{ run }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\DataTypeTok{\textbackslash{}}
-  \AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect }\AttributeTok{{-}{-}} \AttributeTok{{-}{-}preset}\NormalTok{ static256 }\AttributeTok{{-}{-}samples}\NormalTok{ 2000}
+\ExtensionTok{python} \AttributeTok{{-}m}\NormalTok{ pytest }\AttributeTok{{-}v} \AttributeTok{{-}m}\NormalTok{ interop python/tests}
+\ExtensionTok{cargo}\NormalTok{ build }\AttributeTok{{-}{-}release} \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}example}\NormalTok{ ct\_dudect}
+\ExtensionTok{taskset} \AttributeTok{{-}c}\NormalTok{ 0 rust/target/release/examples/ct\_dudect }\AttributeTok{{-}{-}preset}\NormalTok{ ephemeral }\AttributeTok{{-}{-}samples}\NormalTok{ 4000}
+\ExtensionTok{taskset} \AttributeTok{{-}c}\NormalTok{ 0 rust/target/release/examples/ct\_dudect }\AttributeTok{{-}{-}preset}\NormalTok{ static }\AttributeTok{{-}{-}samples}\NormalTok{ 4000}
+\ExtensionTok{taskset} \AttributeTok{{-}c}\NormalTok{ 0 rust/target/release/examples/ct\_dudect }\AttributeTok{{-}{-}preset}\NormalTok{ static256 }\AttributeTok{{-}{-}samples}\NormalTok{ 2000}
 \end{Highlighting}
 \end{Shaded}
 
-Run the v0.7 assurance suite (supply-chain audit, Miri UB checks, Kani
-CBMC 17-harness MIR proofs, and 48-check Valgrind Timecop audit) from
-the project root.
+Run the v0.8 assurance suite (supply-chain audit, Miri UB checks, Kani
+CBMC 17-harness MIR proofs, 5-target libFuzzer, and 48-check Valgrind
+Timecop audit) from the project root.
 
 \begin{Shaded}
 \begin{Highlighting}[]
 \ExtensionTok{cargo}\NormalTok{ audit }\AttributeTok{{-}f}\NormalTok{ rust/Cargo.lock}
-\ExtensionTok{cargo}\NormalTok{ +nightly miri test }\AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}lib}
+\ExtensionTok{cargo}\NormalTok{ +nightly miri test }\AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}lib} \AttributeTok{{-}{-}} \DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ constant\_time\_decoder\_covers\_the\_radius\_at\_random }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ noisy\_words\_at\_projected\_ber\_decode }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ full\_size\_sparse\_system }\AttributeTok{{-}{-}skip}\NormalTok{ expand\_r1\_variable\_parity }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ static256\_isog\_v2 }\AttributeTok{{-}{-}skip}\NormalTok{ hardened\_public\_key\_wire }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ hardened\_planted\_graph }\AttributeTok{{-}{-}skip}\NormalTok{ static\_planted\_graph }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ small\_planted\_graph }\AttributeTok{{-}{-}skip}\NormalTok{ cubic\_sampler }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ oblivious\_projection }\AttributeTok{{-}{-}skip}\NormalTok{ seeded\_key\_bytes }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ hardened\_key\_round\_trips }\AttributeTok{{-}{-}skip}\NormalTok{ static256\_pke }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ fixed\_weight\_sampler }\AttributeTok{{-}{-}skip}\NormalTok{ fo\_kem\_round\_trips }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ inject\_matched\_triangles }\AttributeTok{{-}{-}skip}\NormalTok{ encode\_and\_generator\_match\_python }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ static\_rs48\_matches\_python }\AttributeTok{{-}{-}skip}\NormalTok{ static256\_dual\_rs60\_codec }\DataTypeTok{\textbackslash{}}
+  \AttributeTok{{-}{-}skip}\NormalTok{ isgs\_and\_isgk\_round\_trip }\AttributeTok{{-}{-}skip}\NormalTok{ decode\_hits\_the\_error\_and\_erasure\_boundary}
 \ExtensionTok{cargo}\NormalTok{ kani }\AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat}
 \VariableTok{CARGO\_PROFILE\_RELEASE\_DEBUG}\OperatorTok{=}\NormalTok{2 }\ExtensionTok{cargo}\NormalTok{ build }\AttributeTok{{-}{-}release} \DataTypeTok{\textbackslash{}}
   \AttributeTok{{-}{-}manifest{-}path}\NormalTok{ rust/Cargo.toml }\AttributeTok{{-}{-}features}\NormalTok{ hazmat }\AttributeTok{{-}{-}example}\NormalTok{ ct\_valgrind}
+\FunctionTok{valgrind} \AttributeTok{{-}{-}tool}\OperatorTok{=}\NormalTok{memcheck }\AttributeTok{{-}{-}error{-}exitcode}\OperatorTok{=}\NormalTok{1 }\AttributeTok{{-}{-}track{-}origins}\OperatorTok{=}\NormalTok{yes }\DataTypeTok{\textbackslash{}}
+\NormalTok{  rust/target/release/examples/ct\_valgrind }\AttributeTok{{-}{-}self{-}test}
 \FunctionTok{valgrind} \AttributeTok{{-}{-}tool}\OperatorTok{=}\NormalTok{memcheck }\AttributeTok{{-}{-}error{-}exitcode}\OperatorTok{=}\NormalTok{1 }\AttributeTok{{-}{-}track{-}origins}\OperatorTok{=}\NormalTok{yes }\DataTypeTok{\textbackslash{}}
 \NormalTok{  rust/target/release/examples/ct\_valgrind}
 \end{Highlighting}
 \end{Shaded}
 
 The default CLI feature supports \texttt{keygen}, \texttt{encaps},
-\texttt{decaps}, \texttt{inspect}, and \texttt{bench}. Install the v0.7
+\texttt{decaps}, \texttt{inspect}, and \texttt{bench}. Install the v0.8
 CLI from the checkout and run a Static256 exchange.
 
 \begin{Shaded}
@@ -479,9 +499,8 @@ This module formalizes Theorem 2 of the main paper.
 \end{Highlighting}
 \end{Shaded}
 
-\section{S3. Projection Cancellation, Bernoulli Piling-Up, Spreadness,
-and Tilted
-DFR}\label{s3.-projection-cancellation-bernoulli-piling-up-spreadness-and-tilted-dfr}
+\section{S3. Projection Cancellation, Piling-Up, Spreadness, and Tilted
+DFR}\label{s3.-projection-cancellation-piling-up-spreadness-and-tilted-dfr}
 
 This module formalizes Lemma 1, Proposition 1, Lemma 2 (fixed-weight and
 Bernoulli spreadness), the even-weight \(V R_1\) kernel theorem, and the
@@ -4396,9 +4415,15 @@ branchless 6-step barrel-shift \texttt{ctBitU64}, backward Floyd
 Verification Suite
 (\texttt{IsographCore})}{S10. hax Rust-to-Lean Extraction and Verification Suite (IsographCore)}}\label{s10.-hax-rust-to-lean-extraction-and-verification-suite-isographcore}
 
-Cryspen \texttt{hax} mechanically extracts 18 pure Rust functions (plus
-supporting loop definitions and constants) from \texttt{rust/src/} into
-\texttt{IsographCore/Extraction/}. To keep the supplement PDF compact
+Cryspen \texttt{hax} mechanically extracts 22 pure Rust functions (plus
+3 constants and supporting loop definitions) from \texttt{rust/src/}
+into \texttt{IsographCore/Extraction/}. Across those 22 functions,
+\texttt{IsographCore/Verification/} proves 20 full functional
+equivalences (including \texttt{fwht32\_equiv}), 1 partial loop
+specification (\texttt{rm\_decode}), and 1 panic-freedom proof
+(\texttt{rm\_masks}/\texttt{RM\_MASKS}), totaling 94 human-written
+verification theorems/lemmas (44 public, 50 private; 768 audited kernel
+declarations across 17 modules). To keep the supplement PDF compact
 while preserving full machine-checked proof listings, the table below
 records the extraction manifest and line counts, followed by the
 extracted top-level symbol summary and the complete listings of all 10
@@ -4460,6 +4485,8 @@ Extracted / Assumption File & Lines \\
 \NormalTok{public import IsographCore.Verification.SliceEquality}
 \NormalTok{public import IsographCore.Verification.RMInput}
 \NormalTok{public import IsographCore.Verification.RMMasks}
+\NormalTok{public import IsographCore.Verification.RMRange}
+\NormalTok{public import IsographCore.Verification.RMWalsh}
 \end{Highlighting}
 \end{Shaded}
 
@@ -5800,6 +5827,7 @@ Extracted / Assumption File & Lines \\
 \NormalTok{module}
 
 \NormalTok{public import IsographCore.Verification.RMInput}
+\NormalTok{import all IsographCore.Verification.RMInput}
 \NormalTok{public import IsographCore.Verification.RMRange}
 \NormalTok{public import Formal.RMCodec}
 \NormalTok{import Mathlib.Tactic}
@@ -5858,10 +5886,11 @@ Extracted / Assumption File & Lines \\
 \NormalTok{    (h : ∃ p : i.val \textless{} scores.val.length, v = scores.val[i.val]\textquotesingle{}p) :}
 \NormalTok{    v.val = rmScore scores i.val := by}
 \NormalTok{  obtain ⟨p, rfl⟩ := h}
-\NormalTok{  simp [rmScore, getElem!\_pos \_ \_ p]}
+\NormalTok{  unfold rmScore}
+\NormalTok{  rw [getElem!\_pos scores.val i.val p]}
 
 \NormalTok{private theorem stage\_update (round : Fin 5) (a v : RMScoreArray)}
-\NormalTok{    (k : Nat) (hk : k \textless{} 16) (s : stagePrefix round a k v)}
+\NormalTok{    (k : Nat) (\_hk : k \textless{} 16) (s : stagePrefix round a k v)}
 \NormalTok{    (l r : Usize) (hl : l.val = rmLow round k) (hr : r.val = rmHigh round k)}
 \NormalTok{    (add sub : I32)}
 \NormalTok{    (hadd : add.val = rmScore a l.val + rmScore a r.val)}
@@ -5882,7 +5911,7 @@ Extracted / Assumption File & Lines \\
 \NormalTok{    simpa only [ite\_eq\_right h₀, ite\_eq\_right h₁, ite\_eq\_right h₂, ite\_eq\_right h₃, he\textquotesingle{}] using s j hj}
 
 \NormalTok{private theorem walsh\_offsets (round : Fin 5) (a v : RMScoreArray) (bound : Int)}
-\NormalTok{    (hbound : rmScoreBounded a bound) (hb : 0 ≤ bound) (hmax : bound ≤ 16)}
+\NormalTok{    (hbound : rmScoreBounded a bound) (\_hb : 0 ≤ bound) (hmax : bound ≤ 16)}
 \NormalTok{    (width base start : Usize) (block : Nat)}
 \NormalTok{    (hw : width.val = rmWidth round) (hbase : base.val = block * (2 * rmWidth round))}
 \NormalTok{    (hblock : (block+1) * rmWidth round ≤ 16)}
@@ -5915,18 +5944,18 @@ Extracted / Assumption File & Lines \\
 \NormalTok{        simp only [rmHigh, hp, hw]}
 \NormalTok{        omega}
 \NormalTok{      obtain ⟨hevL,hevR⟩ := hvalues k hk}
-\NormalTok{      simp only [lt\_irrefl, ite\_false] at hevL hevR}
+\NormalTok{      simp only [k, lt\_irrefl, ite\_false] at hevL hevR}
 \NormalTok{      step as ⟨li, hli⟩}
 \NormalTok{      have hli\textquotesingle{} : li.val = rmLow round k := by scalar\_tac}
-\NormalTok{      step as ⟨left, hleft⟩}
+\NormalTok{      step as ⟨left, hleft, hleft\_eq⟩}
 \NormalTok{      have hleft\textquotesingle{} : left.val = rmScore a (rmLow round k) := by}
-\NormalTok{        rw [score\_index values li left hleft, hli\textquotesingle{}, hevL]}
+\NormalTok{        rw [score\_index values li left ⟨hleft, hleft\_eq⟩, hli\textquotesingle{}, hevL]}
 \NormalTok{      step as ⟨b, hbo⟩}
 \NormalTok{      step as ⟨ri, hri⟩}
 \NormalTok{      have hri\textquotesingle{} : ri.val = rmHigh round k := by scalar\_tac}
-\NormalTok{      step as ⟨right, hright⟩}
+\NormalTok{      step as ⟨right, hright, hright\_eq⟩}
 \NormalTok{      have hright\textquotesingle{} : right.val = rmScore a (rmHigh round k) := by}
-\NormalTok{        rw [score\_index values ri right hright, hri\textquotesingle{}, hevR]}
+\NormalTok{        rw [score\_index values ri right ⟨hright, hright\_eq⟩, hri\textquotesingle{}, hevR]}
 \NormalTok{      have hbl := hbound \_ hl}
 \NormalTok{      have hbr := hbound \_ hr}
 \NormalTok{      step as ⟨add, hadd⟩}
@@ -5948,6 +5977,177 @@ Extracted / Assumption File & Lines \\
 \NormalTok{        rw [Nat.add\_mul, Nat.one\_mul]; omega]}
 \NormalTok{      exact hvalues}
 \NormalTok{  · exact ⟨rfl, hs, hv⟩}
+
+\NormalTok{private theorem stage\_butterfly (round : Fin 5) (a out : RMScoreArray)}
+\NormalTok{    (h : stagePrefix round a 16 out) (u : Fin 32) :}
+\NormalTok{    rmScore out u.val =}
+\NormalTok{      Isograph.butterfly (rmWidth round) (fun x : Fin 32 =\textgreater{} rmScore a x.val) u := by}
+\NormalTok{  have ⟨hj, hcond, hlo, hhi⟩ := pair\_fin round u}
+\NormalTok{  have ⟨hlr, hr⟩ := pair\_indices round hj}
+\NormalTok{  have hl := hlr.trans hr}
+\NormalTok{  have ⟨hL, hR⟩ := h (rmPair round u.val) hj}
+\NormalTok{  simp only [hj, ite\_true] at hL hR}
+\NormalTok{  unfold Isograph.butterfly}
+\NormalTok{  dsimp only}
+\NormalTok{  have hloFin : (Fin.ofNat 32 (u.val \&\&\& (31 \^{}\^{}\^{} rmWidth round))).val = rmLow round (rmPair round u.val) := by}
+\NormalTok{    rw [← hlo]}
+\NormalTok{    exact Nat.mod\_eq\_of\_lt hl}
+\NormalTok{  have hhiFin : (Fin.ofNat 32 (u.val ||| rmWidth round)).val = rmHigh round (rmPair round u.val) := by}
+\NormalTok{    rw [← hhi]}
+\NormalTok{    exact Nat.mod\_eq\_of\_lt hr}
+\NormalTok{  rw [hloFin, hhiFin]}
+\NormalTok{  by\_cases hc : u.val \&\&\& rmWidth round = 0}
+\NormalTok{  · rw [ite\_eq\_left hc] at hcond ⊢}
+\NormalTok{    rw [← hL, hcond]}
+\NormalTok{  · rw [ite\_eq\_right hc] at hcond ⊢}
+\NormalTok{    rw [← hR, hcond]}
+
+\NormalTok{private theorem stage\_bounded (round : Fin 5) (a out : RMScoreArray) (bound : Int)}
+\NormalTok{    (hbound : rmScoreBounded a bound) (h : stagePrefix round a 16 out) :}
+\NormalTok{    rmScoreBounded out (2 * bound) := by}
+\NormalTok{  intro i hi}
+\NormalTok{  have hbf := stage\_butterfly round a out h ⟨i, hi⟩}
+\NormalTok{  change rmScore out i = Isograph.butterfly (rmWidth round) (fun x : Fin 32 =\textgreater{} rmScore a x.val) ⟨i, hi⟩ at hbf}
+\NormalTok{  rw [hbf]}
+\NormalTok{  unfold Isograph.butterfly}
+\NormalTok{  dsimp only}
+\NormalTok{  have hbl := hbound (Fin.ofNat 32 (i \&\&\& (31 \^{}\^{}\^{} rmWidth round))).val (Fin.isLt \_)}
+\NormalTok{  have hbr := hbound (Fin.ofNat 32 (i ||| rmWidth round)).val (Fin.isLt \_)}
+\NormalTok{  split \textless{};\textgreater{} omega}
+
+\NormalTok{private theorem block\_step\_bound (round : Fin 5) (block : Nat)}
+\NormalTok{    (h : block * (2 * rmWidth round) \textless{} 32) :}
+\NormalTok{    (block + 1) * rmWidth round ≤ 16 := by}
+\NormalTok{  fin\_cases round \textless{};\textgreater{} simp [rmWidth] at h ⊢ \textless{};\textgreater{} omega}
+
+\NormalTok{private theorem walsh\_blocks (round : Fin 5) (a : RMScoreArray) (bound : Int)}
+\NormalTok{    (hbound : rmScoreBounded a bound) (hb : 0 ≤ bound) (hmax : bound ≤ 16)}
+\NormalTok{    (width : Usize) (hw : width.val = rmWidth round) :}
+\NormalTok{    isograph.codec.fwht32\_loop0\_loop0 a width 0\#usize ⦃ out =\textgreater{}}
+\NormalTok{      stagePrefix round a 16 out ⦄ := by}
+\NormalTok{  let inv (s : RMScoreArray × Usize) :=}
+\NormalTok{    ∃ block : Nat,}
+\NormalTok{      s.2.val = block * (2 * rmWidth round) ∧}
+\NormalTok{      block * rmWidth round ≤ 16 ∧}
+\NormalTok{      stagePrefix round a (block * rmWidth round) s.1}
+\NormalTok{  unfold isograph.codec.fwht32\_loop0\_loop0}
+\NormalTok{  apply loop.spec\_decr\_nat (fun s =\textgreater{} 32 {-} s.2.val) inv \_ \_ \_}
+\NormalTok{  · rintro ⟨values, base⟩ ⟨block, hbase, hble, hvalues⟩}
+\NormalTok{    dsimp only at hbase hble hvalues ⊢}
+\NormalTok{    unfold isograph.codec.fwht32\_loop0\_loop0.body}
+\NormalTok{    simp only [isograph.codec.RM\_BITS]}
+\NormalTok{    split}
+\NormalTok{    · rename\_i hlt}
+\NormalTok{      have hlt\textquotesingle{} : base.val \textless{} 32 := by scalar\_tac}
+\NormalTok{      have hblock : (block + 1) * rmWidth round ≤ 16 := block\_step\_bound round block (hbase ▸ hlt\textquotesingle{})}
+\NormalTok{      have hwpos : 0 \textless{} rmWidth round := by fin\_cases round \textless{};\textgreater{} simp [rmWidth]}
+\NormalTok{      have hwle : width.val ≤ 16 := by}
+\NormalTok{        rw [hw]}
+\NormalTok{        fin\_cases round \textless{};\textgreater{} simp [rmWidth]}
+\NormalTok{      apply WP.spec\_bind}
+\NormalTok{        (walsh\_offsets round a values bound hbound hb hmax width base 0\#usize block hw hbase hblock}
+\NormalTok{          (by scalar\_tac) (by simpa using hvalues))}
+\NormalTok{      intro values1 hvalues1}
+\NormalTok{      step as ⟨stepW, hstepW⟩}
+\NormalTok{      step as ⟨base1, hbase1⟩}
+\NormalTok{      simp only [inv]}
+\NormalTok{      refine ⟨⟨block + 1, ?\_, hblock, hvalues1⟩, ?\_⟩}
+\NormalTok{      · rw [hbase1, hstepW, hbase, hw]}
+\NormalTok{        ring}
+\NormalTok{      · omega}
+\NormalTok{    · rename\_i hge}
+\NormalTok{      have hge\textquotesingle{} : 32 ≤ base.val := by scalar\_tac}
+\NormalTok{      have hmul : block * (2 * rmWidth round) = 2 * (block * rmWidth round) := by ring}
+\NormalTok{      have hdone : block * rmWidth round = 16 := by omega}
+\NormalTok{      simp only [WP.spec\_ok]}
+\NormalTok{      rwa [hdone] at hvalues}
+\NormalTok{  · exact ⟨0, by simp, by simp, by simpa using stage\_init round a⟩}
+
+\NormalTok{private def fwhtRound : Nat → (Fin 32 → ℤ) → (Fin 32 → ℤ)}
+\NormalTok{  | 0, f =\textgreater{} f}
+\NormalTok{  | r + 1, f =\textgreater{} Isograph.butterfly (2 \^{} r) (fwhtRound r f)}
+
+\NormalTok{private theorem fwhtRound\_five (f : Fin 32 → ℤ) : fwhtRound 5 f = Isograph.fwht32 f := rfl}
+
+\NormalTok{private theorem pow2\_le\_16 \{r : Nat\} (hr : r \textless{} 5) : (2 \^{} r : Int) ≤ 16 := by}
+\NormalTok{  interval\_cases r \textless{};\textgreater{} decide}
+
+\NormalTok{private theorem fwht32\_rounds (a : RMScoreArray) (hbound : rmScoreBounded a 1) :}
+\NormalTok{    isograph.codec.fwht32\_loop0 a 1\#usize ⦃ out =\textgreater{}}
+\NormalTok{      ∀ i : Fin 32, rmScore out i.val = Isograph.fwht32 (fun x : Fin 32 =\textgreater{} rmScore a x.val) i ⦄ := by}
+\NormalTok{  let inv (s : RMScoreArray × Usize) :=}
+\NormalTok{    ∃ r : Nat,}
+\NormalTok{      r ≤ 5 ∧}
+\NormalTok{      s.2.val = 2 \^{} r ∧}
+\NormalTok{      rmScoreBounded s.1 (2 \^{} r : Int) ∧}
+\NormalTok{      ∀ i : Fin 32, rmScore s.1 i.val = fwhtRound r (fun x : Fin 32 =\textgreater{} rmScore a x.val) i}
+\NormalTok{  unfold isograph.codec.fwht32\_loop0}
+\NormalTok{  apply loop.spec\_decr\_nat (fun s =\textgreater{} 32 {-} s.2.val) inv \_ \_ \_}
+\NormalTok{  · rintro ⟨values, width⟩ ⟨r, hrle, hwidth, hvb, hval⟩}
+\NormalTok{    dsimp only at hrle hwidth hvb hval ⊢}
+\NormalTok{    unfold isograph.codec.fwht32\_loop0.body}
+\NormalTok{    simp only [isograph.codec.RM\_BITS]}
+\NormalTok{    split}
+\NormalTok{    · rename\_i hlt}
+\NormalTok{      have hlt\textquotesingle{} : width.val \textless{} 32 := by scalar\_tac}
+\NormalTok{      have hr : r \textless{} 5 := by}
+\NormalTok{        by\_contra hge}
+\NormalTok{        have hr5 : r = 5 := by omega}
+\NormalTok{        subst hr5}
+\NormalTok{        omega}
+\NormalTok{      let round : Fin 5 := ⟨r, hr⟩}
+\NormalTok{      have hw : width.val = rmWidth round := by simpa [round, rmWidth] using hwidth}
+\NormalTok{      apply WP.spec\_bind}
+\NormalTok{        (walsh\_blocks round values (2 \^{} r : Int) hvb (by positivity) (pow2\_le\_16 hr) width hw)}
+\NormalTok{      intro values1 hvalues1}
+\NormalTok{      step as ⟨width1, hwidth1⟩}
+\NormalTok{      simp only [inv]}
+\NormalTok{      refine ⟨⟨r + 1, by omega, ?\_, ?\_, ?\_⟩, ?\_⟩}
+\NormalTok{      · rw [hwidth1, hwidth, pow\_succ]}
+\NormalTok{      · have hb1 := stage\_bounded round values values1 (2 \^{} r : Int) hvb hvalues1}
+\NormalTok{        simpa [pow\_succ, mul\_comm] using hb1}
+\NormalTok{      · intro i}
+\NormalTok{        rw [stage\_butterfly round values values1 hvalues1 i]}
+\NormalTok{        change Isograph.butterfly (2 \^{} r) (fun x : Fin 32 =\textgreater{} rmScore values x.val) i =}
+\NormalTok{          Isograph.butterfly (2 \^{} r) (fwhtRound r (fun x : Fin 32 =\textgreater{} rmScore a x.val)) i}
+\NormalTok{        congr 1}
+\NormalTok{        funext x}
+\NormalTok{        exact hval x}
+\NormalTok{      · have hpos : 0 \textless{} 2 \^{} r := Nat.two\_pow\_pos r}
+\NormalTok{        omega}
+\NormalTok{    · rename\_i hge}
+\NormalTok{      have hge\textquotesingle{} : 32 ≤ width.val := by scalar\_tac}
+\NormalTok{      have hr5 : r = 5 := by}
+\NormalTok{        interval\_cases r \textless{};\textgreater{} simp at hwidth \textless{};\textgreater{} omega}
+\NormalTok{      subst hr5}
+\NormalTok{      simp only [WP.spec\_ok]}
+\NormalTok{      intro i}
+\NormalTok{      rw [hval i, fwhtRound\_five]}
+\NormalTok{  · refine ⟨0, by omega, by simp, ?\_, ?\_⟩}
+\NormalTok{    · simpa using hbound}
+\NormalTok{    · intro i; rfl}
+
+\NormalTok{/{-}{-} End{-}to{-}end functional equivalence of the hax{-}extracted Rust \textasciigrave{}fwht32\textasciigrave{} against the formal}
+\NormalTok{    \textasciigrave{}Isograph.fwht32\textasciigrave{} specification on all score arrays bounded in \textasciigrave{}[{-}1, 1]\textasciigrave{}. {-}/}
+\NormalTok{theorem fwht32\_equiv (a : RMScoreArray) (hbound : rmScoreBounded a 1) :}
+\NormalTok{    isograph.codec.fwht32 a ⦃ out =\textgreater{}}
+\NormalTok{      ∀ i : Fin 32, rmScore out i.val = Isograph.fwht32 (fun x : Fin 32 =\textgreater{} rmScore a x.val) i ⦄ :=}
+\NormalTok{  fwht32\_rounds a hbound}
+
+\NormalTok{/{-}{-} End{-}to{-}end functional equivalence of the hax{-}extracted Rust \textasciigrave{}fwht32\textasciigrave{} on bipolar codeword}
+\NormalTok{    inputs against \textasciigrave{}Isograph.fwht32 (Isograph.bipolar r)\textasciigrave{}. {-}/}
+\NormalTok{theorem fwht32\_bipolar\_equiv (r : BitVec 32) (a : RMScoreArray)}
+\NormalTok{    (ha : ∀ i : Fin 32, rmScore a i.val = Isograph.bipolar r i) :}
+\NormalTok{    isograph.codec.fwht32 a ⦃ out =\textgreater{}}
+\NormalTok{      ∀ i : Fin 32, rmScore out i.val = Isograph.fwht32 (Isograph.bipolar r) i ⦄ := by}
+\NormalTok{  have hbound : rmScoreBounded a 1 := by}
+\NormalTok{    intro i hi}
+\NormalTok{    rw [ha ⟨i, hi⟩]}
+\NormalTok{    unfold Isograph.bipolar}
+\NormalTok{    split \textless{};\textgreater{} omega}
+\NormalTok{  have hspec := fwht32\_equiv a hbound}
+\NormalTok{  have hfun : (fun x : Fin 32 =\textgreater{} rmScore a x.val) = Isograph.bipolar r := funext ha}
+\NormalTok{  simpa only [hfun] using hspec}
 
 \NormalTok{end IsographVerification}
 \end{Highlighting}
@@ -6046,10 +6246,11 @@ Extracted / Assumption File & Lines \\
 Both audit scripts and their verbatim offline outputs verify zero
 \texttt{sorry}, zero \texttt{native\_decide}, and dependencies
 restricted strictly to
-\texttt{{[}propext,\ Classical.choice,\ Quot.sound{]}} across all 627
-\texttt{Formal} theorems/lemmas (8 modules) and all 443
-\texttt{IsographCore} verification theorems (600 declarations across 15
-modules).
+\texttt{{[}propext,\ Classical.choice,\ Quot.sound{]}} across all 235
+human-written \texttt{Formal} theorems/lemmas (111 public, 124 private;
+826 audited kernel declarations across 8 modules) and all 94
+human-written \texttt{IsographCore} verification theorems/lemmas (44
+public, 50 private; 768 audited kernel declarations across 17 modules).
 
 \subsection{\texorpdfstring{\texttt{CheckAxioms.lean}}{CheckAxioms.lean}}\label{checkaxioms.lean}
 
@@ -6070,6 +6271,18 @@ modules).
 
 \NormalTok{open Lean Elab Command}
 
+\NormalTok{private def auxTokens : Array String := \#[}
+\NormalTok{  ".\_proof\_", ".\_simp\_", ".\_unary", ".\_sparseCasesOn\_",}
+\NormalTok{  ".eq\_", ".match\_", ".congr\_simp", ".mvcgen\_spec",}
+\NormalTok{  ".mk.inj", ".mk.sizeOf\_spec", ".brecOn", ".arg\_pusher", ".\_arg\_pusher",}
+\NormalTok{  "instFact"}
+\NormalTok{]}
+
+\NormalTok{private def isCompilerAux (env : Environment) (name : Name) : Bool :=}
+\NormalTok{  let s := name.toString}
+\NormalTok{  auxTokens.any (fun tok =\textgreater{} (s.splitOn tok).length \textgreater{} 1) ||}
+\NormalTok{    Lean.isStructure env name.getPrefix}
+
 \NormalTok{/{-} Print the axiom report for the eight modules, including their private lemmas.}
 \NormalTok{    Reject unexpected assumptions and axiom declarations. {-}/}
 \NormalTok{set\_option maxHeartbeats 0 in}
@@ -6081,23 +6294,32 @@ modules).
 \NormalTok{  unless modules.size == moduleNames.size do}
 \NormalTok{    throwError "The axiom audit requires all eight formalization modules"}
 \NormalTok{  let allowed := \#[\textasciigrave{}propext, \textasciigrave{}Quot.sound, \textasciigrave{}Classical.choice]}
-\NormalTok{  let mut theorems := \#[]}
-\NormalTok{  let mut declarations := \#[]}
+\NormalTok{  let mut publicTheorems : Array Name := \#[]}
+\NormalTok{  let mut privateTheorems : Array Name := \#[]}
+\NormalTok{  let mut declarations : Array Name := \#[]}
 \NormalTok{  for (name, info) in env.constants do}
 \NormalTok{    if (env.getModuleIdxFor? name).any modules.contains then}
 \NormalTok{      declarations := declarations.push name}
 \NormalTok{      match info with}
 \NormalTok{      | .axiomInfo \_ =\textgreater{} throwError "Unexpected axiom declaration: \{name\}"}
-\NormalTok{      | .thmInfo \_ =\textgreater{} theorems := theorems.push name}
+\NormalTok{      | .thmInfo \_ =\textgreater{}}
+\NormalTok{        if !isCompilerAux env name then}
+\NormalTok{          if Lean.isPrivateName name then}
+\NormalTok{            privateTheorems := privateTheorems.push name}
+\NormalTok{          else}
+\NormalTok{            publicTheorems := publicTheorems.push name}
 \NormalTok{      | \_ =\textgreater{} pure ()}
 \NormalTok{  for name in declarations do}
 \NormalTok{    for axiomName in ← collectAxioms name do}
 \NormalTok{      unless allowed.contains axiomName do}
 \NormalTok{        throwError "\{name\} depends on unexpected axiom \{axiomName\}"}
-\NormalTok{  for name in ((theorems ++ \#[\textasciigrave{}Isograph.lexRankEquiv, \textasciigrave{}Isograph.gf64Equiv, \textasciigrave{}Isograph.rsConcreteDecoder]).qsort Name.lt) do}
+\NormalTok{  let userTheorems := publicTheorems ++ privateTheorems}
+\NormalTok{  for name in ((userTheorems ++ \#[\textasciigrave{}Isograph.lexRankEquiv, \textasciigrave{}Isograph.gf64Equiv, \textasciigrave{}Isograph.rsConcreteDecoder]).qsort Name.lt) do}
 \NormalTok{    let id := mkCIdent name}
 \NormalTok{    elabCommand (← \textasciigrave{}(\#print axioms $id))}
-\NormalTok{  logInfo m!"Audited \{theorems.size\} theorems and lemmas across \{modules.size\} modules."}
+\NormalTok{  logInfo m!"Public user{-}written theorems/lemmas: \{publicTheorems.size\}"}
+\NormalTok{  logInfo m!"Private user{-}written helper theorems/lemmas: \{privateTheorems.size\}"}
+\NormalTok{  logInfo m!"Total audited kernel declarations (including compiler{-}generated proofs): \{declarations.size\} across \{modules.size\} modules."}
 \end{Highlighting}
 \end{Shaded}
 
@@ -6150,7 +6372,6 @@ modules).
 \NormalTok{\textquotesingle{}Isograph.gfInvCt\_spec\textquotesingle{} depends on axioms: [propext, Quot.sound]}
 \NormalTok{\textquotesingle{}Isograph.gfInvCt\_zero\textquotesingle{} depends on axioms: [propext, Quot.sound]}
 \NormalTok{\textquotesingle{}Isograph.gfMulCt\_agrees\_quotient\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFactIrreduciblePolynomialZModOfNatNatPrimPoly\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}Isograph.joined192\_lt\textquotesingle{} depends on axioms: [propext, Quot.sound]}
 \NormalTok{\textquotesingle{}Isograph.lexRankEquiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}Isograph.lexRank\_lexUnrank\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
@@ -6368,564 +6589,11 @@ modules).
 \NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_universe\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec\textquotesingle{} depends on axioms: [propext, Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.reflected\_order\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}AdjoinRoot.powerBasis\textquotesingle{}.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Equiv.curry.eq\_1\textquotesingle{} depends on axioms: [Quot.sound]}
-\NormalTok{\textquotesingle{}Equiv.prodCongr.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Equiv.sumArrowEquivProdArrow.eq\_1\textquotesingle{} depends on axioms: [Quot.sound]}
-\NormalTok{\textquotesingle{}Fin.consEquiv.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BoundedRSDecoder.complete\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BoundedRSDecoder.sound\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.IsConnection.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.Walk.brecOn\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}Isograph.bipolar.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.bmPrefix.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.bmPrefix.eq\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.bmStep.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.butterfly.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.chienRoots.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.floydDrawMass.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.floydStepMass.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.floydStepMass\_rust.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.floydStepMass\_rust.\_proof\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.fwht32.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.incidenceMatrix.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_10\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_11\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_12\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_13\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_3\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_4\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_5\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_6\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_7\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_8\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFieldGF64Quot.\_proof\_9\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFintypeBitVec\_formal.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.instFintypeBitVec\_formal.\_proof\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}Isograph.instFintypeFloydDraws.\_proof\_3\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instFintypeFloydDraws.\_proof\_6\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.instLinearOrderStrictTriple.\_proof\_1\textquotesingle{} depends on axioms: [Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.mem\_WeightSet.\_simp\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.mulShift192Fiber.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.mulShift192Mass.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.mulShift192On.congr\_simp\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.primPoly.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rmBit.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rmBits.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.rmCost.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rmDist.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rmLift.\_proof\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rmSignedSymbol.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rmWeight.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsConcreteDecoder.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsConcreteDecoder.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsDataSyndrome.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsDecodeConcrete.\_proof\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}Isograph.rsDecodeConcrete.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsEncodeSystematic.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsEncodeSystematic\_data.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsEraseFold.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsEraseFold.eq\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsErrors.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsEvaluator.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsFactor.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsForneyCorrect.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsInnerErasures.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsInnerReceived.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsLocator.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsPadOK.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsPadOK.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsParityMatrix.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsPayloadBit.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsPayloadBit.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsRMOutcome.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsSyndrome.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsSyndromePoly.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsSystematicLayout.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsSystematicLayout.congr\_simp\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsTrinomialTail.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}Isograph.rsTrinomialTail.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.rsZeroErasures.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.selectU8.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.tripleKey.eq\_1\textquotesingle{} depends on axioms: [Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.wordBitsEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.wordBitsEquiv.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.zmodBit.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.zmodBit.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.berlekamp\_guard\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitCoeff.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitCoeff\_shift.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.bitFlag.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.boolCoeff.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byteEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.byteEquiv.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffs.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.coeffs\_injective.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ctIsZeroU8\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ctMaskU8\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.encodeByte\_mask.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.gfInvCt\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.gfMulCt.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.high\_bits\_zero.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.mask\_zero\_iff.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ofByte.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ofByte.congr\_simp\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.ofCoeff.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.primPoly\_irreducible.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.quotientBasis.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FieldCT.0.Isograph.xtime\_bits.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.barrelStep\_mask.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.barrelStep\_mask.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.barrelStep\_mask.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.barrelStep\_mask.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.barrelStep\_mask.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.barrelStep\_mask.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.binarySupport.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.carry.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.carry\_le.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.carry\_le.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.carry\_le.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.ctBitU64\_spec.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.finitePushforward.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.finiteTV.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.finiteTV.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.finiteUniform.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd.eq\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass.\_proof\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass.\_proof\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_total.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_total.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_total.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_tv.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_tv.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_tv.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydDrawMass\_tv.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydFiberSucc.\_proof\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_10\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_11\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_5\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_8\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv.\_proof\_9\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass\_rust.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass\_rust.\_proof\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass\_total.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydStepMass\_total.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydWeightWord.\_proof\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydWeightWord\_eq\_iff.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydWordValue.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydWordValue\_support.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydWordValue\_support.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floydWordValue\_support.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd\_distinct.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd\_inv.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd\_inv.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd\_inv.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd\_uniform.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.floyd\_uniform.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.joined192\_lt.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.limb\_intermediate\_lt.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.limb\_intermediate\_lt.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192Fiber.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192Mass.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192On.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192On.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192Range.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192RustOn.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_fiber\_balanced.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_fiber\_balanced.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_fiber\_high.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_10\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift192\_tv\_le.\_simp\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift\_fiber\_iff.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.mulShift\_fiber\_iff.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.nat\_ceilDiv\_add\_mul.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.tv\_pair\_le.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.tv\_pair\_le.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.FixedWeight.0.Isograph.tv\_pushforward\_le.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.alternates\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.values\_eq\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.connected\_nonbipartite\_real\_left\_kernel\_zero.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.WeightSet.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.WeightSet.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.bernProb.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.bernWeight.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.bernoulli\_parity\_character\_sum.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.binarySupport.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.finite\_product\_pushforward.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.parityChar.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.projection\_bernoulli\_layout.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.projection\_bernoulli\_layout.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.Projection.0.Isograph.spreadness\_fixed\_weight.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.bitExpectation.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.bitWeight.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.delta.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.fwht32\_delta.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.fwht32\_hamming\_identity.\_simp\_1\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.fwht32\_hamming\_identity.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmLift.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmLift.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmMask\_rust\_bit.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmMask\_weight.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmMask\_weight.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmMask\_weight\_enumerator.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmMask\_zero.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rmSign.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_balls\_disjoint.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_cost\_monotone.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_cost\_monotone.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_cost\_monotone.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_decode\_exact\_on\_ball.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_decode\_exact\_on\_ball.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_decode\_exact\_on\_ball.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_decode\_exact\_on\_ball.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_decode\_exact\_on\_ball.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_non\_success\_tail.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_weight\_term\_monotone.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_weight\_term\_monotone.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_weight\_term\_monotone.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_wrong\_weight.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RMCodec.0.Isograph.rm\_wrong\_weight.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.berlekampMassey\_exact.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.berlekampMassey\_exact.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.berlekampMassey\_exact.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.berlekampMassey\_length\_update.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.berlekampMassey\_length\_update.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_13\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_14\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_15\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_16\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_17\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bmPrefix\_inv.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_discrepancy.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_discrepancy.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_discrepancy.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_discrepancy.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_exp.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_exp.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_exp.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_vanish.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_vanish.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_coeff\_vanish.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_length\_jump.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_length\_jump.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bm\_length\_jump.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.bounded\_distance\_iff\_radius.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsConcreteDecoder\_complete.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsConcreteDecoder\_complete.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsCostExpectation.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsEncodeSystematic\_data.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsEraseFold\_congr.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsEraseFold\_congr.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsFactor\_eval\_ne\_zero.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsFactor\_eval\_self.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsGeom.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsModifiedSyndromes\_exp.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsPadOK.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsPayloadBit.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols\_pad.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols\_pad.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsPoint\_injective.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsPoint\_injective.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsSystematicLayout.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsTheta\_order.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsTheta\_order.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsTheta\_order.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsTheta\_order.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsTheta\_order.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rsTrinomialTail\_monotone.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_dual\_labelled\_tail.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_dual\_labelled\_tail.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_inner\_radius.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_inner\_radius.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_inner\_radius.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_key\_equation.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_locator\_unique.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_locator\_unique.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_locator\_unique.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_locator\_unique.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_locator\_unique.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_locator\_unique.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_min\_dist.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.rs\_projected\_failure\_eq.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.syndromeSeries\_coeff.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.syndromeSeries\_coeff.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.thetaBytePow.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.RSDecoder.0.Isograph.thetaBytePow.eq\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.binom3\_eq\_choose.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_10\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_11\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_12\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_13\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_14\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_15\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_16\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_17\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_18\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_19\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_20\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_21\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_22\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_23\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_24\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_25\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_26\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_27\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_28\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_29\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_8\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.decodeDual.\_proof\_9\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_next.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_next.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.dual\_lt\_universe.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.eq\_def\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost\_spec.\_unary\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRankEquiv.\_proof\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRankEquiv.\_proof\_2\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRankEquiv.\_proof\_3\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_lexUnrank.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_lt.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexRank\_strictMono.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexUnrank.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.lexUnrank.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.reflected\_order.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.PSigma.casesOn.\_arg\_pusher\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}Isograph.BMState.mk.inj\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BMState.mk.injEq\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BMState.mk.sizeOf\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BoundedRSDecoder.mk.congr\_simp\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BoundedRSDecoder.mk.inj\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BoundedRSDecoder.mk.injEq\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}Isograph.BoundedRSDecoder.mk.sizeOf\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.alternates.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.GraphKernel.0.Isograph.Walk.alternates.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.\_unary.\_proof\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.\_unary.\_proof\_2\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.Formal.WireCodec.0.Isograph.largestAtMost.\_unary.eq\_def\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{Audited 627 theorems and lemmas across 8 modules.}
+\NormalTok{Public user{-}written theorems/lemmas: 111}
+\NormalTok{Private user{-}written helper theorems/lemmas: 124}
+\NormalTok{Total audited kernel declarations (including compiler{-}generated proofs): 826 across 8 modules.}
 \end{Highlighting}
 \end{Shaded}
 
@@ -6946,12 +6614,26 @@ modules).
 \NormalTok{import all IsographCore.Verification.SliceEquality}
 \NormalTok{import all IsographCore.Verification.RMInput}
 \NormalTok{import all IsographCore.Verification.RMMasks}
+\NormalTok{import all IsographCore.Verification.RMRange}
+\NormalTok{import all IsographCore.Verification.RMWalsh}
 \NormalTok{import all IsographCore.Verification.ArrayRepeat}
 \NormalTok{import Lean.Elab.Print}
 
 \NormalTok{open Lean Elab Command}
 
 \NormalTok{set\_option Aeneas.customDoElab false}
+
+\NormalTok{private def auxTokens : Array String := \#[}
+\NormalTok{  ".\_proof\_", ".\_simp\_", ".\_unary", ".\_sparseCasesOn\_",}
+\NormalTok{  ".eq\_", ".match\_", ".congr\_simp", ".mvcgen\_spec",}
+\NormalTok{  ".mk.inj", ".mk.sizeOf\_spec", ".brecOn", ".arg\_pusher", ".\_arg\_pusher",}
+\NormalTok{  "instFact"}
+\NormalTok{]}
+
+\NormalTok{private def isCompilerAux (env : Environment) (declName : Name) : Bool :=}
+\NormalTok{  let s := declName.toString}
+\NormalTok{  auxTokens.any (fun tok =\textgreater{} (s.splitOn tok).length \textgreater{} 1) ||}
+\NormalTok{    Lean.isStructure env declName.getPrefix}
 
 \NormalTok{set\_option maxHeartbeats 0 in}
 \NormalTok{run\_cmd do}
@@ -6963,7 +6645,8 @@ modules).
 \NormalTok{  let indices := modules.filterMap env.getModuleIdx?}
 \NormalTok{  let proofs := (modules.filter (verification.isPrefixOf ·)).filterMap env.getModuleIdx?}
 \NormalTok{  let mut declarations : Nat := 0}
-\NormalTok{  let mut theorems : Array Name := \#[]}
+\NormalTok{  let mut publicTheorems : Array Name := \#[]}
+\NormalTok{  let mut privateTheorems : Array Name := \#[]}
 \NormalTok{  for entry in env.constants do}
 \NormalTok{    let declName := entry.1}
 \NormalTok{    let declInfo := entry.2}
@@ -6977,13 +6660,20 @@ modules).
 \NormalTok{            throwError "\{declName\} depends on unexpected axiom \{ax\}"}
 \NormalTok{        if proofs.contains i then}
 \NormalTok{          if let .thmInfo \_ := declInfo then}
-\NormalTok{            theorems := theorems.push declName}
-\NormalTok{  if theorems.isEmpty then}
+\NormalTok{            if !isCompilerAux env declName then}
+\NormalTok{              if Lean.isPrivateName declName then}
+\NormalTok{                privateTheorems := privateTheorems.push declName}
+\NormalTok{              else}
+\NormalTok{                publicTheorems := publicTheorems.push declName}
+\NormalTok{  let userTheorems := publicTheorems ++ privateTheorems}
+\NormalTok{  if userTheorems.isEmpty then}
 \NormalTok{    throwError "No verification theorems were loaded"}
-\NormalTok{  for theoremName in theorems.qsort Name.lt do}
+\NormalTok{  for theoremName in userTheorems.qsort Name.lt do}
 \NormalTok{    let id := mkCIdent theoremName}
 \NormalTok{    elabCommand (← \textasciigrave{}(\#print axioms $id))}
-\NormalTok{  logInfo m!"Audited \{theorems.size\} verification theorems and \{declarations\} declarations across \{modules.size\} modules."}
+\NormalTok{  logInfo m!"Public user{-}written theorems/lemmas: \{publicTheorems.size\}"}
+\NormalTok{  logInfo m!"Private user{-}written helper theorems/lemmas: \{privateTheorems.size\}"}
+\NormalTok{  logInfo m!"Total audited kernel declarations (including compiler{-}generated proofs): \{declarations\} across \{modules.size\} modules."}
 \end{Highlighting}
 \end{Shaded}
 
@@ -7007,6 +6697,8 @@ modules).
 \NormalTok{\textquotesingle{}IsographVerification.ct\_lt\_bit\_bits\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.ct\_lt\_bit\_bounded\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.ct\_mask\_u8\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}IsographVerification.fwht32\_bipolar\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}IsographVerification.fwht32\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.gf\_inv\_ct\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.gf\_inv\_ct\_inverse\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.gf\_inv\_ct\_range\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
@@ -7030,6 +6722,9 @@ modules).
 \NormalTok{\textquotesingle{}IsographVerification.select\_u32\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.select\_u8\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}IsographVerification.select\_usize\_equiv\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}IsographVerification.usize\_range\_done\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}IsographVerification.usize\_range\_increment\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
+\NormalTok{\textquotesingle{}IsographVerification.usize\_range\_next\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat\_clone\_list\textquotesingle{} depends on axioms: [propext,}
 \NormalTok{ Classical.choice,}
 \NormalTok{ Quot.sound]}
@@ -7040,6 +6735,45 @@ modules).
 \NormalTok{ Classical.choice,}
 \NormalTok{ Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.block\_step\_bound\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.fwht32\_rounds\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.fwhtRound\_five\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair\_at\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair\_fin\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair\_indices\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair\_separate\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pow2\_le\_16\textquotesingle{} depends on axioms: [propext]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.score\_index\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage\_bounded\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage\_butterfly\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage\_init\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage\_update\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.walsh\_blocks\textquotesingle{} depends on axioms: [propext,}
+\NormalTok{ Classical.choice,}
+\NormalTok{ Quot.sound]}
+\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMWalsh.0.IsographVerification.walsh\_offsets\textquotesingle{} depends on axioms: [propext,}
 \NormalTok{ Classical.choice,}
 \NormalTok{ Quot.sound]}
 \NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body\textquotesingle{} depends on axioms: [propext,}
@@ -7123,708 +6857,9 @@ modules).
 \NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.returns\_iff\textquotesingle{} depends on axioms: [propext,}
 \NormalTok{ Classical.choice,}
 \NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.RMScoreArray.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.binom2\_equiv.mvcgen\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.binom3\_equiv.mvcgen\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.ct\_eq\_u32\_mask\_equiv.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.ct\_eq\_u32\_mask\_equiv.\_proof\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.ct\_eq\_u32\_mask\_u32\_equiv.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.ct\_eq\_u32\_mask\_u32\_equiv.\_proof\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.ct\_equal\_ct\_equiv.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.ct\_equal\_ct\_equiv.\_proof\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.gf\_inv\_ct\_inverse.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.gf\_inv\_ct\_sixty\_five.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.gf\_inv\_ct\_zero.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.lex\_rank\_equiv.mvcgen\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.rm\_decode\_input\_scores.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.rm\_masks\_loop\_safe.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}IsographVerification.rm\_masks\_loop\_safe.mvcgen\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.rm\_masks\_safe.mvcgen\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.search\_binomial\_equiv.mvcgen\_spec\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}IsographVerification.tripleArray.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.array\_repeat\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.array\_repeat\_equiv.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.array\_repeat\_equiv.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat\_worker.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat\_worker.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.RMInputState.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rmByteScore.\_proof\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rmByteScore.\_proof\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rmByteScore.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rmInputFits.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_13\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_14\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_15\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_16\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_17\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_18\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_19\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_20\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_23\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_24\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_25\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_26\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_27\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_simp\_1\_10\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_simp\_1\_11\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_simp\_1\_12\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_pass.\_simp\_1\_9\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_15\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_16\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_17\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_18\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_19\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_20\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_21\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_22\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_24\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_25\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_26\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_28\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_29\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_30\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_31\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_32\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_34\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_10\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_11\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_12\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_13\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_14\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.IsographVerification.rm\_decode\_input\_scores.\_simp\_1\_9\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_proof\_1\_13\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_proof\_1\_15\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_14\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.\_simp\_1\_9\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.count\_ones\_safe.mvcgen\_spec\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_mask\_loop\_safe.mvcgen\_spec\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm\_masks\_loop\_safe.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.Isograph.carry.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.Isograph.mulShift192.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel\_body.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.mul\_shift\_192\_equiv.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.next\_u32\_in\_range.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.shr128\_64.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.IsographVerification.shr128\_64.mvcgen\_spec\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_berlekamp.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.ct\_lt\_bit\_bounded.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero\_shift.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero\_shift.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero\_shift.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero\_shift.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero\_shift.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.eq\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.eq\_def\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold\_zero.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold\_zero.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold\_zero.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equal\_loop\_eq.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equal\_loop\_eq.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.xorOr.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.xorOr\_zero.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.zip\_all\_eq.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.Isograph.largestAtMost.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.Isograph.largestAtMost.eq\_def\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_equiv.\_simp\_1\_9\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom2\_product\_bound.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_proof\_1\_13\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_equiv.\_simp\_1\_9\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_product\_bound.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.binom3\_product\_bound.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.cast\_columns.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.chooseSearch.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_simp\_1\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.div\_ceil\_two.mvcgen\_spec\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_simp\_1\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_at\_most\_equiv.mvcgen\_spec\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_13\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_14\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_15\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_17\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_19\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_20\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_21\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_22\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_23\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_24\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_25\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_16\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_3\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_4\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_5\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_6\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_7\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.largest\_loop\_equiv.\_simp\_1\_8\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_10\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_19\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_20\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_21\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_22\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_23\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_24\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_25\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_26\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_27\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_28\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_29\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_3\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_4\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_proof\_1\_9\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_simp\_1\_13\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_simp\_1\_14\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_simp\_1\_15\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_simp\_1\_16\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_simp\_1\_17\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_rank\_equiv.\_simp\_1\_18\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_11\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_12\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_13\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_14\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_15\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_16\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_23\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_24\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_25\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_26\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_27\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_28\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_29\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_30\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_32\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_33\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_34\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_35\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_36\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_37\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_38\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_39\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_40\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_41\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_42\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_43\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_44\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_45\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_46\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_47\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_5\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_6\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_7\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_proof\_1\_8\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_simp\_1\_17\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_simp\_1\_18\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_simp\_1\_19\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_simp\_1\_20\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_simp\_1\_21\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.lex\_unrank\_equiv.\_simp\_1\_22\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.IsographVerification.tripleArray.\_proof\_2\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.ct\_is\_zero\_u8.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.ct\_lt\_bit.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.ct\_mask\_u8.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.gf\_inv\_ct.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.gf\_mul\_ct.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.rm\_masks.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.select\_u8.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.codec.select\_usize.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.pke.ct\_eq\_u32\_mask.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.pke.ct\_eq\_u32\_mask\_u32.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}isograph.pke.select\_u32.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.\_sparseCasesOn\_1.else\_eq\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.match\_1.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.match\_1.eq\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}CoreModels.core.hint.black\_box.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_1.eq\_3\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_3.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_3.eq\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_6.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match\_6.eq\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.Aeneas.Std.loop.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.Aeneas.Std.loop.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}CoreModels.core.num.U32.wrapping\_neg.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.num.U32.wrapping\_sub.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.num.U64.wrapping\_neg.eq\_1\textquotesingle{} depends on axioms: [propext, Classical.choice, Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.num.U64.wrapping\_sub.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.num.U8.wrapping\_sub.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.num.Usize.wrapping\_sub.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.Aeneas.Std.loop.spec.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.Aeneas.Std.loop.spec.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.isograph.codec.rm\_decode\_loop0.body.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.isograph.codec.rm\_decode\_loop0.body.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.Aeneas.Std.loop.spec.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.Aeneas.Std.loop.spec.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match\_1.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match\_1.eq\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match\_4.eq\_1\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match\_4.eq\_2\textquotesingle{} depends on axioms: [propext]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match\_8.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match\_8.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.isograph.pke.ct\_bit\_u64\_loop.body.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.isograph.pke.ct\_bit\_u64\_loop.body.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.isograph.kem.ct\_equal\_ct\_loop.body.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.isograph.kem.ct\_equal\_ct\_loop.body.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.Aeneas.Std.loop.spec.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Wire.0.Aeneas.Std.loop.spec.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}CoreModels.core.iter.adapters.zip.Zip.new.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.CoreModels.core.num.U8.count\_ones\_loop.body.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMMasks.0.CoreModels.core.num.U8.count\_ones\_loop.body.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.I32.Insts.CoreIterRangeStep.forward\_checked.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.Sampling.0.CoreModels.core.I32.Insts.CoreIterRangeStep.forward\_checked.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}CoreModels.core.iter.traits.collect.IntoIterator.Blanket.into\_iter.eq\_1\textquotesingle{} depends on axioms: [propext, Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.iter.traits.iterator.Iterator.zip.default.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.CoreModels.core.iter.traits.iterator.iter\_fold\_loop.body.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.RMInput.0.CoreModels.core.iter.traits.iterator.iter\_fold\_loop.body.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.CoreModels.core.iter.traits.iterator.iter\_fold\_loop.body.match\_1.eq\_1\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}\_private.IsographCore.Verification.SliceEquality.0.CoreModels.core.iter.traits.iterator.iter\_fold\_loop.body.match\_1.eq\_2\textquotesingle{} does not depend on any axioms}
-\NormalTok{\textquotesingle{}CoreModels.core.iter.adapters.enumerate.Enumerate.Insts.CoreIterTraitsIteratorIteratorPairUsizeClause0\_Item.next.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{\textquotesingle{}CoreModels.core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next.eq\_1\textquotesingle{} depends on axioms: [propext,}
-\NormalTok{ Classical.choice,}
-\NormalTok{ Quot.sound]}
-\NormalTok{Audited 443 verification theorems and 600 declarations across 15 modules.}
+\NormalTok{Public user{-}written theorems/lemmas: 44}
+\NormalTok{Private user{-}written helper theorems/lemmas: 50}
+\NormalTok{Total audited kernel declarations (including compiler{-}generated proofs): 768 across 17 modules.}
 \end{Highlighting}
 \end{Shaded}
 

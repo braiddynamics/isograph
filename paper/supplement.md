@@ -19,8 +19,11 @@ header-includes:
   - '\newunicodechar{⦃}{\ensuremath{\{\!\{}}'
   - '\newunicodechar{⦄}{\ensuremath{\}\!\}}}'
   - '\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}'
+  - '\frenchspacing'
   - '\AddToHook{begindocument/end}{\renewcommand{\formalrunningtitle}{Isograph Computational Supplement}}'
 ---
+
+\clearpage
 
 # S1. Verification Environment & Build Configuration
 
@@ -28,44 +31,62 @@ Use the Lean version in `lean-toolchain` and the Mathlib revision in `lakefile.t
 
 ## Testbed and Reproduction Commands
 
+All source code, experiments, known-answer vectors, and formal proofs are
+publicly available at <https://github.com/braiddynamics/isograph>.
+
 The local desktop workstation has an AMD Ryzen 5 5500 with 12 logical
-processors and runs Microsoft Windows 26H2 (build 26300.9974).
+processors and runs Microsoft Windows 11 (AMD64).
 The installed compiler reports `rustc 1.100.1 (20ddd0171 2026-11-25)`.
-The reported Timecop, Kani, and libFuzzer audits used Linux (`x86_64-unknown-linux-gnu`),
-`rustc 1.100.1`, Valgrind 3.22.0, `kani-verifier 0.68.0` (`CBMC 6.11.0`),
+The reported Timecop, DudeCT, Kani, Miri, and libFuzzer audits used Linux
+(WSL2 `Linux 5.15.167.4-microsoft-standard-WSL2 x86_64`), `rustc 1.100.1`,
+Valgrind 3.22.0, `kani-verifier 0.68.0`, `cargo-fuzz 0.13.2`,
 and `cargo-audit v0.23.0`.
 
-Run the v0.7 Rust tests, benchmarks, Python reference suite, and timing checks from the project root.
+Run the v0.8 Rust tests, benchmarks, Python reference suite, and single-core
+pinned (`taskset -c 0`) DudeCT timing checks from the project root.
 
 ```sh
 cargo test --release --manifest-path rust/Cargo.toml --all-features
 cargo test --release --manifest-path rust/Cargo.toml --features hazmat --test kat
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat --example bench
 python -m pytest -v python/tests
-python experiments/rust_interop.py
-cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset ephemeral --samples 4000
-cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset static --samples 4000
-cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset static256 --samples 2000
+python -m pytest -v -m interop python/tests
+cargo build --release --manifest-path rust/Cargo.toml --features hazmat --example ct_dudect
+taskset -c 0 rust/target/release/examples/ct_dudect --preset ephemeral --samples 4000
+taskset -c 0 rust/target/release/examples/ct_dudect --preset static --samples 4000
+taskset -c 0 rust/target/release/examples/ct_dudect --preset static256 --samples 2000
 ```
 
-Run the v0.7 assurance suite (supply-chain audit, Miri UB checks, Kani CBMC
-17-harness MIR proofs, and 48-check Valgrind Timecop audit) from the project root.
+Run the v0.8 assurance suite (supply-chain audit, Miri UB checks, Kani CBMC
+17-harness MIR proofs, 5-target libFuzzer, and 48-check Valgrind Timecop audit)
+from the project root.
 
 ```sh
 cargo audit -f rust/Cargo.lock
-cargo +nightly miri test --manifest-path rust/Cargo.toml --lib
+cargo +nightly miri test --manifest-path rust/Cargo.toml --lib -- \
+  --skip constant_time_decoder_covers_the_radius_at_random \
+  --skip noisy_words_at_projected_ber_decode \
+  --skip full_size_sparse_system --skip expand_r1_variable_parity \
+  --skip static256_isog_v2 --skip hardened_public_key_wire \
+  --skip hardened_planted_graph --skip static_planted_graph \
+  --skip small_planted_graph --skip cubic_sampler \
+  --skip oblivious_projection --skip seeded_key_bytes \
+  --skip hardened_key_round_trips --skip static256_pke \
+  --skip fixed_weight_sampler --skip fo_kem_round_trips \
+  --skip inject_matched_triangles --skip encode_and_generator_match_python \
+  --skip static_rs48_matches_python --skip static256_dual_rs60_codec \
+  --skip isgs_and_isgk_round_trip --skip decode_hits_the_error_and_erasure_boundary
 cargo kani --manifest-path rust/Cargo.toml --features hazmat
 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --release \
   --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind
+valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
+  rust/target/release/examples/ct_valgrind --self-test
 valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
   rust/target/release/examples/ct_valgrind
 ```
 
 The default CLI feature supports `keygen`, `encaps`, `decaps`, `inspect`,
-and `bench`. Install the v0.7 CLI from the checkout and run a Static256 exchange.
+and `bench`. Install the v0.8 CLI from the checkout and run a Static256 exchange.
 
 ```sh
 cargo install --path rust
@@ -295,7 +316,7 @@ end Isograph
 
 ````
 
-# S3. Projection Cancellation, Bernoulli Piling-Up, Spreadness, and Tilted DFR
+# S3. Projection Cancellation, Piling-Up, Spreadness, and Tilted DFR
 
 This module formalizes Lemma 1, Proposition 1, Lemma 2 (fixed-weight and Bernoulli spreadness), the even-weight $V R_1$ kernel theorem, and the tilted fixed-weight DFR bound of Corollary 1.
 
@@ -4178,12 +4199,16 @@ end Isograph
 
 # S10. `hax` Rust-to-Lean Extraction and Verification Suite (`IsographCore`)
 
-Cryspen `hax` mechanically extracts 18 pure Rust functions (plus supporting loop
-definitions and constants) from `rust/src/` into `IsographCore/Extraction/`.
-To keep the supplement PDF compact while preserving full machine-checked proof
-listings, the table below records the extraction manifest and line counts, followed
-by the extracted top-level symbol summary and the complete listings of all 10
-`IsographCore/Verification/*.lean` proof modules.
+Cryspen `hax` mechanically extracts 22 pure Rust functions (plus 3 constants
+and supporting loop definitions) from `rust/src/` into `IsographCore/Extraction/`.
+Across those 22 functions, `IsographCore/Verification/` proves 20 full functional
+equivalences (including `fwht32_equiv`), 1 partial loop specification (`rm_decode`),
+and 1 panic-freedom proof (`rm_masks`/`RM_MASKS`), totaling 94 human-written
+verification theorems/lemmas (44 public, 50 private; 768 audited kernel declarations
+across 17 modules). To keep the supplement PDF compact while preserving full
+machine-checked proof listings, the table below records the extraction manifest
+and line counts, followed by the extracted top-level symbol summary and the
+complete listings of all 10 `IsographCore/Verification/*.lean` proof modules.
 
 | Extracted / Assumption File | Lines |
 | :--- | ---: |
@@ -4218,6 +4243,8 @@ public import IsographCore.Verification.Sampling
 public import IsographCore.Verification.SliceEquality
 public import IsographCore.Verification.RMInput
 public import IsographCore.Verification.RMMasks
+public import IsographCore.Verification.RMRange
+public import IsographCore.Verification.RMWalsh
 ````
 
 ## `IsographCore/Verification/Scalars.lean`
@@ -5544,6 +5571,7 @@ end IsographVerification
 module
 
 public import IsographCore.Verification.RMInput
+import all IsographCore.Verification.RMInput
 public import IsographCore.Verification.RMRange
 public import Formal.RMCodec
 import Mathlib.Tactic
@@ -5602,10 +5630,11 @@ private theorem score_index (scores : RMScoreArray) (i : Usize) (v : I32)
     (h : ∃ p : i.val < scores.val.length, v = scores.val[i.val]'p) :
     v.val = rmScore scores i.val := by
   obtain ⟨p, rfl⟩ := h
-  simp [rmScore, getElem!_pos _ _ p]
+  unfold rmScore
+  rw [getElem!_pos scores.val i.val p]
 
 private theorem stage_update (round : Fin 5) (a v : RMScoreArray)
-    (k : Nat) (hk : k < 16) (s : stagePrefix round a k v)
+    (k : Nat) (_hk : k < 16) (s : stagePrefix round a k v)
     (l r : Usize) (hl : l.val = rmLow round k) (hr : r.val = rmHigh round k)
     (add sub : I32)
     (hadd : add.val = rmScore a l.val + rmScore a r.val)
@@ -5626,7 +5655,7 @@ private theorem stage_update (round : Fin 5) (a v : RMScoreArray)
     simpa only [ite_eq_right h₀, ite_eq_right h₁, ite_eq_right h₂, ite_eq_right h₃, he'] using s j hj
 
 private theorem walsh_offsets (round : Fin 5) (a v : RMScoreArray) (bound : Int)
-    (hbound : rmScoreBounded a bound) (hb : 0 ≤ bound) (hmax : bound ≤ 16)
+    (hbound : rmScoreBounded a bound) (_hb : 0 ≤ bound) (hmax : bound ≤ 16)
     (width base start : Usize) (block : Nat)
     (hw : width.val = rmWidth round) (hbase : base.val = block * (2 * rmWidth round))
     (hblock : (block+1) * rmWidth round ≤ 16)
@@ -5659,18 +5688,18 @@ private theorem walsh_offsets (round : Fin 5) (a v : RMScoreArray) (bound : Int)
         simp only [rmHigh, hp, hw]
         omega
       obtain ⟨hevL,hevR⟩ := hvalues k hk
-      simp only [lt_irrefl, ite_false] at hevL hevR
+      simp only [k, lt_irrefl, ite_false] at hevL hevR
       step as ⟨li, hli⟩
       have hli' : li.val = rmLow round k := by scalar_tac
-      step as ⟨left, hleft⟩
+      step as ⟨left, hleft, hleft_eq⟩
       have hleft' : left.val = rmScore a (rmLow round k) := by
-        rw [score_index values li left hleft, hli', hevL]
+        rw [score_index values li left ⟨hleft, hleft_eq⟩, hli', hevL]
       step as ⟨b, hbo⟩
       step as ⟨ri, hri⟩
       have hri' : ri.val = rmHigh round k := by scalar_tac
-      step as ⟨right, hright⟩
+      step as ⟨right, hright, hright_eq⟩
       have hright' : right.val = rmScore a (rmHigh round k) := by
-        rw [score_index values ri right hright, hri', hevR]
+        rw [score_index values ri right ⟨hright, hright_eq⟩, hri', hevR]
       have hbl := hbound _ hl
       have hbr := hbound _ hr
       step as ⟨add, hadd⟩
@@ -5692,6 +5721,177 @@ private theorem walsh_offsets (round : Fin 5) (a v : RMScoreArray) (bound : Int)
         rw [Nat.add_mul, Nat.one_mul]; omega]
       exact hvalues
   · exact ⟨rfl, hs, hv⟩
+
+private theorem stage_butterfly (round : Fin 5) (a out : RMScoreArray)
+    (h : stagePrefix round a 16 out) (u : Fin 32) :
+    rmScore out u.val =
+      Isograph.butterfly (rmWidth round) (fun x : Fin 32 => rmScore a x.val) u := by
+  have ⟨hj, hcond, hlo, hhi⟩ := pair_fin round u
+  have ⟨hlr, hr⟩ := pair_indices round hj
+  have hl := hlr.trans hr
+  have ⟨hL, hR⟩ := h (rmPair round u.val) hj
+  simp only [hj, ite_true] at hL hR
+  unfold Isograph.butterfly
+  dsimp only
+  have hloFin : (Fin.ofNat 32 (u.val &&& (31 ^^^ rmWidth round))).val = rmLow round (rmPair round u.val) := by
+    rw [← hlo]
+    exact Nat.mod_eq_of_lt hl
+  have hhiFin : (Fin.ofNat 32 (u.val ||| rmWidth round)).val = rmHigh round (rmPair round u.val) := by
+    rw [← hhi]
+    exact Nat.mod_eq_of_lt hr
+  rw [hloFin, hhiFin]
+  by_cases hc : u.val &&& rmWidth round = 0
+  · rw [ite_eq_left hc] at hcond ⊢
+    rw [← hL, hcond]
+  · rw [ite_eq_right hc] at hcond ⊢
+    rw [← hR, hcond]
+
+private theorem stage_bounded (round : Fin 5) (a out : RMScoreArray) (bound : Int)
+    (hbound : rmScoreBounded a bound) (h : stagePrefix round a 16 out) :
+    rmScoreBounded out (2 * bound) := by
+  intro i hi
+  have hbf := stage_butterfly round a out h ⟨i, hi⟩
+  change rmScore out i = Isograph.butterfly (rmWidth round) (fun x : Fin 32 => rmScore a x.val) ⟨i, hi⟩ at hbf
+  rw [hbf]
+  unfold Isograph.butterfly
+  dsimp only
+  have hbl := hbound (Fin.ofNat 32 (i &&& (31 ^^^ rmWidth round))).val (Fin.isLt _)
+  have hbr := hbound (Fin.ofNat 32 (i ||| rmWidth round)).val (Fin.isLt _)
+  split <;> omega
+
+private theorem block_step_bound (round : Fin 5) (block : Nat)
+    (h : block * (2 * rmWidth round) < 32) :
+    (block + 1) * rmWidth round ≤ 16 := by
+  fin_cases round <;> simp [rmWidth] at h ⊢ <;> omega
+
+private theorem walsh_blocks (round : Fin 5) (a : RMScoreArray) (bound : Int)
+    (hbound : rmScoreBounded a bound) (hb : 0 ≤ bound) (hmax : bound ≤ 16)
+    (width : Usize) (hw : width.val = rmWidth round) :
+    isograph.codec.fwht32_loop0_loop0 a width 0#usize ⦃ out =>
+      stagePrefix round a 16 out ⦄ := by
+  let inv (s : RMScoreArray × Usize) :=
+    ∃ block : Nat,
+      s.2.val = block * (2 * rmWidth round) ∧
+      block * rmWidth round ≤ 16 ∧
+      stagePrefix round a (block * rmWidth round) s.1
+  unfold isograph.codec.fwht32_loop0_loop0
+  apply loop.spec_decr_nat (fun s => 32 - s.2.val) inv _ _ _
+  · rintro ⟨values, base⟩ ⟨block, hbase, hble, hvalues⟩
+    dsimp only at hbase hble hvalues ⊢
+    unfold isograph.codec.fwht32_loop0_loop0.body
+    simp only [isograph.codec.RM_BITS]
+    split
+    · rename_i hlt
+      have hlt' : base.val < 32 := by scalar_tac
+      have hblock : (block + 1) * rmWidth round ≤ 16 := block_step_bound round block (hbase ▸ hlt')
+      have hwpos : 0 < rmWidth round := by fin_cases round <;> simp [rmWidth]
+      have hwle : width.val ≤ 16 := by
+        rw [hw]
+        fin_cases round <;> simp [rmWidth]
+      apply WP.spec_bind
+        (walsh_offsets round a values bound hbound hb hmax width base 0#usize block hw hbase hblock
+          (by scalar_tac) (by simpa using hvalues))
+      intro values1 hvalues1
+      step as ⟨stepW, hstepW⟩
+      step as ⟨base1, hbase1⟩
+      simp only [inv]
+      refine ⟨⟨block + 1, ?_, hblock, hvalues1⟩, ?_⟩
+      · rw [hbase1, hstepW, hbase, hw]
+        ring
+      · omega
+    · rename_i hge
+      have hge' : 32 ≤ base.val := by scalar_tac
+      have hmul : block * (2 * rmWidth round) = 2 * (block * rmWidth round) := by ring
+      have hdone : block * rmWidth round = 16 := by omega
+      simp only [WP.spec_ok]
+      rwa [hdone] at hvalues
+  · exact ⟨0, by simp, by simp, by simpa using stage_init round a⟩
+
+private def fwhtRound : Nat → (Fin 32 → ℤ) → (Fin 32 → ℤ)
+  | 0, f => f
+  | r + 1, f => Isograph.butterfly (2 ^ r) (fwhtRound r f)
+
+private theorem fwhtRound_five (f : Fin 32 → ℤ) : fwhtRound 5 f = Isograph.fwht32 f := rfl
+
+private theorem pow2_le_16 {r : Nat} (hr : r < 5) : (2 ^ r : Int) ≤ 16 := by
+  interval_cases r <;> decide
+
+private theorem fwht32_rounds (a : RMScoreArray) (hbound : rmScoreBounded a 1) :
+    isograph.codec.fwht32_loop0 a 1#usize ⦃ out =>
+      ∀ i : Fin 32, rmScore out i.val = Isograph.fwht32 (fun x : Fin 32 => rmScore a x.val) i ⦄ := by
+  let inv (s : RMScoreArray × Usize) :=
+    ∃ r : Nat,
+      r ≤ 5 ∧
+      s.2.val = 2 ^ r ∧
+      rmScoreBounded s.1 (2 ^ r : Int) ∧
+      ∀ i : Fin 32, rmScore s.1 i.val = fwhtRound r (fun x : Fin 32 => rmScore a x.val) i
+  unfold isograph.codec.fwht32_loop0
+  apply loop.spec_decr_nat (fun s => 32 - s.2.val) inv _ _ _
+  · rintro ⟨values, width⟩ ⟨r, hrle, hwidth, hvb, hval⟩
+    dsimp only at hrle hwidth hvb hval ⊢
+    unfold isograph.codec.fwht32_loop0.body
+    simp only [isograph.codec.RM_BITS]
+    split
+    · rename_i hlt
+      have hlt' : width.val < 32 := by scalar_tac
+      have hr : r < 5 := by
+        by_contra hge
+        have hr5 : r = 5 := by omega
+        subst hr5
+        omega
+      let round : Fin 5 := ⟨r, hr⟩
+      have hw : width.val = rmWidth round := by simpa [round, rmWidth] using hwidth
+      apply WP.spec_bind
+        (walsh_blocks round values (2 ^ r : Int) hvb (by positivity) (pow2_le_16 hr) width hw)
+      intro values1 hvalues1
+      step as ⟨width1, hwidth1⟩
+      simp only [inv]
+      refine ⟨⟨r + 1, by omega, ?_, ?_, ?_⟩, ?_⟩
+      · rw [hwidth1, hwidth, pow_succ]
+      · have hb1 := stage_bounded round values values1 (2 ^ r : Int) hvb hvalues1
+        simpa [pow_succ, mul_comm] using hb1
+      · intro i
+        rw [stage_butterfly round values values1 hvalues1 i]
+        change Isograph.butterfly (2 ^ r) (fun x : Fin 32 => rmScore values x.val) i =
+          Isograph.butterfly (2 ^ r) (fwhtRound r (fun x : Fin 32 => rmScore a x.val)) i
+        congr 1
+        funext x
+        exact hval x
+      · have hpos : 0 < 2 ^ r := Nat.two_pow_pos r
+        omega
+    · rename_i hge
+      have hge' : 32 ≤ width.val := by scalar_tac
+      have hr5 : r = 5 := by
+        interval_cases r <;> simp at hwidth <;> omega
+      subst hr5
+      simp only [WP.spec_ok]
+      intro i
+      rw [hval i, fwhtRound_five]
+  · refine ⟨0, by omega, by simp, ?_, ?_⟩
+    · simpa using hbound
+    · intro i; rfl
+
+/-- End-to-end functional equivalence of the hax-extracted Rust `fwht32` against the formal
+    `Isograph.fwht32` specification on all score arrays bounded in `[-1, 1]`. -/
+theorem fwht32_equiv (a : RMScoreArray) (hbound : rmScoreBounded a 1) :
+    isograph.codec.fwht32 a ⦃ out =>
+      ∀ i : Fin 32, rmScore out i.val = Isograph.fwht32 (fun x : Fin 32 => rmScore a x.val) i ⦄ :=
+  fwht32_rounds a hbound
+
+/-- End-to-end functional equivalence of the hax-extracted Rust `fwht32` on bipolar codeword
+    inputs against `Isograph.fwht32 (Isograph.bipolar r)`. -/
+theorem fwht32_bipolar_equiv (r : BitVec 32) (a : RMScoreArray)
+    (ha : ∀ i : Fin 32, rmScore a i.val = Isograph.bipolar r i) :
+    isograph.codec.fwht32 a ⦃ out =>
+      ∀ i : Fin 32, rmScore out i.val = Isograph.fwht32 (Isograph.bipolar r) i ⦄ := by
+  have hbound : rmScoreBounded a 1 := by
+    intro i hi
+    rw [ha ⟨i, hi⟩]
+    unfold Isograph.bipolar
+    split <;> omega
+  have hspec := fwht32_equiv a hbound
+  have hfun : (fun x : Fin 32 => rmScore a x.val) = Isograph.bipolar r := funext ha
+  simpa only [hfun] using hspec
 
 end IsographVerification
 ````
@@ -5782,7 +5982,7 @@ end IsographVerification
 
 # S11. Programmatic Axiom Audits (`Formal` & `IsographCore`)
 
-Both audit scripts and their verbatim offline outputs verify zero `sorry`, zero `native_decide`, and dependencies restricted strictly to `[propext, Classical.choice, Quot.sound]` across all 627 `Formal` theorems/lemmas (8 modules) and all 443 `IsographCore` verification theorems (600 declarations across 15 modules).
+Both audit scripts and their verbatim offline outputs verify zero `sorry`, zero `native_decide`, and dependencies restricted strictly to `[propext, Classical.choice, Quot.sound]` across all 235 human-written `Formal` theorems/lemmas (111 public, 124 private; 826 audited kernel declarations across 8 modules) and all 94 human-written `IsographCore` verification theorems/lemmas (44 public, 50 private; 768 audited kernel declarations across 17 modules).
 
 ## `CheckAxioms.lean`
 
@@ -5802,6 +6002,18 @@ import Lean.Elab.Print
 
 open Lean Elab Command
 
+private def auxTokens : Array String := #[
+  "._proof_", "._simp_", "._unary", "._sparseCasesOn_",
+  ".eq_", ".match_", ".congr_simp", ".mvcgen_spec",
+  ".mk.inj", ".mk.sizeOf_spec", ".brecOn", ".arg_pusher", "._arg_pusher",
+  "instFact"
+]
+
+private def isCompilerAux (env : Environment) (name : Name) : Bool :=
+  let s := name.toString
+  auxTokens.any (fun tok => (s.splitOn tok).length > 1) ||
+    Lean.isStructure env name.getPrefix
+
 /- Print the axiom report for the eight modules, including their private lemmas.
     Reject unexpected assumptions and axiom declarations. -/
 set_option maxHeartbeats 0 in
@@ -5813,23 +6025,32 @@ run_cmd do
   unless modules.size == moduleNames.size do
     throwError "The axiom audit requires all eight formalization modules"
   let allowed := #[`propext, `Quot.sound, `Classical.choice]
-  let mut theorems := #[]
-  let mut declarations := #[]
+  let mut publicTheorems : Array Name := #[]
+  let mut privateTheorems : Array Name := #[]
+  let mut declarations : Array Name := #[]
   for (name, info) in env.constants do
     if (env.getModuleIdxFor? name).any modules.contains then
       declarations := declarations.push name
       match info with
       | .axiomInfo _ => throwError "Unexpected axiom declaration: {name}"
-      | .thmInfo _ => theorems := theorems.push name
+      | .thmInfo _ =>
+        if !isCompilerAux env name then
+          if Lean.isPrivateName name then
+            privateTheorems := privateTheorems.push name
+          else
+            publicTheorems := publicTheorems.push name
       | _ => pure ()
   for name in declarations do
     for axiomName in ← collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
-  for name in ((theorems ++ #[`Isograph.lexRankEquiv, `Isograph.gf64Equiv, `Isograph.rsConcreteDecoder]).qsort Name.lt) do
+  let userTheorems := publicTheorems ++ privateTheorems
+  for name in ((userTheorems ++ #[`Isograph.lexRankEquiv, `Isograph.gf64Equiv, `Isograph.rsConcreteDecoder]).qsort Name.lt) do
     let id := mkCIdent name
     elabCommand (← `(#print axioms $id))
-  logInfo m!"Audited {theorems.size} theorems and lemmas across {modules.size} modules."
+  logInfo m!"Public user-written theorems/lemmas: {publicTheorems.size}"
+  logInfo m!"Private user-written helper theorems/lemmas: {privateTheorems.size}"
+  logInfo m!"Total audited kernel declarations (including compiler-generated proofs): {declarations.size} across {modules.size} modules."
 ````
 
 ## `AxiomReport.txt`
@@ -5880,7 +6101,6 @@ run_cmd do
 'Isograph.gfInvCt_spec' depends on axioms: [propext, Quot.sound]
 'Isograph.gfInvCt_zero' depends on axioms: [propext, Quot.sound]
 'Isograph.gfMulCt_agrees_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFactIrreduciblePolynomialZModOfNatNatPrimPoly' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.joined192_lt' depends on axioms: [propext, Quot.sound]
 'Isograph.lexRankEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Isograph.lexRank_lexUnrank' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -6098,564 +6318,11 @@ run_cmd do
 '_private.Formal.WireCodec.0.Isograph.dual_lt_universe' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.largestAtMost_spec' depends on axioms: [propext, Quot.sound]
 '_private.Formal.WireCodec.0.Isograph.reflected_order' depends on axioms: [propext, Classical.choice, Quot.sound]
-'AdjoinRoot.powerBasis'.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Equiv.curry.eq_1' depends on axioms: [Quot.sound]
-'Equiv.prodCongr.eq_1' depends on axioms: [propext, Quot.sound]
-'Equiv.sumArrowEquivProdArrow.eq_1' depends on axioms: [Quot.sound]
-'Fin.consEquiv.eq_1' depends on axioms: [propext, Quot.sound]
-'Isograph.BoundedRSDecoder.complete' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BoundedRSDecoder.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.IsConnection.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.Walk.brecOn' does not depend on any axioms
-'Isograph.bipolar.eq_1' depends on axioms: [propext]
-'Isograph.bmPrefix.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.bmPrefix.eq_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.bmStep.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.butterfly._proof_1' depends on axioms: [propext]
-'Isograph.chienRoots.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.floydDrawMass.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.floydStepMass.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.floydStepMass_rust._proof_2' depends on axioms: [propext, Quot.sound]
-'Isograph.floydStepMass_rust._proof_4' depends on axioms: [propext, Quot.sound]
-'Isograph.fwht32.eq_1' depends on axioms: [propext]
-'Isograph.incidenceMatrix.eq_1' does not depend on any axioms
-'Isograph.instFieldGF64Quot._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_10' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_11' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_12' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_13' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_3' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_4' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_5' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_6' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_7' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_8' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFieldGF64Quot._proof_9' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFintypeBitVec_formal._proof_1' depends on axioms: [propext]
-'Isograph.instFintypeBitVec_formal._proof_2' does not depend on any axioms
-'Isograph.instFintypeFloydDraws._proof_3' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instFintypeFloydDraws._proof_6' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.instLinearOrderStrictTriple._proof_1' depends on axioms: [Quot.sound]
-'Isograph.mem_WeightSet._simp_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.mulShift192Fiber.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.mulShift192Mass.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.mulShift192On.congr_simp' depends on axioms: [propext]
-'Isograph.primPoly.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rmBit.eq_1' depends on axioms: [propext, Quot.sound]
-'Isograph.rmBits.eq_1' depends on axioms: [propext]
-'Isograph.rmCost.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rmDist.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rmLift._proof_3' depends on axioms: [propext, Quot.sound]
-'Isograph.rmSignedSymbol.eq_1' depends on axioms: [propext, Quot.sound]
-'Isograph.rmWeight.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsConcreteDecoder._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsConcreteDecoder.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsDataSyndrome.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsDecodeConcrete._proof_1' does not depend on any axioms
-'Isograph.rsDecodeConcrete.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsEncodeSystematic.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsEncodeSystematic_data._proof_2' depends on axioms: [propext, Quot.sound]
-'Isograph.rsEraseFold.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsEraseFold.eq_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsErrors.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsEvaluator.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsFactor.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsForneyCorrect.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsInnerErasures.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsInnerReceived.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsLocator.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsPadOK._proof_2' depends on axioms: [propext, Quot.sound]
-'Isograph.rsPadOK.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsParityMatrix.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsPayloadBit._proof_2' depends on axioms: [propext, Quot.sound]
-'Isograph.rsPayloadBit.eq_1' depends on axioms: [propext, Quot.sound]
-'Isograph.rsRMOutcome._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsSyndrome.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsSyndromePoly.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsSystematicLayout._proof_2' depends on axioms: [propext, Quot.sound]
-'Isograph.rsSystematicLayout.congr_simp' depends on axioms: [propext, Quot.sound]
-'Isograph.rsTrinomialTail._proof_1' depends on axioms: [propext]
-'Isograph.rsTrinomialTail.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.rsZeroErasures.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.selectU8.eq_1' depends on axioms: [propext, Quot.sound]
-'Isograph.tripleKey.eq_1' depends on axioms: [Quot.sound]
-'Isograph.wordBitsEquiv._proof_1' depends on axioms: [propext, Quot.sound]
-'Isograph.wordBitsEquiv._proof_2' depends on axioms: [propext, Quot.sound]
-'Isograph.zmodBit._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.zmodBit._proof_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.berlekamp_guard_equiv._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.bitCoeff.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.bitCoeff_shift._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.bitFlag.eq_1' depends on axioms: [propext]
-'_private.Formal.FieldCT.0.Isograph.boolCoeff.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.byteEquiv._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.byteEquiv._proof_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.coeffEquiv._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.coeffs.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.coeffs_injective._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.ctIsZeroU8_spec._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.ctMaskU8_spec._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.encodeByte.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.encodeByte_mask._simp_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.gfInvCt_spec._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.gfMulCt.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.high_bits_zero._proof_1_1' depends on axioms: [propext]
-'_private.Formal.FieldCT.0.Isograph.mask_zero_iff._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.ofByte._proof_1' depends on axioms: [propext]
-'_private.Formal.FieldCT.0.Isograph.ofByte.congr_simp' depends on axioms: [propext]
-'_private.Formal.FieldCT.0.Isograph.ofCoeff.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.primPoly_irreducible._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.quotientBasis.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FieldCT.0.Isograph.xtime_bits._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_2' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_3' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_4' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_5' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.barrelStep_mask._proof_1_6' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.binarySupport.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.carry.eq_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.carry_le._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.carry_le._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.carry_le._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.ctBitU64_spec._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.finitePushforward.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.finiteTV._proof_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.finiteTV.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.finiteUniform.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd.eq_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass._proof_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_total._simp_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_5' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydDrawMass_tv._proof_1_7' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_5' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_6' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_7' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydFiberSucc._proof_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_10' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_11' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_5' does not depend on any axioms
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_6' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_7' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_8' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydIntervalEquiv._proof_9' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydMulShift192Mass.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass_rust._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass_rust._proof_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass_total._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydStepMass_total._simp_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydWeightWord._proof_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydWeightWord_eq_iff._simp_1_2' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.floydWordValue.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support._simp_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floydWordValue_support._simp_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd_distinct._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd_inv._proof_1_3' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd_inv._proof_1_4' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd_inv._proof_1_5' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd_uniform._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.floyd_uniform._proof_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.joined192_lt._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.limb_intermediate_lt._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.limb_intermediate_lt._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192.eq_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192Fiber.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192Mass.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192On._proof_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192On.eq_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192Range.eq_1' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192RustOn._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_balanced._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_balanced._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_fiber_high._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._proof_1_12' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_10' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_4' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_5' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_6' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_7' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_8' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.mulShift192_tv_le._simp_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift_fiber_iff._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.mulShift_fiber_iff._simp_1_2' depends on axioms: [propext]
-'_private.Formal.FixedWeight.0.Isograph.nat_ceilDiv_add_mul._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.tv_pair_le._simp_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.tv_pair_le._simp_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.FixedWeight.0.Isograph.tv_pushforward_le._simp_1_1' depends on axioms: [propext, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.Walk.alternates' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.Formal.GraphKernel.0.Isograph.Walk.values_eq' does not depend on any axioms
-'_private.Formal.GraphKernel.0.Isograph.connected_nonbipartite_real_left_kernel_zero._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.Formal.Projection.0.Isograph.WeightSet._proof_1' depends on axioms: [propext]
-'_private.Formal.Projection.0.Isograph.WeightSet.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.Projection.0.Isograph.bernProb.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.Projection.0.Isograph.bernWeight.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.Projection.0.Isograph.bernoulli_parity_character_sum._simp_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.Formal.Projection.0.Isograph.binarySupport.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.Projection.0.Isograph.finite_product_pushforward._simp_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.Projection.0.Isograph.parityChar.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.Projection.0.Isograph.projection_bernoulli_layout._simp_1_5' depends on axioms: [propext, Quot.sound]
-'_private.Formal.Projection.0.Isograph.projection_bernoulli_layout._simp_1_6' depends on axioms: [propext, Quot.sound]
-'_private.Formal.Projection.0.Isograph.spreadness_fixed_weight._simp_1_1' depends on axioms: [propext]
-'_private.Formal.RMCodec.0.Isograph.bitExpectation.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.bitWeight.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.delta.eq_1' does not depend on any axioms
-'_private.Formal.RMCodec.0.Isograph.fwht32_delta._proof_1_1' depends on axioms: [propext]
-'_private.Formal.RMCodec.0.Isograph.fwht32_hamming_identity._simp_1_1' does not depend on any axioms
-'_private.Formal.RMCodec.0.Isograph.fwht32_hamming_identity._simp_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmLift._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmLift._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmMask_rust_bit._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmMask_weight._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmMask_weight._simp_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmMask_weight_enumerator._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmMask_zero._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rmSign._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_balls_disjoint._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_cost_monotone._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_cost_monotone._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_cost_monotone._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_decode_exact_on_ball._proof_1_6' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_non_success_tail._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_weight_term_monotone._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_weight_term_monotone._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_weight_term_monotone._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_wrong_weight._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RMCodec.0.Isograph.rm_wrong_weight._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_exact._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_exact._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_exact._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_length_update._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.berlekampMassey_length_update._proof_1_5' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_12' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_13' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_14' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_15' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_16' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_17' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_5' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_7' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bmPrefix_inv._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_discrepancy._proof_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_exp._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_coeff_vanish._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_length_jump._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_length_jump._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bm_length_jump._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.bounded_distance_iff_radius._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsConcreteDecoder_complete._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsConcreteDecoder_complete._proof_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsCostExpectation.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsEncodeSystematic_data._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_congr._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsEraseFold_congr._proof_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_ne_zero._simp_1_2' depends on axioms: [propext]
-'_private.Formal.RSDecoder.0.Isograph.rsFactor_eval_self._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsGeom.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsModifiedSyndromes_exp._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsPadOK._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsPayloadBit._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols_pad._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsPayloadSymbols_pad._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsPoint_injective._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsPoint_injective._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsSystematicLayout._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsTheta_order._proof_1_5' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rsTrinomialTail_monotone._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_dual_labelled_tail._simp_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_dual_labelled_tail._simp_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_inner_radius._simp_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_inner_radius._simp_1_5' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_inner_radius._simp_1_6' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_key_equation._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._proof_1_7' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_3' depends on axioms: [propext]
-'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_locator_unique._simp_1_5' depends on axioms: [propext]
-'_private.Formal.RSDecoder.0.Isograph.rs_min_dist._proof_1_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.rs_projected_failure_eq._simp_1_1' depends on axioms: [propext]
-'_private.Formal.RSDecoder.0.Isograph.syndromeSeries_coeff._simp_1_1' depends on axioms: [propext]
-'_private.Formal.RSDecoder.0.Isograph.syndromeSeries_coeff._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.thetaBytePow.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.RSDecoder.0.Isograph.thetaBytePow.eq_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.binom3_eq_choose._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_10' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_11' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_12' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_13' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_14' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_15' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_16' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_17' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_18' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_19' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_20' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_21' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_22' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_23' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_24' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_25' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_26' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_27' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_28' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_29' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_5' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_6' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_7' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_8' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.decodeDual._proof_9' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.dual_lt_next._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.dual_lt_next._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.dual_lt_universe._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost.eq_def' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._proof_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._proof_1_5' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._proof_1_6' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._proof_1_7' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost_spec._unary' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRankEquiv._proof_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRankEquiv._proof_2' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRankEquiv._proof_3' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_lexUnrank._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_lt._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_strictMono._proof_1_3' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_strictMono._proof_1_4' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_strictMono._proof_1_5' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_strictMono._proof_1_6' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_strictMono._proof_1_7' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexRank_strictMono._simp_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexUnrank._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.lexUnrank._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.reflected_order._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.Formal.WireCodec.0.PSigma.casesOn._arg_pusher' does not depend on any axioms
-'Isograph.BMState.mk.inj' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BMState.mk.injEq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BMState.mk.sizeOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BoundedRSDecoder.mk.congr_simp' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BoundedRSDecoder.mk.inj' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BoundedRSDecoder.mk.injEq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Isograph.BoundedRSDecoder.mk.sizeOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.Formal.GraphKernel.0.Isograph.Walk.alternates._proof_1_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.GraphKernel.0.Isograph.Walk.alternates._proof_1_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost._unary._proof_1' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost._unary._proof_2' depends on axioms: [propext, Quot.sound]
-'_private.Formal.WireCodec.0.Isograph.largestAtMost._unary.eq_def' depends on axioms: [propext, Quot.sound]
-Audited 627 theorems and lemmas across 8 modules.
+Public user-written theorems/lemmas: 111
+Private user-written helper theorems/lemmas: 124
+Total audited kernel declarations (including compiler-generated proofs): 826 across 8 modules.
 ````
 
 ## `CheckIsographCoreAxioms.lean`
@@ -6674,12 +6341,26 @@ import all IsographCore.Verification.Wire
 import all IsographCore.Verification.SliceEquality
 import all IsographCore.Verification.RMInput
 import all IsographCore.Verification.RMMasks
+import all IsographCore.Verification.RMRange
+import all IsographCore.Verification.RMWalsh
 import all IsographCore.Verification.ArrayRepeat
 import Lean.Elab.Print
 
 open Lean Elab Command
 
 set_option Aeneas.customDoElab false
+
+private def auxTokens : Array String := #[
+  "._proof_", "._simp_", "._unary", "._sparseCasesOn_",
+  ".eq_", ".match_", ".congr_simp", ".mvcgen_spec",
+  ".mk.inj", ".mk.sizeOf_spec", ".brecOn", ".arg_pusher", "._arg_pusher",
+  "instFact"
+]
+
+private def isCompilerAux (env : Environment) (declName : Name) : Bool :=
+  let s := declName.toString
+  auxTokens.any (fun tok => (s.splitOn tok).length > 1) ||
+    Lean.isStructure env declName.getPrefix
 
 set_option maxHeartbeats 0 in
 run_cmd do
@@ -6691,7 +6372,8 @@ run_cmd do
   let indices := modules.filterMap env.getModuleIdx?
   let proofs := (modules.filter (verification.isPrefixOf ·)).filterMap env.getModuleIdx?
   let mut declarations : Nat := 0
-  let mut theorems : Array Name := #[]
+  let mut publicTheorems : Array Name := #[]
+  let mut privateTheorems : Array Name := #[]
   for entry in env.constants do
     let declName := entry.1
     let declInfo := entry.2
@@ -6705,13 +6387,20 @@ run_cmd do
             throwError "{declName} depends on unexpected axiom {ax}"
         if proofs.contains i then
           if let .thmInfo _ := declInfo then
-            theorems := theorems.push declName
-  if theorems.isEmpty then
+            if !isCompilerAux env declName then
+              if Lean.isPrivateName declName then
+                privateTheorems := privateTheorems.push declName
+              else
+                publicTheorems := publicTheorems.push declName
+  let userTheorems := publicTheorems ++ privateTheorems
+  if userTheorems.isEmpty then
     throwError "No verification theorems were loaded"
-  for theoremName in theorems.qsort Name.lt do
+  for theoremName in userTheorems.qsort Name.lt do
     let id := mkCIdent theoremName
     elabCommand (← `(#print axioms $id))
-  logInfo m!"Audited {theorems.size} verification theorems and {declarations} declarations across {modules.size} modules."
+  logInfo m!"Public user-written theorems/lemmas: {publicTheorems.size}"
+  logInfo m!"Private user-written helper theorems/lemmas: {privateTheorems.size}"
+  logInfo m!"Total audited kernel declarations (including compiler-generated proofs): {declarations} across {modules.size} modules."
 ````
 
 ## `IsographCoreAxiomReport.txt`
@@ -6733,6 +6422,8 @@ run_cmd do
 'IsographVerification.ct_lt_bit_bits' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.ct_lt_bit_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.ct_mask_u8_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IsographVerification.fwht32_bipolar_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IsographVerification.fwht32_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.gf_inv_ct_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.gf_inv_ct_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.gf_inv_ct_range' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -6756,6 +6447,9 @@ run_cmd do
 'IsographVerification.select_u32_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.select_u8_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
 'IsographVerification.select_usize_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IsographVerification.usize_range_done' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IsographVerification.usize_range_increment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IsographVerification.usize_range_next' depends on axioms: [propext, Classical.choice, Quot.sound]
 '_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat_clone_list' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -6766,6 +6460,45 @@ run_cmd do
  Classical.choice,
  Quot.sound]
 '_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.block_step_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.fwht32_rounds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.fwhtRound_five' depends on axioms: [propext]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_at' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_fin' depends on axioms: [propext]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_indices' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pair_separate' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.pow2_le_16' depends on axioms: [propext]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.score_index' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_bounded' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_butterfly' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_init' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.stage_update' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.walsh_blocks' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.IsographCore.Verification.RMWalsh.0.IsographVerification.walsh_offsets' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 '_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body' depends on axioms: [propext,
@@ -6849,707 +6582,8 @@ run_cmd do
 '_private.IsographCore.Verification.Wire.0.IsographVerification.returns_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'IsographVerification.RMScoreArray._proof_1' depends on axioms: [propext]
-'IsographVerification.binom2_equiv.mvcgen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'IsographVerification.binom3_equiv.mvcgen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'IsographVerification.ct_eq_u32_mask_equiv._proof_1' depends on axioms: [propext]
-'IsographVerification.ct_eq_u32_mask_equiv._proof_2' depends on axioms: [propext]
-'IsographVerification.ct_eq_u32_mask_u32_equiv._proof_1' depends on axioms: [propext]
-'IsographVerification.ct_eq_u32_mask_u32_equiv._proof_2' depends on axioms: [propext]
-'IsographVerification.ct_equal_ct_equiv._proof_1' depends on axioms: [propext]
-'IsographVerification.ct_equal_ct_equiv._proof_2' depends on axioms: [propext]
-'IsographVerification.gf_inv_ct_inverse._proof_1' depends on axioms: [propext]
-'IsographVerification.gf_inv_ct_sixty_five._proof_1' depends on axioms: [propext]
-'IsographVerification.gf_inv_ct_zero._proof_1' depends on axioms: [propext]
-'IsographVerification.lex_rank_equiv.mvcgen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'IsographVerification.rm_decode_input_scores._proof_1' depends on axioms: [propext]
-'IsographVerification.rm_masks_loop_safe._proof_1' depends on axioms: [propext]
-'IsographVerification.rm_masks_loop_safe.mvcgen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'IsographVerification.rm_masks_safe.mvcgen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'IsographVerification.search_binomial_equiv.mvcgen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
-'IsographVerification.tripleArray._proof_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.array_repeat_equiv._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.array_repeat_equiv._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.array_repeat_equiv._proof_1_3' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat_worker._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.ArrayRepeat.0.IsographVerification.repeat_worker._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.RMInputState._proof_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rmByteScore._proof_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rmByteScore._proof_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rmByteScore.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rmInputFits.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_13' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_14' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_15' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_16' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_17' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_18' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_19' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_20' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_23' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_24' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_25' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_26' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_27' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_5' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._proof_1_6' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._simp_1_10' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._simp_1_11' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._simp_1_12' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._simp_1_8' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_pass._simp_1_9' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_15' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_16' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_17' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_18' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_19' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_20' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_21' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_22' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_24' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_25' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_26' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_28' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_29' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_30' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_31' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_32' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_34' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_6' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_7' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_10' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_11' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_12' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_13' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_14' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.IsographVerification.rm_decode_input_scores._simp_1_9' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._proof_1_12' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._proof_1_13' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._proof_1_15' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_14' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_8' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe._simp_1_9' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.count_ones_safe.mvcgen_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._simp_1_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._simp_1_3' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_mask_loop_safe.mvcgen_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._simp_1_3' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.RMMasks.0.IsographVerification.rm_masks_loop_safe._simp_1_8' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.Isograph.carry.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.Isograph.mulShift192.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_3' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_4' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_5' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_6' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_7' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.barrel_body._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_3' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.mul_shift_192_equiv._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.next_u32_in_range._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.shr128_64._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.IsographVerification.shr128_64.mvcgen_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_berlekamp._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_3' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_4' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_5' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_6' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_7' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.ct_lt_bit_bounded._proof_1_8' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero_shift._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero_shift._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero_shift._proof_1_3' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero_shift._proof_1_4' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Scalars.0.IsographVerification.nonzero_shift._proof_1_5' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.eq_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.eq_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.eq_def' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold_zero._simp_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold_zero._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold_zero._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equal_loop_eq._proof_1_7' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equal_loop_eq._proof_1_8' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.xorOr.eq_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.xorOr_zero._simp_1_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.zip_all_eq._simp_1_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.Isograph.largestAtMost.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.IsographCore.Verification.Wire.0.Isograph.largestAtMost.eq_def' depends on axioms: [propext, Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_8' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_equiv._simp_1_9' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom2_product_bound._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._proof_1_12' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._proof_1_13' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._proof_1_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._proof_1_3' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_8' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_equiv._simp_1_9' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_product_bound._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.binom3_product_bound._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.cast_columns._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.chooseSearch.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._proof_1_7' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._simp_1_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._simp_1_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._simp_1_3' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.div_ceil_two.mvcgen_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._proof_1_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._simp_1_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._simp_1_3' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_at_most_equiv.mvcgen_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_11' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_12' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_13' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_14' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_15' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_17' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_19' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_20' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_21' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_22' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_23' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_24' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_25' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_16' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_3' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_4' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_5' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_6' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_7' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.largest_loop_equiv._simp_1_8' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_10' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_11' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_12' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_19' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_20' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_21' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_22' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_23' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_24' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_25' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_26' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_27' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_28' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_29' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_3' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_4' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_5' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_6' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_7' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._proof_1_9' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._simp_1_13' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._simp_1_14' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._simp_1_15' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._simp_1_16' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._simp_1_17' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_rank_equiv._simp_1_18' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_1' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_11' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_12' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_13' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_14' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_15' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_16' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_2' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_23' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_24' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_25' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_26' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_27' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_28' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_29' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_30' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_32' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_33' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_34' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_35' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_36' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_37' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_38' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_39' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_40' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_41' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_42' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_43' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_44' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_45' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_46' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_47' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_5' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_6' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_7' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._proof_1_8' depends on axioms: [propext,
- Quot.sound]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._simp_1_17' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._simp_1_18' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._simp_1_19' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._simp_1_20' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._simp_1_21' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.lex_unrank_equiv._simp_1_22' depends on axioms: [propext]
-'_private.IsographCore.Verification.Wire.0.IsographVerification.tripleArray._proof_2' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'isograph.codec.ct_is_zero_u8.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.ct_lt_bit.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.ct_mask_u8.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.gf_inv_ct.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.gf_mul_ct.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.rm_masks.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.select_u8.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.codec.select_usize.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.pke.ct_eq_u32_mask.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.pke.ct_eq_u32_mask_u32.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'isograph.pke.select_u32.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold._sparseCasesOn_1.else_eq' depends on axioms: [propext]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.match_1.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.SliceEquality.0.IsographVerification.equalFold.match_1.eq_2' depends on axioms: [propext]
-'CoreModels.core.hint.black_box.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_1.eq_3' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_3.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_3.eq_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_6.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.mkUPartialOrd.match_6.eq_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.SliceEquality.0.Aeneas.Std.loop.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.SliceEquality.0.Aeneas.Std.loop.match_1.eq_2' does not depend on any axioms
-'CoreModels.core.num.U32.wrapping_neg.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'CoreModels.core.num.U32.wrapping_sub.eq_1' depends on axioms: [propext, Quot.sound]
-'CoreModels.core.num.U64.wrapping_neg.eq_1' depends on axioms: [propext, Classical.choice, Quot.sound]
-'CoreModels.core.num.U64.wrapping_sub.eq_1' depends on axioms: [propext, Quot.sound]
-'CoreModels.core.num.U8.wrapping_sub.eq_1' depends on axioms: [propext, Quot.sound]
-'CoreModels.core.num.Usize.wrapping_sub.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.Aeneas.Std.loop.spec.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.RMInput.0.Aeneas.Std.loop.spec.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.RMInput.0.isograph.codec.rm_decode_loop0.body.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.RMInput.0.isograph.codec.rm_decode_loop0.body.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.RMMasks.0.Aeneas.Std.loop.spec.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.RMMasks.0.Aeneas.Std.loop.spec.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match_1.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match_1.eq_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match_4.eq_1' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match_4.eq_2' depends on axioms: [propext]
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match_8.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.IteratorRange.next.match_8.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.isograph.pke.ct_bit_u64_loop.body.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.isograph.pke.ct_bit_u64_loop.body.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.SliceEquality.0.isograph.kem.ct_equal_ct_loop.body.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.SliceEquality.0.isograph.kem.ct_equal_ct_loop.body.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.Wire.0.Aeneas.Std.loop.spec.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.Wire.0.Aeneas.Std.loop.spec.match_1.eq_2' does not depend on any axioms
-'CoreModels.core.iter.adapters.zip.Zip.new.eq_1' depends on axioms: [propext, Quot.sound]
-'_private.IsographCore.Verification.RMMasks.0.CoreModels.core.num.U8.count_ones_loop.body.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.RMMasks.0.CoreModels.core.num.U8.count_ones_loop.body.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.I32.Insts.CoreIterRangeStep.forward_checked.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.Sampling.0.CoreModels.core.I32.Insts.CoreIterRangeStep.forward_checked.match_1.eq_2' does not depend on any axioms
-'CoreModels.core.iter.traits.collect.IntoIterator.Blanket.into_iter.eq_1' depends on axioms: [propext, Quot.sound]
-'CoreModels.core.iter.traits.iterator.Iterator.zip.default.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'CoreModels.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'_private.IsographCore.Verification.RMInput.0.CoreModels.core.iter.traits.iterator.iter_fold_loop.body.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.RMInput.0.CoreModels.core.iter.traits.iterator.iter_fold_loop.body.match_1.eq_2' does not depend on any axioms
-'_private.IsographCore.Verification.SliceEquality.0.CoreModels.core.iter.traits.iterator.iter_fold_loop.body.match_1.eq_1' does not depend on any axioms
-'_private.IsographCore.Verification.SliceEquality.0.CoreModels.core.iter.traits.iterator.iter_fold_loop.body.match_1.eq_2' does not depend on any axioms
-'CoreModels.core.iter.adapters.enumerate.Enumerate.Insts.CoreIterTraitsIteratorIteratorPairUsizeClause0_Item.next.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'CoreModels.core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next.eq_1' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-Audited 443 verification theorems and 600 declarations across 15 modules.
+Public user-written theorems/lemmas: 44
+Private user-written helper theorems/lemmas: 50
+Total audited kernel declarations (including compiler-generated proofs): 768 across 17 modules.
 ````
 

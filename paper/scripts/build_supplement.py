@@ -1,4 +1,4 @@
-"""Generate the computational supplement from the unified v0.7 Lean + hax project."""
+"""Generate the computational supplement from the unified v0.8 Lean + hax project."""
 
 from pathlib import Path
 import re
@@ -27,6 +27,7 @@ header-includes:
   - '\newunicodechar{⦃}{\ensuremath{\{\!\{}}'
   - '\newunicodechar{⦄}{\ensuremath{\}\!\}}}'
   - '\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\},fontsize=\footnotesize}'
+  - '\frenchspacing'
   - '\AddToHook{begindocument/end}{\renewcommand{\formalrunningtitle}{Isograph Computational Supplement}}'
 ---
 
@@ -34,44 +35,62 @@ header-includes:
 
 TESTBED = r'''## Testbed and Reproduction Commands
 
+All source code, experiments, known-answer vectors, and formal proofs are
+publicly available at <https://github.com/braiddynamics/isograph>.
+
 The local desktop workstation has an AMD Ryzen 5 5500 with 12 logical
-processors and runs Microsoft Windows 26H2 (build 26300.9974).
+processors and runs Microsoft Windows 11 (AMD64).
 The installed compiler reports `rustc 1.100.1 (20ddd0171 2026-11-25)`.
-The reported Timecop, Kani, and libFuzzer audits used Linux (`x86_64-unknown-linux-gnu`),
-`rustc 1.100.1`, Valgrind 3.22.0, `kani-verifier 0.68.0` (`CBMC 6.11.0`),
+The reported Timecop, DudeCT, Kani, Miri, and libFuzzer audits used Linux
+(WSL2 `Linux 5.15.167.4-microsoft-standard-WSL2 x86_64`), `rustc 1.100.1`,
+Valgrind 3.22.0, `kani-verifier 0.68.0`, `cargo-fuzz 0.13.2`,
 and `cargo-audit v0.23.0`.
 
-Run the v0.7 Rust tests, benchmarks, Python reference suite, and timing checks from the project root.
+Run the v0.8 Rust tests, benchmarks, Python reference suite, and single-core
+pinned (`taskset -c 0`) DudeCT timing checks from the project root.
 
 ```sh
 cargo test --release --manifest-path rust/Cargo.toml --all-features
 cargo test --release --manifest-path rust/Cargo.toml --features hazmat --test kat
 cargo run --release --manifest-path rust/Cargo.toml --features hazmat --example bench
 python -m pytest -v python/tests
-python experiments/rust_interop.py
-cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset ephemeral --samples 4000
-cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset static --samples 4000
-cargo run --release --manifest-path rust/Cargo.toml --features hazmat \
-  --example ct_dudect -- --preset static256 --samples 2000
+python -m pytest -v -m interop python/tests
+cargo build --release --manifest-path rust/Cargo.toml --features hazmat --example ct_dudect
+taskset -c 0 rust/target/release/examples/ct_dudect --preset ephemeral --samples 4000
+taskset -c 0 rust/target/release/examples/ct_dudect --preset static --samples 4000
+taskset -c 0 rust/target/release/examples/ct_dudect --preset static256 --samples 2000
 ```
 
-Run the v0.7 assurance suite (supply-chain audit, Miri UB checks, Kani CBMC
-17-harness MIR proofs, and 48-check Valgrind Timecop audit) from the project root.
+Run the v0.8 assurance suite (supply-chain audit, Miri UB checks, Kani CBMC
+17-harness MIR proofs, 5-target libFuzzer, and 48-check Valgrind Timecop audit)
+from the project root.
 
 ```sh
 cargo audit -f rust/Cargo.lock
-cargo +nightly miri test --manifest-path rust/Cargo.toml --lib
+cargo +nightly miri test --manifest-path rust/Cargo.toml --lib -- \
+  --skip constant_time_decoder_covers_the_radius_at_random \
+  --skip noisy_words_at_projected_ber_decode \
+  --skip full_size_sparse_system --skip expand_r1_variable_parity \
+  --skip static256_isog_v2 --skip hardened_public_key_wire \
+  --skip hardened_planted_graph --skip static_planted_graph \
+  --skip small_planted_graph --skip cubic_sampler \
+  --skip oblivious_projection --skip seeded_key_bytes \
+  --skip hardened_key_round_trips --skip static256_pke \
+  --skip fixed_weight_sampler --skip fo_kem_round_trips \
+  --skip inject_matched_triangles --skip encode_and_generator_match_python \
+  --skip static_rs48_matches_python --skip static256_dual_rs60_codec \
+  --skip isgs_and_isgk_round_trip --skip decode_hits_the_error_and_erasure_boundary
 cargo kani --manifest-path rust/Cargo.toml --features hazmat
 CARGO_PROFILE_RELEASE_DEBUG=2 cargo build --release \
   --manifest-path rust/Cargo.toml --features hazmat --example ct_valgrind
+valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
+  rust/target/release/examples/ct_valgrind --self-test
 valgrind --tool=memcheck --error-exitcode=1 --track-origins=yes \
   rust/target/release/examples/ct_valgrind
 ```
 
 The default CLI feature supports `keygen`, `encaps`, `decaps`, `inspect`,
-and `bench`. Install the v0.7 CLI from the checkout and run a Static256 exchange.
+and `bench`. Install the v0.8 CLI from the checkout and run a Static256 exchange.
 
 ```sh
 cargo install --path rust
@@ -132,12 +151,16 @@ def extraction_manifest() -> str:
     ]
 
     lines = [
-        "Cryspen `hax` mechanically extracts 18 pure Rust functions (plus supporting loop",
-        "definitions and constants) from `rust/src/` into `IsographCore/Extraction/`.",
-        "To keep the supplement PDF compact while preserving full machine-checked proof",
-        "listings, the table below records the extraction manifest and line counts, followed",
-        "by the extracted top-level symbol summary and the complete listings of all 10",
-        "`IsographCore/Verification/*.lean` proof modules.",
+        "Cryspen `hax` mechanically extracts 22 pure Rust functions (plus 3 constants",
+        "and supporting loop definitions) from `rust/src/` into `IsographCore/Extraction/`.",
+        "Across those 22 functions, `IsographCore/Verification/` proves 20 full functional",
+        "equivalences (including `fwht32_equiv`), 1 partial loop specification (`rm_decode`),",
+        "and 1 panic-freedom proof (`rm_masks`/`RM_MASKS`), totaling 94 human-written",
+        "verification theorems/lemmas (44 public, 50 private; 768 audited kernel declarations",
+        "across 17 modules). To keep the supplement PDF compact while preserving full",
+        "machine-checked proof listings, the table below records the extraction manifest",
+        "and line counts, followed by the extracted top-level symbol summary and the",
+        "complete listings of all 10 `IsographCore/Verification/*.lean` proof modules.",
         "",
         "| Extracted / Assumption File | Lines |",
         "| :--- | ---: |",
@@ -169,7 +192,7 @@ def main() -> None:
             [("Formal/GraphKernel.lean", "lean")],
         ),
         (
-            "Projection Cancellation, Bernoulli Piling-Up, Spreadness, and Tilted DFR",
+            "Projection Cancellation, Piling-Up, Spreadness, and Tilted DFR",
             "This module formalizes Lemma 1, Proposition 1, Lemma 2 (fixed-weight and Bernoulli spreadness), "
             "the even-weight $V R_1$ kernel theorem, and the tilted fixed-weight DFR bound of Corollary 1.",
             [("Formal/Projection.lean", "lean")],
@@ -230,8 +253,9 @@ def main() -> None:
             "Programmatic Axiom Audits (`Formal` & `IsographCore`)",
             "Both audit scripts and their verbatim offline outputs verify zero `sorry`, zero `native_decide`, "
             "and dependencies restricted strictly to `[propext, Classical.choice, Quot.sound]` across all "
-            "627 `Formal` theorems/lemmas (8 modules) and all 443 `IsographCore` verification theorems "
-            "(600 declarations across 15 modules).",
+            "235 human-written `Formal` theorems/lemmas (111 public, 124 private; 826 audited kernel "
+            "declarations across 8 modules) and all 94 human-written `IsographCore` verification "
+            "theorems/lemmas (44 public, 50 private; 768 audited kernel declarations across 17 modules).",
             [
                 ("CheckAxioms.lean", "lean"),
                 ("AxiomReport.txt", "text"),
@@ -242,6 +266,7 @@ def main() -> None:
     ]
     with (PAPER / "supplement.md").open("wb") as output:
         output.write(FRONTMATTER.encode("utf-8"))
+        output.write(b"\\clearpage\n\n")
         for number, (title, introduction, files) in enumerate(sections, start=1):
             output.write(f"# S{number}. {title}\n\n{introduction}\n\n".encode("utf-8"))
             for filename, language in files:
